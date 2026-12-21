@@ -1,0 +1,333 @@
+# Builds Nvidiator on every push to dev and main, and on every pull request.
+#
+# Publishing is manual and nothing else can reach it: the `publish` job only runs on
+# workflow_dispatch with publish_release ticked, never on a push, a tag, a schedule or a pull
+# request. Every release it makes is marked as a pre-release and never as the latest release.
+# A keystore is not required to publish, but a debug-signed build is only published when the
+# dispatcher also ticks allow_debug_signed, which records that they accept that installers must
+# uninstall before a signed build can replace it. Nothing here creates a tag on its own;
+# publishing a release creates its tag as part of that manual step, because that is what a
+# GitHub release is.
+#
+# The APK needs two things that are built, not committed (see tools/build_espeak_android.sh):
+# libespeak-ng.so for each ABI and the compiled eSpeak voice data. Both are cached between runs,
+# and the build fails with a readable message rather than producing an APK that cannot speak.
+name: Android
+
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: "Publish a pre-release from this run. Nothing is published unless this is ticked."
+        type: boolean
+        default: false
+      release_tag:
+        description: "Tag for the pre-release. Leave empty for v<version>-<run number>."
+        type: string
+        default: ""
+      allow_debug_signed:
+        description: "Publish even though the APK is debug-signed. Only tick this if you accept that installers must uninstall before moving to a signed build."
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Pinned so a build is reproducible: change these deliberately, not by drift.
+  ESPEAK_TAG: "1.52.0"
+  NDK_VERSION: "27.2.12479018"
+  ANDROID_API: "24"
+  JAVA_VERSION: "21"
+  # Chaquopy builds with an interpreter of the same version it targets, which build.gradle
+  # sets to 3.13, so this is 3.13 rather than the 3.11 the build.gradle comment still mentions.
+  PYTHON_VERSION: "3.13"
+
+jobs:
+  build:
+    name: Build the APKs
+    runs-on: ubuntu-latest
+    # The publish job has to know whether a keystore was configured, and a job-level if: cannot
+    # read secrets, so the build job passes that one fact down as an output instead.
+    outputs:
+      signed: ${{ steps.keystore.outputs.signed }}
+    env:
+      # Empty when the repository has no keystore secrets, which is the debug-signed case.
+      KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # Decided once, from the same KEYSTORE_B64 the signing steps below use, so the publish job
+      # is gated on the fact rather than on a guess about it.
+      - name: Note whether a keystore is configured
+        id: keystore
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "A keystore is configured: this build will be release-signed."
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "No keystore is configured: this build will be debug-signed."
+          fi
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - name: Set up Python
+        id: python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      # Chaquopy looks for the build interpreter itself, and "Couldn't find Python 3.13" is what
+      # the first working run of this workflow said. Naming it in local.properties removes the
+      # search: build.gradle reads python.build from there and passes it to buildPython.
+      - name: Point Chaquopy at the build interpreter
+        run: |
+          PY="${{ steps.python.outputs.python-path }}"
+          test -x "$PY" || { echo "::error::setup-python reported no interpreter at '$PY'"; exit 1; }
+          echo "Using build Python: $PY ($("$PY" --version))"
+          printf 'python.build=%s\n' "$PY" > local.properties
+          cat local.properties
+
+      # ubuntu-latest ships the Android SDK, with ANDROID_SDK_ROOT set and cmdline-tools in it,
+      # so this installs only what is missing. The setup-android action is deliberately not used:
+      # it installs the "tools" package, which no longer exists in the SDK repository, so it exits
+      # 1 with "Warning: Failed to find package 'tools'" before anything else in the job runs.
+      - name: Install the NDK, cmake and the platform the app compiles against
+        run: |
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          if [ -z "$SDK" ] || [ ! -d "$SDK" ]; then
+            echo "::error::No Android SDK on this runner: ANDROID_SDK_ROOT and ANDROID_HOME are both unset or missing. ubuntu-latest ships one; if this image stops doing so, install cmdline-tools and set ANDROID_SDK_ROOT before this step."
+            exit 1
+          fi
+          SDKM="$(command -v sdkmanager || true)"
+          if [ -z "$SDKM" ]; then
+            for c in "$SDK"/cmdline-tools/*/bin/sdkmanager "$SDK"/tools/bin/sdkmanager; do
+              if [ -x "$c" ]; then SDKM="$c"; break; fi
+            done
+          fi
+          if [ -z "$SDKM" ]; then
+            echo "::error::No sdkmanager under $SDK. The build needs one: install cmdline-tools (sdkmanager 'cmdline-tools;latest') or use a runner image that has it."
+            exit 1
+          fi
+          echo "Using sdkmanager: $SDKM (SDK $SDK)"
+          # Licences are already accepted on the hosted image, but accepting them again is free
+          # and stops a licence prompt from turning into an exit code 1.
+          yes | "$SDKM" --sdk_root="$SDK" --licenses >/dev/null 2>&1 || true
+          "$SDKM" --sdk_root="$SDK" --install \
+            "platforms;android-36" \
+            "platform-tools" \
+            "cmake;3.22.1" \
+            "ndk;${NDK_VERSION}"
+          # Build-tools are the one piece the image may already have at another revision, so a
+          # miss here is a warning rather than a dead job.
+          "$SDKM" --sdk_root="$SDK" --install "build-tools;36.0.0" \
+            || echo "::warning::build-tools 36.0.0 was not installed; the runner's own build-tools will be used."
+          test -f "$SDK/ndk/${NDK_VERSION}/build/cmake/android.toolchain.cmake" \
+            || { echo "::error::NDK ${NDK_VERSION} did not install: $SDK/ndk/${NDK_VERSION}/build/cmake/android.toolchain.cmake is missing, and the eSpeak build cannot cross-compile without it."; exit 1; }
+          echo "ANDROID_NDK_HOME=$SDK/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
+
+      # The eSpeak build is the slowest step and its inputs change rarely, so its outputs are
+      # cached against the eSpeak tag, the NDK and the build script itself.
+      - name: Restore the eSpeak build
+        id: espeak-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            src/main/jniLibs
+            src/main/assets/espeak-ng-data.zip
+          key: espeak-${{ env.ESPEAK_TAG }}-ndk-${{ env.NDK_VERSION }}-${{ hashFiles('tools/build_espeak_android.sh') }}
+
+      - name: Build eSpeak NG for arm64-v8a and x86_64
+        if: steps.espeak-cache.outputs.cache-hit != 'true'
+        run: |
+          sh tools/build_espeak_android.sh
+          # Belt and braces: the script checks its own output, and this checks the script did.
+          test -f src/main/assets/espeak-ng-data.zip \
+            || { echo "::error::no eSpeak voice data: the APK would be mute in core mode"; exit 1; }
+          test -f src/main/jniLibs/arm64-v8a/libespeak-ng.so \
+            || { echo "::error::no arm64-v8a eSpeak library"; exit 1; }
+          test -f src/main/jniLibs/x86_64/libespeak-ng.so \
+            || { echo "::error::no x86_64 eSpeak library"; exit 1; }
+
+      # Checked on every run, cached or not: a stale or partial cache must not become an APK.
+      - name: Check the eSpeak pieces are really there
+        run: |
+          missing=""
+          [ -f src/main/assets/espeak-ng-data.zip ] || missing="$missing espeak-ng-data.zip"
+          for abi in arm64-v8a x86_64; do
+            [ -f "src/main/jniLibs/$abi/libespeak-ng.so" ] || missing="$missing $abi/libespeak-ng.so"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::eSpeak is missing:$missing. The app would have no built-in voice and would say nothing in core mode. Run tools/build_espeak_android.sh."
+            exit 1
+          fi
+          unzip -l src/main/assets/espeak-ng-data.zip | grep -q ' phontab$' \
+            || { echo "::error::the eSpeak voice data has no phontab at its root"; exit 1; }
+          echo "eSpeak: $(du -k src/main/assets/espeak-ng-data.zip | cut -f1) KB of voice data, libraries for 2 ABIs"
+
+      - name: Restore the Gradle caches
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.chaquopy
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-${{ runner.os }}-
+
+      # The tests that pass on a clean clone. The rest of tests/ needs bundles from the build
+      # machine (/tmp/targets) or add-ons that are not in the tree, so they are not run here
+      # rather than being run and ignored.
+      - name: Python tests
+        run: |
+          for t in test_addons test_bridge test_console test_displaystring test_health \
+                   test_inbox_gate test_store test_v26_speech test_wx; do
+            echo "== $t"
+            python3 "tests/$t.py"
+          done
+
+      # The app shows R.string.app_version_label and build.gradle carries versionName, which
+      # cannot hold a space, so the number lives in two places. Checked here rather than trusted:
+      # an APK that announces a version it is not is worse than no version at all.
+      - name: Check the version the app shows agrees with build.gradle
+        run: |
+          VERSION=$(grep -oP 'versionName\s*=\s*"\K[^"]+' build.gradle)
+          LABEL=$(grep -oP '<string name="app_version_label">\K[^<]+' src/main/res/values/strings.xml)
+          test -n "$VERSION" || { echo "::error::no versionName in build.gradle"; exit 1; }
+          test -n "$LABEL" || { echo "::error::no app_version_label in strings.xml"; exit 1; }
+          NUM=${VERSION%%-*}
+          case "$LABEL" in
+            "$NUM"*) echo "versionName $VERSION, shown to the user as \"$LABEL\"" ;;
+            *) echo "::error::build.gradle says versionName $VERSION but strings.xml app_version_label says \"$LABEL\": the app would announce a version it is not."; exit 1 ;;
+          esac
+
+      - name: Java tests for the decision classes
+        run: sh tests/java/run.sh
+
+      # Signing: the keystore comes from repository secrets when they exist. Without them the
+      # build is debug-signed and named so, rather than pretending to be a release.
+      - name: Write the keystore, if there is one
+        if: env.KEYSTORE_B64 != ''
+        run: |
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
+          echo "NVDA_KEYSTORE_FILE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+          echo "NVDA_KEYSTORE_PASSWORD=${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" >> "$GITHUB_ENV"
+          echo "NVDA_KEY_ALIAS=${{ secrets.ANDROID_KEY_ALIAS }}" >> "$GITHUB_ENV"
+          echo "NVDA_KEY_PASSWORD=${{ secrets.ANDROID_KEY_PASSWORD }}" >> "$GITHUB_ENV"
+          echo "signed=true" >> "$GITHUB_ENV"
+
+      - name: Build a signed release
+        if: env.signed == 'true'
+        run: ./gradlew --no-daemon assembleRelease -PrequireEspeak
+
+      - name: Build a debug-signed APK (no keystore in this repository)
+        if: env.signed != 'true'
+        run: |
+          echo "::notice::No ANDROID_KEYSTORE_BASE64 secret, so this APK is debug-signed and must not be published as a release."
+          ./gradlew --no-daemon assembleDebug -PrequireEspeak
+
+      - name: Collect the APKs
+        id: apks
+        run: |
+          mkdir -p out
+          find . -path ./out -prune -o -name '*.apk' -print | while read -r apk; do
+            base=$(basename "$apk" .apk)
+            if [ "$signed" = "true" ]; then
+              cp "$apk" "out/nvidiator-${base}.apk"
+            else
+              cp "$apk" "out/nvidiator-${base}-DEBUG-SIGNED-not-a-release.apk"
+            fi
+          done
+          count=$(ls out/*.apk 2>/dev/null | wc -l)
+          [ "$count" -gt 0 ] || { echo "::error::the build produced no APK"; exit 1; }
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+          ls -la out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nvidiator-apks
+          path: out/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+  # Manual only. Reached by workflow_dispatch with publish_release ticked, and by nothing else.
+  # A keystore is not required, but a debug-signed build is only published when the dispatcher
+  # has ticked allow_debug_signed and so said, in the run record, that they accept the
+  # consequence: installers must uninstall before a signed build can replace this one.
+  publish:
+    name: Publish a pre-release
+    needs: build
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.publish_release &&
+      (needs.build.outputs.signed == 'true' || inputs.allow_debug_signed)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: nvidiator-apks
+          path: apks
+
+      # The job-level condition has already required a keystore or the tick; this states which
+      # case this release is, in the run record, rather than letting it pass quietly.
+      - name: Say plainly when the build being published is debug-signed
+        if: inputs.allow_debug_signed
+        run: |
+          if ls apks/*DEBUG-SIGNED* >/dev/null 2>&1; then
+            echo "::warning::Publishing a debug-signed APK because allow_debug_signed was ticked. Installers must uninstall this build before a signed build can replace it."
+          else
+            echo "allow_debug_signed was ticked, but these APKs are release-signed; nothing to warn about."
+          fi
+
+      - name: Refuse to publish a debug-signed build unless it was allowed
+        if: inputs.allow_debug_signed != true
+        run: |
+          if ls apks/*DEBUG-SIGNED* >/dev/null 2>&1; then
+            echo "::error::These APKs are debug-signed, because no ANDROID_KEYSTORE_BASE64 secret is set. Add the keystore secrets before publishing, or dispatch again with allow_debug_signed ticked if you accept that installers must uninstall before moving to a signed build."
+            exit 1
+          fi
+
+      - name: Create the pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.release_tag }}
+        run: |
+          VERSION=$(grep -oP 'versionName\s*=\s*"\K[^"]+' build.gradle)
+          TAG=${INPUT_TAG:-v${VERSION}-${GITHUB_RUN_NUMBER}}
+          # Notes are written by hand, in the repository, per tag: a release that says what it
+          # contains cannot be generated from commit subjects. The fallback is deliberately plain
+          # rather than pretending to be a description.
+          NOTES_FILE="docs/release-notes/${TAG}.md"
+          if [ -f "$NOTES_FILE" ]; then
+            NOTES_ARGS=(--notes-file "$NOTES_FILE")
+          else
+            NOTES_ARGS=(--notes "Pre-release build from $GITHUB_SHA on $GITHUB_REF_NAME, not a stable release. eSpeak NG is GPL v3 or later and is built into this APK, so this build is distributed under GPL v3 or later; see LICENSING.md.")
+          fi
+          # The title drops the tag's "v" and says pre-release, so it reads
+          # "Nvidiator 0.2.1 pre-release" for the tag v0.2.1.
+          TITLE_VERSION=${TAG#v}
+          # --prerelease and --latest=false both: a pre-release must never become the latest
+          # release, whatever the repository's default is.
+          gh release create "$TAG" apks/*.apk \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "Nvidiator ${TITLE_VERSION} pre-release" \
+            --prerelease \
+            --latest=false \
+            "${NOTES_ARGS[@]}"
+          echo "Published $TAG from $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"

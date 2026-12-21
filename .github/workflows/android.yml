@@ -2,8 +2,11 @@
 #
 # Publishing is manual and nothing else can reach it: the `publish` job only runs on
 # workflow_dispatch with publish_release ticked, never on a push, a tag, a schedule or a pull
-# request. Every release it makes is marked as a pre-release. Nothing here creates a tag on its
-# own; publishing a release creates its tag as part of that manual step, because that is what a
+# request. Every release it makes is marked as a pre-release and never as the latest release.
+# A keystore is not required to publish, but a debug-signed build is only published when the
+# dispatcher also ticks allow_debug_signed, which records that they accept that installers must
+# uninstall before a signed build can replace it. Nothing here creates a tag on its own;
+# publishing a release creates its tag as part of that manual step, because that is what a
 # GitHub release is.
 #
 # The APK needs two things that are built, not committed (see tools/build_espeak_android.sh):
@@ -25,6 +28,10 @@ on:
         description: "Tag for the pre-release. Leave empty for v<version>-<run number>."
         type: string
         default: ""
+      allow_debug_signed:
+        description: "Publish even though the APK is debug-signed. Only tick this if you accept that installers must uninstall before moving to a signed build."
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -47,11 +54,28 @@ jobs:
   build:
     name: Build the APKs
     runs-on: ubuntu-latest
+    # The publish job has to know whether a keystore was configured, and a job-level if: cannot
+    # read secrets, so the build job passes that one fact down as an output instead.
+    outputs:
+      signed: ${{ steps.keystore.outputs.signed }}
     env:
       # Empty when the repository has no keystore secrets, which is the debug-signed case.
       KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
     steps:
       - uses: actions/checkout@v4
+
+      # Decided once, from the same KEYSTORE_B64 the signing steps below use, so the publish job
+      # is gated on the fact rather than on a guess about it.
+      - name: Note whether a keystore is configured
+        id: keystore
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "A keystore is configured: this build will be release-signed."
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "No keystore is configured: this build will be debug-signed."
+          fi
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -224,10 +248,15 @@ jobs:
           retention-days: 30
 
   # Manual only. Reached by workflow_dispatch with publish_release ticked, and by nothing else.
+  # A keystore is not required, but a debug-signed build is only published when the dispatcher
+  # has ticked allow_debug_signed and so said, in the run record, that they accept the
+  # consequence: installers must uninstall before a signed build can replace this one.
   publish:
     name: Publish a pre-release
     needs: build
-    if: github.event_name == 'workflow_dispatch' && inputs.publish_release
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.publish_release &&
+      (needs.build.outputs.signed == 'true' || inputs.allow_debug_signed)
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -239,10 +268,22 @@ jobs:
           name: nvidiator-apks
           path: apks
 
-      - name: Refuse to publish a debug-signed build
+      # The job-level condition has already required a keystore or the tick; this states which
+      # case this release is, in the run record, rather than letting it pass quietly.
+      - name: Say plainly when the build being published is debug-signed
+        if: inputs.allow_debug_signed
         run: |
           if ls apks/*DEBUG-SIGNED* >/dev/null 2>&1; then
-            echo "::error::These APKs are debug-signed, because no ANDROID_KEYSTORE_BASE64 secret is set. Add the keystore secrets before publishing."
+            echo "::warning::Publishing a debug-signed APK because allow_debug_signed was ticked. Installers must uninstall this build before a signed build can replace it."
+          else
+            echo "allow_debug_signed was ticked, but these APKs are release-signed; nothing to warn about."
+          fi
+
+      - name: Refuse to publish a debug-signed build unless it was allowed
+        if: inputs.allow_debug_signed != true
+        run: |
+          if ls apks/*DEBUG-SIGNED* >/dev/null 2>&1; then
+            echo "::error::These APKs are debug-signed, because no ANDROID_KEYSTORE_BASE64 secret is set. Add the keystore secrets before publishing, or dispatch again with allow_debug_signed ticked if you accept that installers must uninstall before moving to a signed build."
             exit 1
           fi
 
@@ -253,10 +294,22 @@ jobs:
         run: |
           VERSION=$(grep -oP 'versionName\s*=\s*"\K[^"]+' build.gradle)
           TAG=${INPUT_TAG:-v${VERSION}-${GITHUB_RUN_NUMBER}}
-          NOTES="Pre-release build from $GITHUB_SHA on $GITHUB_REF_NAME, not a stable release. eSpeak NG is GPL v3 or later and is built into this APK, so this build is distributed under GPL v3 or later; see LICENSING.md."
+          # Notes are written by hand, in the repository, per tag: a release that says what it
+          # contains cannot be generated from commit subjects. The fallback is deliberately plain
+          # rather than pretending to be a description.
+          NOTES_FILE="docs/release-notes/${TAG}.md"
+          if [ -f "$NOTES_FILE" ]; then
+            NOTES_ARGS=(--notes-file "$NOTES_FILE")
+          else
+            NOTES_ARGS=(--notes "Pre-release build from $GITHUB_SHA on $GITHUB_REF_NAME, not a stable release. eSpeak NG is GPL v3 or later and is built into this APK, so this build is distributed under GPL v3 or later; see LICENSING.md.")
+          fi
+          # --prerelease and --latest=false both: a pre-release must never become the latest
+          # release, whatever the repository's default is.
           gh release create "$TAG" apks/*.apk \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
-            --title "Nvidiator $VERSION (pre-release)" \
+            --title "Nvidiator $TAG (pre-release)" \
             --prerelease \
-            --notes "$NOTES"
+            --latest=false \
+            "${NOTES_ARGS[@]}"
+          echo "Published $TAG from $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"

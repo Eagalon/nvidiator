@@ -1,0 +1,9 @@
+[submodule "references/talkback"]
+	path = references/talkback
+	url = https://github.com/google/talkback.git
+[submodule "references/backtalk"]
+	path = references/backtalk
+	url = https://github.com/trypsynth/backtalk.git
+[submodule "references/sandfly"]
+	path = references/SandFly
+	url = https://github.com/aaron-gh/SandFly.git

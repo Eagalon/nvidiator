@@ -174,7 +174,7 @@ What that means for a GPL v3 or later Nvidiator:
 ## 8. What I would do, in order
 
 1. **Measure first.** Named timers for gesture-to-speech, describe call, TTS first-audio, end-to-end. A day, and it decides everything after it.
-2. **Engine failover** (TalkBack's `FailoverTextToSpeech` model, SandFly's 3-second silence rule). This closes the worst hole in the product, and it is a better answer than the restart ladder the plan currently has in 3.1.
+2. **Engine failover** (TalkBack's `FailoverTextToSpeech` model, SandFly's 3-second silence rule). This closes the worst hole in the product. The plan's 3.1 already calls for exactly this and names the same two models, so this is agreement rather than a correction: what the study adds is the evidence behind it, that `FailoverTextToSpeech` is the class Nvidiator is missing entirely (section 4.1), and that SandFly's three-second silence rule is where the timeout comes from.
 3. **Low-latency audio path** with a single fast `AudioTrack`. Pure Java, no Python, and worth 40 ms of every utterance.
 4. **Speech cache and prepared next item.** Worth 20 to 30 ms per swipe once the Python call is known to be fast.
 5. **The small fixes**: focus delay setting, drop the hint on activation, first item cuts off the window name, event slicing only if the deadline work in 3.2 does not already fix it.

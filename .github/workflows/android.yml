@@ -62,18 +62,43 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
 
-      - name: Set up the Android SDK
-        uses: android-actions/setup-android@v3
-
+      # ubuntu-latest ships the Android SDK, with ANDROID_SDK_ROOT set and cmdline-tools in it,
+      # so this installs only what is missing. The setup-android action is deliberately not used:
+      # it installs the "tools" package, which no longer exists in the SDK repository, so it exits
+      # 1 with "Warning: Failed to find package 'tools'" before anything else in the job runs.
       - name: Install the NDK, cmake and the platform the app compiles against
         run: |
-          sdkmanager --install \
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          if [ -z "$SDK" ] || [ ! -d "$SDK" ]; then
+            echo "::error::No Android SDK on this runner: ANDROID_SDK_ROOT and ANDROID_HOME are both unset or missing. ubuntu-latest ships one; if this image stops doing so, install cmdline-tools and set ANDROID_SDK_ROOT before this step."
+            exit 1
+          fi
+          SDKM="$(command -v sdkmanager || true)"
+          if [ -z "$SDKM" ]; then
+            for c in "$SDK"/cmdline-tools/*/bin/sdkmanager "$SDK"/tools/bin/sdkmanager; do
+              if [ -x "$c" ]; then SDKM="$c"; break; fi
+            done
+          fi
+          if [ -z "$SDKM" ]; then
+            echo "::error::No sdkmanager under $SDK. The build needs one: install cmdline-tools (sdkmanager 'cmdline-tools;latest') or use a runner image that has it."
+            exit 1
+          fi
+          echo "Using sdkmanager: $SDKM (SDK $SDK)"
+          # Licences are already accepted on the hosted image, but accepting them again is free
+          # and stops a licence prompt from turning into an exit code 1.
+          yes | "$SDKM" --sdk_root="$SDK" --licenses >/dev/null 2>&1 || true
+          "$SDKM" --sdk_root="$SDK" --install \
             "platforms;android-36" \
-            "build-tools;36.0.0" \
             "platform-tools" \
             "cmake;3.22.1" \
             "ndk;${NDK_VERSION}"
-          echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
+          # Build-tools are the one piece the image may already have at another revision, so a
+          # miss here is a warning rather than a dead job.
+          "$SDKM" --sdk_root="$SDK" --install "build-tools;36.0.0" \
+            || echo "::warning::build-tools 36.0.0 was not installed; the runner's own build-tools will be used."
+          test -f "$SDK/ndk/${NDK_VERSION}/build/cmake/android.toolchain.cmake" \
+            || { echo "::error::NDK ${NDK_VERSION} did not install: $SDK/ndk/${NDK_VERSION}/build/cmake/android.toolchain.cmake is missing, and the eSpeak build cannot cross-compile without it."; exit 1; }
+          echo "ANDROID_NDK_HOME=$SDK/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
 
       # The eSpeak build is the slowest step and its inputs change rarely, so its outputs are
       # cached against the eSpeak tag, the NDK and the build script itself.

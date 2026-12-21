@@ -1,0 +1,406 @@
+// Nvidiator Android: browse and install add-ons from NV Access's online Add-on Store catalogue,
+// the same list NVDA's own Add-on Store shows. All network work happens in Python
+// (nvidiator/storeClient.py); this screen only shows the list. A download is checked against the
+// catalogue's SHA-256 before it is offered for install, and install still asks first.
+// Not affiliated with or endorsed by NV Access. Licensed under the GNU GPL version 2.
+package com.irondonkey.nvidiator;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.os.Bundle;
+import android.text.InputType;
+import android.view.View;
+import android.view.inputmethod.EditorInfo;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import com.chaquo.python.PyObject;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.File;
+import java.util.Locale;
+
+public class OnlineAddonsActivity extends Activity {
+    private static final int PAGE = 40;
+
+    private LinearLayout list;
+    private TextView status;
+    private EditText search;
+    private android.widget.Button betaButton, moreButton;
+    private boolean includePrerelease = false;
+    private boolean loaded = false;
+    private int shown = 0, total = 0;
+    private String query = "";
+    private boolean busy = false;
+
+    private String t(String k) { return UiText.get(this, k); }
+
+    private static PyObject store() { return NvdaPy.module("nvidiator.storeClient"); }
+
+    private static PyObject analysis() { return NvdaPy.module("nvidiator.addonAnalysis"); }
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        LinearLayout col = Ui.page(this, getString(R.string.online_title));
+        Ui.text(this, col, getString(R.string.online_intro));
+        Ui.text(this, col, "Note: Even if an add-on is listed as Works on Android, some features may still behave differently or not work on every phone.");
+
+        status = Ui.text(this, col, getString(R.string.online_loading));
+        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+
+        search = new EditText(this);
+        search.setHint(getString(R.string.online_search_hint));
+        search.setContentDescription(getString(R.string.online_search_hint));
+        search.setSingleLine(true);
+        search.setInputType(InputType.TYPE_CLASS_TEXT);
+        search.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+        search.setTextColor(Ui.FG);
+        search.setHintTextColor(Ui.DIM);
+        search.setTextSize(18);
+        search.setOnEditorActionListener((v, actionId, ev) -> { runSearch(); return true; });
+        col.addView(search);
+
+        Ui.button(this, col, getString(R.string.online_search), v -> runSearch());
+        betaButton = Ui.button(this, col, getString(R.string.online_show_beta), v -> {
+            includePrerelease = !includePrerelease;
+            betaButton.setText(getString(includePrerelease ? R.string.online_hide_beta : R.string.online_show_beta));
+            runSearch();
+        });
+        Ui.button(this, col, getString(R.string.online_refresh), v -> load(true));
+        Ui.button(this, col, getString(R.string.online_updates), v -> checkUpdates());
+
+        Ui.heading(this, col, getString(R.string.online_results), 20);
+        list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        col.addView(list);
+        moreButton = Ui.button(this, col, getString(R.string.online_more), v -> showMore());
+        moreButton.setVisibility(View.GONE);
+        Ui.button(this, col, t("close"), v -> finish());
+
+        if (Prefs.b(this, Prefs.ADDON_WARNING, true)) {
+            new AlertDialog.Builder(this)
+                    .setTitle(t("addonWarningTitle"))
+                    .setMessage(t("addonWarning"))
+                    .setPositiveButton(t("ok"), (d, w) -> Prefs.put(this, Prefs.ADDON_WARNING, false))
+                    .setCancelable(false)
+                    .show();
+        }
+        load(false);
+    }
+
+    private void say(String text) {
+        status.setText(text);
+        Ui.speak(text);
+    }
+
+    /** Loads the catalogue (from the saved copy if it is fresh) and shows the first page. */
+    /** Asks the store which installed add-ons have a newer version, and lists them; tapping
+     * one downloads and installs the update. */
+    private void checkUpdates() {
+        if (busy) return;
+        busy = true;
+        say(getString(R.string.online_updates_checking));
+        new Thread(() -> {
+            String json = "[]";
+            try {
+                NvdaPy.ensure(this);
+                Locale l = Locale.getDefault();
+                String lang = l.getCountry().isEmpty() ? l.getLanguage() : l.getLanguage() + "_" + l.getCountry();
+                File cache = new File(getCacheDir(), "addonStore");
+                json = NvdaPy.addonUpdates(cache.getAbsolutePath(), lang);
+            } catch (Throwable ignored) {
+            }
+            JSONArray ups;
+            try {
+                ups = new JSONArray(json);
+            } catch (Throwable ignored) {
+                ups = new JSONArray();
+            }
+            final JSONArray found = ups;
+            runOnUiThread(() -> {
+                busy = false;
+                status.setText("");
+                list.removeAllViews();
+                if (found.length() == 0) {
+                    say(getString(R.string.online_updates_none));
+                    return;
+                }
+                say(getString(R.string.online_updates_found));
+                Ui.heading(this, list, getString(R.string.online_updates_found), 20);
+                for (int i = 0; i < found.length(); i++) {
+                    JSONObject u = found.optJSONObject(i);
+                    if (u == null) continue;
+                    final String label = u.optString("name") + " " + u.optString("installedVersion")
+                            + " -> " + u.optString("newVersion");
+                    final String id = u.optString("addonId");
+                    final String channel = u.optString("channel", "stable");
+                    final String nm = u.optString("name");
+                    final String ver = u.optString("newVersion");
+                    Ui.item(this, list, label, null, v -> askUpdate(id, channel, label, nm, ver))
+                            .setContentDescription(label + ", " + getString(R.string.online_update_tap));
+                }
+            });
+        }).start();
+    }
+
+    /** The update prompt: Update now, Later, or Don't show again (this version, or always). */
+    private void askUpdate(String id, String channel, String label, String name, String version) {
+        final String[] items = {"Update now", "Later", "Don't show again for this version", "Never show updates for " + name};
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Update " + name)
+                .setMessage(label)
+                .setItems(items, (d, which) -> {
+                    if (which == 0) { runUpdate(id, channel, label); return; }
+                    if (which == 1) { say("Okay, later."); return; }
+                    final boolean forever = which == 3;
+                    new Thread(() -> {
+                        try {
+                            NvdaPy.ensure(this);
+                            NvdaPy.ignoreAddonUpdate(new File(getCacheDir(), "addonStore").getAbsolutePath(), name, version, forever);
+                        } catch (Throwable ignored) { }
+                        runOnUiThread(() -> { say(forever ? "You will not be asked about " + name + " again." : "You will not be asked about this version of " + name + " again."); checkUpdates(); });
+                    }).start();
+                })
+                .show();
+    }
+
+    private void runUpdate(String id, String channel, String label) {
+        if (busy) return;
+        busy = true;
+        say("Downloading " + label + ". Please wait.");
+        new Thread(() -> {
+            String json = "";
+            try {
+                NvdaPy.ensure(this);
+                File cache = new File(getCacheDir(), "addonStore");
+                json = NvdaPy.updateAddon(id, channel, cache.getAbsolutePath());
+            } catch (Throwable ignored) {
+            }
+            boolean ok = false;
+            String err = "";
+            try {
+                JSONObject r = new JSONObject(json);
+                ok = r.optBoolean("ok");
+                err = r.optString("error");
+            } catch (Throwable ignored) {
+            }
+            final boolean done = ok;
+            String detail = "";
+            try { detail = new JSONObject(json).optString("message"); } catch (Throwable ignored) { }
+            final String msg = done ? (detail.isEmpty() ? getString(R.string.online_update_done, label) : detail)
+                    : getString(R.string.online_update_failed, err.isEmpty() ? label : err);
+            runOnUiThread(() -> {
+                busy = false;
+                say(msg);
+                android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show();
+                if (done) checkUpdates();
+            });
+        }).start();
+    }
+
+    private void load(boolean force) {
+        if (busy) return;
+        busy = true;
+        say(getString(R.string.online_loading));
+        new Thread(() -> {
+            String json;
+            try {
+                NvdaPy.ensure(this);
+                Locale l = Locale.getDefault();
+                String lang = l.getCountry().isEmpty() ? l.getLanguage() : l.getLanguage() + "_" + l.getCountry();
+                File cache = new File(getCacheDir(), "addonStore");
+                json = store().callAttr("loadCatalogueJson", cache.getAbsolutePath(), lang, force).toString();
+            } catch (Throwable e) {
+                json = "{\"error\":\"" + getString(R.string.online_failed_start) + "\"}";
+            }
+            try {
+                JSONObject o = new JSONObject(json);
+                String err = o.optString("error", "");
+                String source = o.optString("source", "");
+                runOnUiThread(() -> {
+                    busy = false;
+                    if (!err.isEmpty()) { loaded = false; say(err); return; }
+                    loaded = true;
+                    runSearch();
+                    if ("old cache".equals(source)) say(getString(R.string.online_old_copy));
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> { busy = false; say(getString(R.string.online_failed_start)); });
+            }
+        }).start();
+    }
+
+    private void runSearch() {
+        if (!loaded) { load(false); return; }
+        query = search.getText().toString().trim();
+        shown = 0;
+        list.removeAllViews();
+        fetchPage();
+    }
+
+    private void showMore() { fetchPage(); }
+
+    private void fetchPage() {
+        final int offset = shown;
+        final String q = query;
+        final boolean pre = includePrerelease;
+        new Thread(() -> {
+            try {
+                JSONObject r = new JSONObject(store().callAttr("search", q, pre, offset, PAGE).toString());
+                JSONArray items = r.optJSONArray("items");
+                int tot = r.optInt("total");
+                runOnUiThread(() -> addItems(items, tot, offset));
+            } catch (Throwable e) {
+                runOnUiThread(() -> say(getString(R.string.online_failed_start)));
+            }
+        }).start();
+    }
+
+    private void addItems(JSONArray items, int tot, int offset) {
+        if (offset != shown) return; // a newer search replaced this one
+        total = tot;
+        if (offset == 0 && query.isEmpty()) {
+            // "Suggested" comes first, then "All add-ons".
+            try {
+                JSONObject sg = new JSONObject(store().callAttr("suggested").toString());
+                JSONArray si = sg.optJSONArray("items");
+                if (si != null && si.length() > 0) {
+                    Ui.heading(this, list, getString(R.string.online_suggested), 20);
+                    for (int i = 0; i < si.length(); i++) {
+                        JSONObject o = si.optJSONObject(i);
+                        if (o != null) addItem(o);
+                    }
+                }
+            } catch (Throwable ignored) { }
+            Ui.heading(this, list, getString(R.string.online_all), 20);
+        }
+        if (items != null) {
+            for (int i = 0; i < items.length(); i++) {
+                JSONObject o = items.optJSONObject(i);
+                if (o != null) addItem(o);
+            }
+            shown += items.length();
+        }
+        moreButton.setVisibility(shown < total ? View.VISIBLE : View.GONE);
+        if (offset == 0) say(total == 0 ? getString(R.string.online_none) : getString(R.string.online_count, total));
+    }
+
+    private void addItem(JSONObject o) {
+        final String id = o.optString("id");
+        final String name = o.optString("name", id);
+        final String channel = o.optString("channel", "stable");
+        Ui.heading(this, list, name + " " + o.optString("version"), 18);
+        String who = o.optString("publisher");
+        if (!"stable".equals(channel)) who = (who.isEmpty() ? "" : who + ". ") + getString(R.string.online_channel, channel);
+        if (!who.isEmpty()) Ui.text(this, list, who);
+        String desc = o.optString("description");
+        if (desc.length() > 240) desc = desc.substring(0, 240).trim() + "\u2026";
+        if (!desc.isEmpty()) Ui.text(this, list, desc);
+        String support = o.optString("support");
+        if ("full".equals(support)) Ui.text(this, list, getString(R.string.online_works));
+        else if ("partial".equals(support)) Ui.text(this, list, getString(R.string.online_works_partial));
+        final String extUrl = o.optString("externalUrl", "");
+        if (!extUrl.isEmpty()) {
+            Ui.button(this, list, "Download from official site", v -> {
+                say("Opening official download page for " + name + ". Download the add-on file and open it with NVDA.");
+                try {
+                    startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(extUrl)));
+                } catch (Throwable ignored) {}
+            }).setContentDescription("Download from official site, " + name);
+        } else {
+            Ui.button(this, list, getString(R.string.online_install), v -> install(id, channel, name))
+                    .setContentDescription(getString(R.string.online_install) + ", " + name);
+        }
+    }
+
+    /** Download, check, ask, install. Python runs on a worker thread, dialogs on the main thread. */
+    private void install(String id, String channel, String name) {
+        if (busy) return;
+        busy = true;
+        say(getString(R.string.online_downloading, name));
+        new Thread(() -> {
+            File dir = new File(getCacheDir(), "addonDownloads");
+            String path = null, err = null;
+            try {
+                NvdaPy.ensure(this);
+                JSONObject r = new JSONObject(store().callAttr("downloadJson", id, channel, dir.getAbsolutePath()).toString());
+                path = r.optString("path", "");
+                err = r.optString("error", "");
+            } catch (Throwable e) {
+                err = getString(R.string.online_failed_download);
+            }
+            if (path == null || path.isEmpty()) {
+                final String m = (err == null || err.isEmpty()) ? getString(R.string.online_failed_download) : err;
+                runOnUiThread(() -> { busy = false; say(m); error(m); });
+                return;
+            }
+            final String file = path;
+            JSONObject info;
+            try { info = Addons.bundleInfo(file); }
+            catch (Throwable e) {
+                runOnUiThread(() -> { busy = false; error(String.format(t("failedOpen"), name)); });
+                //noinspection ResultOfMethodCallIgnored
+                new File(file).delete();
+                return;
+            }
+            final JSONObject fi = info;
+            // Check this exact package against the modules Nvidiator has: a newer version can need
+            // something the store's list did not know about. Modules it lacks become stand-ins, so
+            // nothing is refused - the note says what will not do anything.
+            String noteText = "";
+            try {
+                JSONObject an = new JSONObject(analysis().callAttr("analyseJson", file).toString());
+                String support = an.optString("support");
+                if ("partial".equals(support) || "unsupported".equals(support)) {
+                    noteText = "\n\n" + getString(R.string.online_works_partial);
+                    String reason = an.optString("reason", "");
+                    if (!reason.isEmpty()) noteText += "\n" + reason;
+                }
+            } catch (Throwable ignored) {
+                // If the check itself fails, the confirmation still asks first; the loader has the last word.
+            }
+            final String note = noteText;
+            runOnUiThread(() -> {
+                busy = false;
+                status.setText("");
+                new AlertDialog.Builder(this)
+                        .setTitle(t("installTitle"))
+                        .setMessage(t("confirmInstall").replace("{summary}", fi.optString("summary")).replace("{version}", fi.optString("version")) + note)
+                        .setPositiveButton(t("yes"), (d, w) -> new Thread(() -> {
+                            try {
+                                Addons.install(file);
+                                runOnUiThread(this::askRestart);
+                            } catch (Throwable e) {
+                                runOnUiThread(() -> error(String.format(t("failedInstall"), name)));
+                            } finally {
+                                //noinspection ResultOfMethodCallIgnored
+                                new File(file).delete();
+                            }
+                        }).start())
+                        .setNegativeButton(t("no"), (d, w) -> {
+                            //noinspection ResultOfMethodCallIgnored
+                            new File(file).delete();
+                        })
+                        .show();
+            });
+        }).start();
+    }
+
+    private void error(String msg) {
+        Sounds.play("error");
+        new AlertDialog.Builder(this).setTitle(t("error")).setMessage(msg).setPositiveButton(t("ok"), null).show();
+    }
+
+    private void askRestart() {
+        new AlertDialog.Builder(this)
+                .setTitle(t("restartTitle"))
+                .setMessage(t("restartQuestion"))
+                .setPositiveButton(t("yes"), (d, w) -> NvidiatorService.restartAddons())
+                .setNegativeButton(t("no"), null)
+                .show();
+    }
+}

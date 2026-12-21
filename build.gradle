@@ -1,0 +1,112 @@
+// Nvidiator Android: an unofficial port of NVDA's sound and feel to Android.
+// Not affiliated with or endorsed by NV Access. GPL v2, like NVDA.
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:9.3.0'
+        // Chaquopy runs NVDA's Python modules (controlTypes, characterProcessing...) inside the app.
+        classpath 'com.chaquo.python:gradle:17.2.0'
+    }
+}
+
+apply plugin: 'com.android.application'
+apply plugin: 'com.chaquo.python'
+
+def localProps = new Properties()
+def lp = file('local.properties')
+if (lp.exists()) { lp.withInputStream { localProps.load(it) } }
+
+android {
+    compileSdk = 36
+    namespace = "com.irondonkey.nvidiator"
+
+    defaultConfig {
+        applicationId = "com.irondonkey.nvidiator"
+        minSdk = 24
+        targetSdk = 36
+        versionCode = 74
+        versionName = "7.4"
+        ndk {
+            // Python 3.11 is the last Python Chaquopy builds for 32-bit phones.
+            // Python 3.13 (PEP 701 f-strings, newer bundled libraries) dropped 32-bit ABIs.
+            abiFilters "arm64-v8a", "x86_64"
+        }
+    }
+
+    // One APK per chip type, plus a universal APK.
+    splits {
+        abi {
+            enable = true
+            reset()
+            include "arm64-v8a", "x86_64"
+            universalApk = true
+        }
+    }
+
+    buildFeatures {
+        buildConfig = true
+    }
+
+    packaging {
+        resources {
+            excludes += ['META-INF/**']
+        }
+        jniLibs {
+            // Chaquopy's Python libraries are unpacked at install time, like extractNativeLibs.
+            useLegacyPackaging = true
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_11
+        targetCompatibility = JavaVersion.VERSION_11
+    }
+
+    lint {
+        abortOnError = false
+        checkReleaseBuilds = false
+    }
+}
+
+chaquopy {
+    defaultConfig {
+        // 3.13: f-strings with backslashes in expressions (PEP 701, Python 3.12+) compile, so
+        // newer add-ons like Dengjen load. Chaquopy 17 supports 3.8-3.14.
+        version = "3.13"
+        // Python 3.11 on the build machine compiles NVDA's modules to bytecode. Set
+        // python.build in local.properties if python3.11 is not on your PATH.
+        def bp = localProps.getProperty('python.build')
+        if (bp) { buildPython(bp) }
+        // Libraries many add-ons need, so the store can offer them (kept in step with
+        // PIP_MODULES in nvidiator/addonAnalysis.py).
+        pip {
+            options "--find-links", "${projectDir}/wheels"
+            install "requests"
+            install "six"
+            install "typing_extensions"
+            install "numpy"
+            install "lxml"
+            install "pypdf"
+            install "psutil"
+            install "simplejson"
+            install "PyYAML"
+            // Task 10: more modules add-ons import (import names differ for some:
+            // Pillow->PIL, beautifulsoup4->bs4, pyopenssl->OpenSSL, Pygments->pygments).
+            install "Pillow"
+            install "Markdown"
+            install "beautifulsoup4"
+            install "html5lib"
+            install "olefile"
+            install "click"
+            install "Pygments"
+            install "cryptography"
+            install "pyopenssl"
+            install "h2"
+            install "hpack"
+            install "trio"
+        }
+    }
+}

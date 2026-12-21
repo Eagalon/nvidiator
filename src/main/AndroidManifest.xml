@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nvidiator Android: an unofficial port of NVDA to Android. Not affiliated with NV Access. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- The online Add-on Store list and add-on downloads. Nothing else uses the network. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Only adb can grant this; it lets the Exit menu switch straight to TalkBack. -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:ignore="QueryAllPackagesPermission" />
+    <!-- For add-ons: microphone (dictation and voice add-ons), Bluetooth audio devices,
+         notifications (the NVDA menu is one tap away), vibration (feedback add-ons). -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Optional permissions add-ons may need (a weather add-on needs location, a QR
+         reader the camera...). Nothing is requested on install; the add-on permission
+         controller screen shows their state and where to grant them. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.BODY_SENSORS" />
+    <!-- The NVDA folder in the file manager: add-ons and sounds the user drops in are
+         picked up from there. "All files access" is granted by the user in settings. -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="29" />
+    <!-- Lets the NVDA menu (and any add-on's dialog) open while another app is on screen. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"
+        tools:ignore="ProtectedPermissions" />
+    <!-- Direct boot: the service starts before the first unlock, so the reader is
+         already talking at the boot screen. This permission is what delivers
+         ACTION_BOOT_COMPLETED, and directBootAware is what lets the accessibility
+         service itself run pre-unlock. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+
+    <application
+        android:name=".NvidiatorApp"
+        android:allowBackup="false"
+        android:label="@string/app_name"
+        android:icon="@mipmap/ic_launcher"
+        android:theme="@android:style/Theme.DeviceDefault"
+        android:supportsRtl="true"
+        android:requestLegacyExternalStorage="true"
+        android:extractNativeLibs="true">
+
+        <activity android:name=".MainActivity" android:exported="true" android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <!-- Opening a .nvda-addon file ("Open with" / "Share") lands here (2.5). -->
+        <activity android:name=".InstallAddonActivity" android:exported="true"
+            android:label="@string/install_addon_label"
+            android:theme="@android:style/Theme.Material.Light.Dialog"
+            android:excludeFromRecents="true" android:launchMode="singleTop">
+            <intent-filter android:priority="10">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="application/x-nvda-addon" />
+                <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="application/x-zip-compressed" />
+            </intent-filter>
+            <!-- Many file managers send no useful type, so match the name too. -->
+            <intent-filter android:priority="10">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="*/*" />
+                <data android:host="*" />
+                <data android:pathPattern=".*\\.nvda-addon" />
+                <data android:pathPattern=".*\\..*\\.nvda-addon" />
+                <data android:pathPattern=".*\\..*\\..*\\.nvda-addon" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\.nvda-addon" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/x-nvda-addon" />
+                <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="application/zip" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".NvdaMenuActivity" android:exported="false"
+            android:excludeFromRecents="true" android:taskAffinity="com.irondonkey.nvidiator.menu"
+            android:launchMode="standard" />
+        <activity android:name=".SettingsActivity" android:exported="true" android:label="@string/settings_label"
+            android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|keyboardHidden|keyboard|uiMode|screenLayout|smallestScreenSize|fontScale|locale|layoutDirection" />
+        <activity android:name=".PermissionsActivity" android:exported="false" android:label="@string/permissions_title" />
+        <activity android:name=".SpeechViewerActivity" android:exported="false"
+            android:taskAffinity="com.irondonkey.nvidiator.viewer" />
+        <activity android:name=".LogViewerActivity" android:exported="false" />
+        <activity android:name=".PythonConsoleActivity" android:exported="false"
+            android:windowSoftInputMode="adjustResize"
+            android:taskAffinity="com.irondonkey.nvidiator.console" />
+        <activity android:name=".TutorialActivity" android:exported="false" />
+        <activity android:name=".AboutActivity" android:exported="false" />
+        <activity android:name=".InputGesturesActivity" android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".AddonStoreActivity" android:exported="false" />
+        <activity android:name=".AddonScriptsActivity" android:exported="false" />
+        <activity android:name=".OnlineAddonsActivity" android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".WelcomeActivity" android:exported="false" />
+        <activity android:name=".RecoveryActivity" android:exported="false" />
+                <activity android:name=".MarkdownHelpActivity" android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity="com.irondonkey.nvidiator.form" />
+        <activity android:name=".WxFormActivity" android:exported="false"
+            android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|keyboardHidden|keyboard|uiMode|screenLayout|smallestScreenSize|fontScale|locale|layoutDirection"
+            android:windowSoftInputMode="adjustResize"
+            android:excludeFromRecents="true"
+            android:taskAffinity="com.irondonkey.nvidiator.form" />
+        <activity android:name=".FilePickerActivity" android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:excludeFromRecents="true" android:noHistory="true"
+            android:taskAffinity="com.irondonkey.nvidiator.form" />
+        <activity android:name=".DirPickerActivity" android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:excludeFromRecents="true" android:noHistory="true"
+            android:taskAffinity="com.irondonkey.nvidiator.form" />
+        <activity android:name=".ClipboardActivity" android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:excludeFromRecents="true" android:noHistory="true"
+            android:taskAffinity="com.irondonkey.nvidiator.clipboard" />
+
+        <!-- Direct Boot events: LOCKED_BOOT_COMPLETED comes before the first unlock. -->
+        <receiver android:name=".BootReceiver" android:exported="true" android:directBootAware="true">
+            <intent-filter>
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <service
+            android:name=".NvidiatorService"
+            android:exported="true"
+            android:directBootAware="true"
+            android:label="@string/service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service" />
+        </service>
+    </application>
+</manifest>

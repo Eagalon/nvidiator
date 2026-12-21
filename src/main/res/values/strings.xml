@@ -1,0 +1,506 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  NVDA Android: the app's own text.
+  NVDA's menus and screens take NVDA's own wording from NVDA's source and translations (UiText.java,
+  bridge.uiStrings()). The strings below are our additions: gesture and key hints, notes about the
+  Android side of a setting, the tutorial and the quick reference. Input help descriptions use NVDA's
+  own script descriptions (globalCommands.py) where the command does the same thing on Android.
+  Unofficial. Not affiliated with or endorsed by NV Access. GNU GPL version 2.
+-->
+<resources>
+    <string name="app_name">Nvidiator</string>
+    <string name="service_label">Nvidiator (Android port)</string>
+    <string name="service_summary">Unofficial screen reader with Nvidiator\'s sounds, wording and Python console</string>
+    <string name="service_description">Nvidiator is an unofficial screen reader that brings Nvidiator\'s sounds, wording, translations and Python console to Android. It is not made or endorsed by NV Access.\n\nBefore you turn it on: the accessibility shortcut (hold both volume keys) still works while Nvidiator is on, so you can always turn TalkBack back on. If no speech starts within 15 seconds, Nvidiator turns itself off.\n\nNvidiator can read everything on the screen and perform actions for you, like any screen reader.</string>
+    <string name="settings_label">Nvidiator Settings</string>
+
+    <!-- Opening screen -->
+    <string name="main_intro">An unofficial port of Nvidiator\'s sound and soul to Android: Nvidiator\'s sounds and beeps, Nvidiator\'s wording in Nvidiator\'s own translations, Nvidiator\'s gestures and keyboard commands, and Nvidiator\'s Python console. Not made or endorsed by NV Access.</string>
+    <string name="status_on">Nvidiator is on.</string>
+    <string name="status_off">Nvidiator is off. Turn it on in Accessibility settings, under Installed apps or Downloaded apps.</string>
+    <string name="safety_heading">Before you turn it on</string>
+    <string name="safety_text">This app is kind of stable and ready for daily use. A few apps may still not read well.\n\n• Your way back: hold both volume keys for 3 seconds to use the accessibility shortcut. Nvidiator never takes over the volume keys, so the shortcut always works. Set the shortcut to TalkBack first, in Accessibility settings.\n• If no speech starts within 15 seconds of turning Nvidiator on, it plays Nvidiator\'s error sound and turns itself off.\n• To exit, open the Nvidiator menu (swipe down then right, or tap with three fingers) and choose Exit, or press Nvidiator+Q twice on a keyboard.\n• Turn TalkBack off when Nvidiator is on. Two screen readers at once fight over every touch.</string>
+    <string name="open_a11y_settings">Open Accessibility settings</string>
+    <string name="switch_from_talkback">Switch from TalkBack to Nvidiator</string>
+    <string name="switching">Switching to Nvidiator…</string>
+    <string name="talkback_heading">Switching with TalkBack</string>
+    <string name="talkback_switch_setup">To switch between TalkBack and Nvidiator in one step, give Nvidiator this permission once from a computer:\nadb shell pm grant com.irondonkey.nvidiator android.permission.WRITE_SECURE_SETTINGS\nWithout it, Exit turns Nvidiator off and you turn TalkBack on with the accessibility shortcut (hold both volume keys).</string>
+    <string name="talkback_switch_ready">The switching permission is granted. In the Nvidiator menu, Exit then Exit to TalkBack turns Nvidiator off and TalkBack on in one step.</string>
+
+    <!-- Spoken by the screen reader -->
+    <string name="start_hint">Nvidiator is on. For the Nvidiator menu, swipe down then right, or tap with three fingers. To get back to TalkBack, choose Exit in that menu, or hold both volume keys.</string>
+    <string name="talkback_also_on">TalkBack is also on. Turn one of them off.</string>
+    <string name="press_again_to_exit">Press again to exit Nvidiator.</string>
+    <string name="exiting_hint">Exiting Nvidiator. To turn TalkBack on, hold both volume keys.</string>
+    <string name="no_children">no objects inside</string>
+    <string name="no_next_fmt">no next %1$s</string>
+    <string name="no_previous_fmt">no previous %1$s</string>
+    <string name="ring_rate">Rate</string>
+    <string name="ring_pitch">Pitch</string>
+    <string name="ring_volume">Volume</string>
+    <string name="not_running">Nvidiator is not on.</string>
+
+    <!-- Input help: what each command does. NVDA\'s descriptions where the command matches. -->
+    <string name="cmd_next">Moves to the next object in a flattened view of the object navigation hierarchy. In text mode, moves to the next character.</string>
+    <string name="cmd_previous">Moves to the previous object in a flattened view of the object navigation hierarchy. In text mode, moves to the previous character.</string>
+    <string name="cmd_up">Moves the navigator object to the object containing it. In text mode, moves to the previous line.</string>
+    <string name="cmd_down">Moves the navigator object to the first object inside it. In text mode, moves to the next line.</string>
+    <string name="cmd_next_word">Moves the review cursor to the next word of the current navigator object and speaks it</string>
+    <string name="cmd_previous_word">Moves the review cursor to the previous word of the current navigator object and speaks it</string>
+    <string name="cmd_menu">Shows the Nvidiator menu</string>
+    <string name="cmd_touch_mode">Cycles between available touch modes: object mode and text mode</string>
+    <string name="cmd_stop">Stops speech</string>
+    <string name="cmd_say_all">Reads from the navigator object to the end of the screen</string>
+    <string name="cmd_report_focus">Reports the object with focus</string>
+    <string name="cmd_current">Reports the current navigator object</string>
+    <string name="cmd_title">Reports the title of the current application or foreground window</string>
+    <string name="cmd_read_window">Reads all controls in the active window</string>
+    <string name="cmd_activate">Performs the default action on the current navigator object (example: presses it if it is a button).</string>
+    <string name="cmd_speech_mode">Cycles between speech modes.</string>
+    <string name="cmd_symbol_level">Cycles through speech symbol levels which determine what symbols are spoken</string>
+    <string name="cmd_typed_chars">Toggles speaking typed characters</string>
+    <string name="cmd_typed_words">Toggles speaking typed words</string>
+    <string name="cmd_time">If pressed once, reports the current time. If pressed twice, reports the current date</string>
+    <string name="cmd_battery">Reports battery status</string>
+    <string name="cmd_input_help">Turns input help on or off. When on, any input such as pressing a key on the keyboard will tell you what script is associated with that input, if any.</string>
+    <string name="cmd_pass_through">Toggles between browse mode and focus mode. In focus mode, letter keys go straight to the app instead of single letter navigation.</string>
+    <string name="cmd_quit">Quits Nvidiator! Press twice to exit Nvidiator.</string>
+    <string name="cmd_console">Activates the Nvidiator Python Console, primarily useful for development</string>
+    <string name="cmd_speech_viewer">Opens the Nvidiator Speech viewer, which shows all the text that Nvidiator is speaking</string>
+    <string name="cmd_settings">Shows Nvidiator\'s settings</string>
+    <string name="cmd_back">Back</string>
+    <string name="cmd_home">Home</string>
+    <string name="cmd_recents">Recent apps</string>
+    <string name="cmd_notifications">Notifications</string>
+    <string name="cmd_ring_next">Moves to the next available setting in the synth settings ring</string>
+    <string name="cmd_ring_previous">Moves to the previous available setting in the synth settings ring</string>
+    <string name="cmd_ring_up">Increases the currently active setting in the synth settings ring</string>
+    <string name="cmd_ring_down">Decreases the currently active setting in the synth settings ring</string>
+    <string name="cmd_read_clipboard">Reports the text on the clipboard</string>
+    <string name="cmd_sleep_mode">Toggles sleep mode on and off for the active app</string>
+    <string name="cmd_spell">Spells the current navigator object</string>
+
+    <!-- The NVDA menu: our gesture and key hints under NVDA\'s menu items -->
+    <string name="menu_title">Nvidiator</string>
+    <string name="menu_intro">Opens with: swipe down then right, three-finger tap, two-finger double tap, or Nvidiator+N.</string>
+    <string name="hint_settings">Nvidiator+Ctrl+G</string>
+    <string name="hint_save_config">Nvidiator saves each setting as soon as you change it.</string>
+    <string name="hint_reset_config">Keeps your chosen speech engine.</string>
+    <string name="hint_speech_viewer">Swipe up then right, or Nvidiator+F1</string>
+    <string name="hint_python_console">Four-finger double tap, or Nvidiator+Ctrl+Z</string>
+    <string name="hint_tutorial">Learn the gestures and practise with input help</string>
+    <string name="hint_quick_ref">Every gesture and key on one page</string>
+    <string name="hint_exit_menu">Or press Nvidiator+Q twice</string>
+    <string name="hint_exit">Turns Nvidiator off. Hold both volume keys to turn TalkBack on.</string>
+    <string name="hint_exit_talkback">Turns Nvidiator off and TalkBack on in one step.</string>
+    <string name="hint_exit_talkback_no_perm">Needs the one-time adb permission described in Nvidiator Settings. Without it, Nvidiator turns off and you hold both volume keys to turn TalkBack on.</string>
+    <string name="hint_restart">Restarts speech.</string>
+    <string name="exit_to_talkback">Exit to TalkBack</string>
+    <string name="config_saved">Configuration saved</string>
+    <string name="config_reset">Configuration restored to factory defaults</string>
+
+    <!-- Settings: notes about the Android side, our addition -->
+    <string name="user_default_language">User default</string>
+    <string name="note_language">Changes Nvidiator\'s wording and messages at once. Speech uses the language of the chosen speech engine.</string>
+    <string name="phone_default_engine">Phone\'s default speech engine</string>
+    <string name="note_keyboard">For a Bluetooth or USB keyboard. Numpad 0 also works as the Nvidiator key when Insert is on.</string>
+    <string name="report_containers">Report lists and other containers when moving into and out of them</string>
+    <string name="single_letter_nav">Single letter navigation</string>
+    <string name="note_quick_nav">With a keyboard: H heading, K link, B button, E edit field, X check box and more. Add Shift to go back. Off while typing in an edit field and in focus mode (Nvidiator+Space).</string>
+    <string name="note_touch_typing">On: lift your finger to type the key under it. Off: find the key, then double tap.</string>
+
+    <!-- Speech viewer and Python console -->
+    <string name="speech_viewer_note">Everything Nvidiator speaks, newest at the bottom.</string>
+    <string name="clear">Clear</string>
+    <string name="console_input_hint">Python code. Paste several lines to run them as one script.</string>
+    <string name="console_run">Run</string>
+    <string name="console_complete">Complete (Tab)</string>
+    <string name="console_previous">Previous command</string>
+    <string name="console_clear_output">Clear output</string>
+    <string name="console_loading">Starting Nvidiator\'s Python…</string>
+    <string name="console_failed">Python could not start:</string>
+
+    <!-- About -->
+    <string name="about_text">Nvidiator %1$s\nAn unofficial port of NVDA\'s sound and soul to Android.\n\nNVDA (NonVisual Desktop Access) is made by NV Access Limited and contributors. This app uses NVDA\'s Python modules, sounds, wording and translations under the GNU General Public License version 2. It is not affiliated with or endorsed by NV Access.\n\nNVDA\'s Python runs on Android through Chaquopy.\nSource: https://github.com/m83384682-coder/nvidiator-android</string>
+    <string name="about_python_ok">Nvidiator\'s Python modules are running, in language %1$s.</string>
+    <string name="about_python_not_started">Nvidiator\'s Python modules have not started yet.</string>
+
+    <!-- Tutorial and quick reference, our addition -->
+    <string name="tutorial_title">Tutorial</string>
+    <string name="tutorial_intro">A short tour of Nvidiator\'s gestures. They follow Nvidiator\'s touch commands, with TalkBack\'s gestures for the Android buttons.</string>
+    <string name="tutorial_step">Step %1$d</string>
+    <string-array name="tutorial_steps">
+        <item>Explore: slide one finger around the screen to hear what is under it. Double tap anywhere to activate the last item you heard.</item>
+        <item>Move: swipe right for the next object and left for the previous one. Swipe up to move to the object containing it, and down to move to the first object inside it.</item>
+        <item>Text: swipe up then down to switch between object mode and text mode. In text mode, swipe right or left for characters, up or down for lines, and swipe right or left with three fingers for words.</item>
+        <item>Read: swipe down then up, or swipe down with three fingers, to read from here to the end of the screen. Tap with two fingers to stop speech.</item>
+        <item>The Nvidiator menu: swipe down then right, tap with three fingers, or double tap with two fingers. It has Preferences, Tools, Help and Exit.</item>
+        <item>Android buttons: swipe down then left for Back, up then left for Home, left then up for Recent apps, and right then down for notifications.</item>
+        <item>Input help: tap with four fingers to turn it on. Each gesture then says what it does instead of doing it. Tap with four fingers again to turn it off.</item>
+        <item>Keyboard: Insert or Caps Lock is the Nvidiator key. Nvidiator+N opens the menu, Nvidiator+Down arrow reads all, Nvidiator+T reads the title and Nvidiator+1 turns input help on.</item>
+        <item>Getting out: choose Exit in the Nvidiator menu, or press Nvidiator+Q twice. The accessibility shortcut (hold both volume keys) always works too.</item>
+    </string-array>
+    <string name="practice_heading">Practise</string>
+    <string name="practice_text">Turn input help on, then try any gesture to hear what it does. Tap with four fingers to turn input help off again.</string>
+    <string name="practice_start">Turn input help on</string>
+
+    <string name="ref_touch_heading">Touch gestures</string>
+    <string-array name="ref_touch">
+        <item>Slide one finger: explore by touch</item>
+        <item>Double tap: activate</item>
+        <item>Swipe right or left: next or previous object (text mode: character)</item>
+        <item>Swipe up: object containing it (text mode: previous line)</item>
+        <item>Swipe down: first object inside it (text mode: next line)</item>
+        <item>Three-finger swipe right or left: next or previous word</item>
+        <item>Three-finger swipe up: report focus</item>
+        <item>Three-finger swipe down, or swipe down then up: say all</item>
+        <item>Two-finger tap: stop speech</item>
+        <item>Swipe down then right, three-finger tap or two-finger double tap: Nvidiator menu</item>
+        <item>Swipe up then down, or three-finger double tap: switch object mode and text mode</item>
+        <item>Swipe left then right: report the current object</item>
+        <item>Swipe right then left: report focus</item>
+        <item>Swipe left then down: report title</item>
+        <item>Swipe right then up: time (twice quickly: date)</item>
+        <item>Swipe up then right: Speech viewer</item>
+        <item>Swipe down then left: Back</item>
+        <item>Swipe up then left: Home</item>
+        <item>Swipe left then up: Recent apps</item>
+        <item>Swipe right then down: notifications</item>
+        <item>Three-finger triple tap: speech mode</item>
+        <item>Two-finger triple tap: punctuation and symbol level</item>
+        <item>Four-finger tap: input help</item>
+        <item>Four-finger double tap: Python console</item>
+        <item>Hold both volume keys: accessibility shortcut, always works</item>
+    </string-array>
+
+    <string name="ref_keys_heading">Keyboard (Nvidiator key: Insert or Caps Lock)</string>
+    <string-array name="ref_keys">
+        <item>Nvidiator+N: Nvidiator menu</item>
+        <item>Nvidiator+Q twice: exit Nvidiator</item>
+        <item>Nvidiator+Down arrow or Nvidiator+A: say all</item>
+        <item>Nvidiator+Up arrow or Nvidiator+L: report the current object</item>
+        <item>Nvidiator+Tab: report focus</item>
+        <item>Nvidiator+T: report title</item>
+        <item>Nvidiator+B: read the active window</item>
+        <item>Nvidiator+Enter: activate</item>
+        <item>Nvidiator+Space: switch browse mode and focus mode</item>
+        <item>Nvidiator+S: speech mode</item>
+        <item>Nvidiator+P: punctuation and symbol level</item>
+        <item>Nvidiator+1: input help</item>
+        <item>Nvidiator+2: speak typed characters</item>
+        <item>Nvidiator+3: speak typed words</item>
+        <item>Nvidiator+C: read the clipboard</item>
+        <item>Nvidiator+Up arrow or Nvidiator+L twice: spell the current object</item>
+        <item>Nvidiator+Shift+S: sleep mode for the current app</item>
+        <item>Nvidiator+F12: time (twice quickly: date)</item>
+        <item>Nvidiator+F1: Speech viewer</item>
+        <item>Nvidiator+Shift+B: battery status</item>
+        <item>Nvidiator+Shift+arrows: object navigation (next, previous, containing, first inside)</item>
+        <item>Nvidiator+Numpad 4, 6, 8, 2 and 5: object navigation and current object</item>
+        <item>Nvidiator+Numpad star: activate</item>
+        <item>Nvidiator+Ctrl+arrows: synth settings ring (rate, pitch, volume)</item>
+        <item>Nvidiator+Ctrl+G: Nvidiator Settings</item>
+        <item>Nvidiator+Ctrl+Z: Python console</item>
+        <item>Control: stop speech</item>
+    </string-array>
+
+    <string name="ref_quicknav_heading">Single letter navigation (Shift goes back)</string>
+    <string-array name="ref_quicknav">
+        <item>H: heading</item>
+        <item>K: link</item>
+        <item>B: button</item>
+        <item>E: edit field</item>
+        <item>F: form field</item>
+        <item>X: check box or switch</item>
+        <item>C: combo box</item>
+        <item>R: radio button</item>
+        <item>L: list</item>
+        <item>I: list item</item>
+        <item>G: graphic</item>
+        <item>D: landmark</item>
+        <item>T: table</item>
+    </string-array>
+
+    <!-- v0.2 commands -->
+    <string name="cmd_clear_edit">In an edit box, clears its text. Elsewhere, reports the current navigator object</string>
+    <string name="cmd_paste">In an edit box, pastes the clipboard. Elsewhere, moves to the focus</string>
+    <string name="cmd_copy">Copies the selected text</string>
+    <string name="cmd_cut">Cuts the selected text</string>
+    <string name="cmd_select_all">Selects all text in the edit box</string>
+    <string name="cmd_scroll_forward">Scrolls the list forward</string>
+    <string name="cmd_scroll_backward">Scrolls the list back</string>
+    <string name="cmd_auto_scroll">Toggles automatic scrolling of lists</string>
+    <string name="cmd_tap_interrupt">Toggles speech interrupt on double tap and hold</string>
+    <string name="cmd_input_gestures">Shows the Input gestures dialog</string>
+    <string name="cmd_addon_store">Opens the Add-on Store</string>
+    <string name="cmd_say_cap">Toggles saying cap before capitals</string>
+    <string name="cmd_quick_settings">Opens quick settings</string>
+    <string name="cmd_none">No command</string>
+    <!-- v0.2 messages -->
+    <string name="screen_locked">Screen locked</string>
+    <string name="screen_unlocked">Unlocked</string>
+    <string name="screen_off">Screen off</string>
+    <string name="auto_scroll_on">Automatic scrolling on</string>
+    <string name="auto_scroll_off">Automatic scrolling off</string>
+    <string name="tap_interrupt_on">Speech interrupt on double tap on</string>
+    <string name="tap_interrupt_off">Speech interrupt on double tap off</string>
+    <string name="say_cap_on">Say cap before capitals on</string>
+    <string name="say_cap_off">Say cap before capitals off</string>
+    <string name="cleared">Cleared</string>
+    <string name="pasted">Pasted</string>
+    <string name="copied">Copied</string>
+    <string name="cut_done">Cut</string>
+    <string name="selected_all">All selected</string>
+    <string name="nothing_to_paste">Clipboard is empty</string>
+    <string name="cannot_scroll">Can\'t scroll</string>
+    <string name="addon_turned_off">The %1$s add-on was turned off. %2$s</string>
+    <string name="addon_not_supported">Add-ons written for Windows may only work in part. Parts that need Windows, such as app modules, synthesizers and braille drivers, do nothing on Android. Global plugins, scripts, events, speech and sounds run.</string>
+    <string name="addon_none">No add-ons installed</string>
+    <string name="addons_reloaded">Add-ons reloaded</string>
+    <string name="gesture_unassigned">Unassigned</string>
+    <string name="gesture_pick_command">Choose a command for %1$s</string>
+    <string name="gesture_menu_required">The Nvidiator menu needs at least one gesture, so Exit stays reachable</string>
+    <string name="gesture_addon_section">Add-on gestures</string>
+    <string name="gesture_restart_hint">Gestures used by add-ons run before Nvidiator\'s own.</string>
+    <string name="welcome_android">On Android, swipe down then right, tap with three fingers, or double tap with two fingers to open the Nvidiator menu. Hold both volume keys to switch the accessibility shortcut back to TalkBack.</string>
+    <string name="settings_lock_announce">Announce when the screen locks and unlocks</string>
+    <string name="settings_auto_scroll">Automatic scrolling: swiping past the last visible item scrolls the list</string>
+    <string name="settings_tap_interrupt">Stop speech on double tap and double tap and hold</string>
+    <string name="settings_clipboard_sounds">Play sounds when copying and pasting</string>
+    <string name="settings_connection_sounds">Play sounds when a device connects or disconnects</string>
+    <string name="settings_categories_hint">Choose a category</string>
+    <string name="welcome_touch_hint">On a touch screen, swipe down then right, or tap with three fingers, to open the Nvidiator menu. Hold both volume keys to use your accessibility shortcut.</string>
+    <string name="hint_input_gestures">Change what each touch gesture does</string>
+    <string name="hint_addon_store">Install Nvidiator-add-on-KEEPs from a file</string>
+    <string name="addon_browse_online">Browse online add-ons (NV Access catalogue)</string>
+    <string name="addon_partial">Some parts do nothing on Android: %1$s</string>
+    <string name="online_title">Online add-ons</string>
+    <string name="online_intro">This is NV Access\'s Add-on Store list, showing only the add-ons whose modules work on Android. Add-ons that need Windows components, braille drivers or synthesizers are left out. Only install add-ons from people you trust.</string>
+    <string name="online_loading">Loading the add-on list</string>
+    <string name="online_search_hint">Search add-ons</string>
+    <string name="online_search">Search</string>
+    <string name="online_show_beta">Include beta and dev add-ons</string>
+    <string name="online_hide_beta">Stable add-ons only</string>
+    <string name="online_refresh">Refresh the list</string>
+    <string name="online_results">Available add-ons</string>
+    <string name="online_more">Show more</string>
+    <string name="online_install">Install</string>
+    <string name="online_count">%1$d add-ons found</string>
+    <string name="online_none">No add-ons found</string>
+    <string name="online_channel">%1$s channel</string>
+    <string name="online_downloading">Downloading %1$s</string>
+    <string name="online_old_copy">No internet. Showing the list saved earlier.</string>
+    <string name="online_failed_start">Could not load the add-on list.</string>
+    <string name="online_failed_download">The download failed.</string>
+    <string name="online_works">Works on Android</string>
+    <string name="online_works_partial">Works partly on Android: some parts do nothing</string>
+    <string name="online_unsupported">Not installed. This version cannot run on Android: %1$s</string>
+    <string name="menu_addons">Add-ons</string>
+    <string name="hint_addons_menu">Run installed add-ons and give them touch gestures</string>
+    <string name="addons_title">Add-ons</string>
+    <string name="addons_intro">Every installed add-on is here. Tap a command to run it right away, or give it a touch gesture so you can run it with a swipe - useful for add-ons that were made for keyboard shortcuts.</string>
+    <string name="addons_none">No add-ons are installed. Get some from the Nvidiator menu, Tools, Add-on Store.</string>
+    <string name="addons_not_running">It is not running yet. Turn it on in the Add-on Store, then come back here.</string>
+    <string name="addons_no_scripts">This add-on has no commands of its own. It works in the background.</string>
+    <string name="addons_run">Run</string>
+    <string name="addons_assign">Assign a touch gesture</string>
+    <string name="addons_remove">Remove the assigned gesture</string>
+    <string name="addons_run_failed">The command could not be run.</string>
+    <string name="addons_touch_gesture">Touch gesture: %1$s</string>
+    <string name="addons_touch_gesture_set">Touch gesture: %1$s (set by you)</string>
+    <string name="addons_kb_gesture">Keyboard shortcut: %1$s - assign a touch gesture to use it here</string>
+    <string name="addons_no_gesture">No gesture yet - run it here, or assign a gesture</string>
+    <string name="addons_pick">Choose a gesture for: %1$s</string>
+    <string name="addons_assign_note">The add-on runs first when you use this gesture, so the gesture\'s own command will not run. Gestures that open the Nvidiator menu are not offered, so the menu always stays reachable.</string>
+    <string name="addons_assigned">Gesture assigned: %1$s now runs this command.</string>
+    <string name="addons_unassigned">Gesture removed. Run the command from this menu instead.</string>
+    <string name="addons_gesture_free">not in use</string>
+    <string name="addons_turn_on">Turn on</string>
+    <string name="addons_turning_on">Turning on…</string>
+    <string name="gesture_pick_addon">Add-on command: %1$s (%2$s)</string>
+    <string name="wx_ok">OK</string>
+    <string name="wx_help">Help</string>
+    <string name="wx_percent_of">percent of $n</string>
+    <string name="game_add">Add a game...</string>
+    <string name="cmd_top">Moves to the top of the page</string>
+    <string name="advancedHeading">Advanced</string>
+    <string name="exploreTouch">Explore by touch (touch navigation)</string>
+    <string name="exploreTouchNote">When off, moving a finger on the screen stays silent; taps and gestures still work.</string>
+    <string name="audioDucking">Duck other audio while speaking</string>
+    <string name="audioDuckingNote">While Nvidiator speaks, music and other media play quieter, and come back when it finishes.</string>
+    <string name="soundVolumeLabel">Sound volume</string>
+    <string name="mouseHeading">Mouse</string>
+    <string name="mouseFollowLabel">Speak the object under the mouse pointer</string>
+    <string name="mouseFollowNote">Used when a mouse is connected. The reader also follows a Bluetooth pointer when explore by touch is on.</string>
+    <string name="mouseSpeedLabel">Pointer speed</string>
+    <string name="cmd_bottom">Moves to the bottom of the page</string>
+    <string name="game_pick_title">Choose an app for gaming mode</string>
+    <string name="game_added_settings">Added. Nvidiator goes quiet in this app, and speaks again when an edit box appears.</string>
+    <string name="wx_cancel">Cancel</string>
+    <string name="wx_apply">Apply</string>
+    <string name="wx_close">Close</string>
+    <string name="wx_yes">Yes</string>
+    <string name="wx_no">No</string>
+    <string name="hint_overlay_needed">The screen would not open over the other app. Allow Display over other apps for Nvidiator, then try again.</string>
+    <string name="notif_channel">Nvidiator</string>
+    <string name="notif_title">Nvidiator screen reader</string>
+    <string name="notif_text">Tap to open the Nvidiator menu</string>
+    <string name="perm_title">Permissions for add-ons</string>
+    <string name="perm_message">Add-ons can use the microphone (voice input), Bluetooth audio and notifications. Allow these so add-ons that need them work.</string>
+    <string name="perm_allow">Allow</string>
+    <string name="perm_later">Not now</string>
+    <string name="overlay_title">Open the menu anywhere</string>
+    <string name="overlay_message">The Nvidiator menu opens over other apps only with the Display over other apps permission. Allow it for Nvidiator.</string>
+    <string name="overlay_allow">Open settings</string>
+    <string name="addon_word">add-on</string>
+    <string name="addon_settings_failed">These settings could not open. Try again, or turn the add-on off and on.</string>
+    <string name="menu_settings_items">Add-on settings</string>
+    <string name="online_updates">Check for add-on updates</string>
+    <string name="online_updates_checking">Checking for add-on updates</string>
+    <string name="online_updates_none">All installed add-ons are up to date</string>
+    <string name="online_updates_found">Updates available. Tap one to install it.</string>
+    <string name="online_update_tap">install this update</string>
+    <string name="online_updating">Installing the update</string>
+    <string name="online_update_done">Updated. It will start after Nvidiator restarts.</string>
+    <string name="online_update_failed">Could not update: %s</string>
+    <string name="menu_health_scan">Scan for problems</string>
+    <string name="hint_health_scan">Checks the screen reader for problems and fixes what it safely can</string>
+    <string name="health_scan_running">Scanning for problems</string>
+    <string name="health_none">Scan complete. No problems found.</string>
+    <string name="health_done">Scan complete. %1$d problems found, %2$d fixed.</string>
+    <string name="health_left">%d problems could not be fixed.</string>
+    <string name="health_auto">Nvidiator checked itself and fixed %d problems.</string>
+    <string name="addons_heading">Add-ons</string>
+    <string name="settings_auto_updates">Install add-on updates by itself</string>
+    <string name="auto_updates_done">%1$d add-on updates installed. They will start after Nvidiator restarts.</string>
+    <string name="gaming_heading">Gaming mode</string>
+    <string name="gaming_mode_label">Go quiet in games</string>
+    <string name="gaming_note">While a game from the list is on screen, Nvidiator stays quiet and your swipes go to the game. If an edit box appears, Nvidiator speaks again. Add or remove the app on screen from the Nvidiator menu, Tools, Gaming mode.</string>
+    <string name="game_quiet_on">Game mode: Nvidiator is quiet until an edit box appears. The menu gesture brings the Nvidiator menu back.</string>
+    <string name="game_quiet_off">Nvidiator is talking again.</string>
+    <string name="cmd_add_game">Adds or removes the app on screen from gaming mode.</string>
+    <string name="game_added">This app was added to gaming mode. Nvidiator goes quiet in it, and speaks again when an edit box appears.</string>
+    <string name="game_removed">This app was removed from gaming mode.</string>
+    <string name="game_none_here">Open the game first, then choose this again from the Nvidiator menu.</string>
+    <string name="game_remove_row">Remove %1$s</string>
+    <string name="menu_overlay_fallback">The menu did not open over this app, so it is shown here. On Xiaomi phones, allowing Display pop-up windows while running in the background, in Settings, Apps, Nvidiator, Other permissions, makes the full menu open every time.</string>
+    <string name="ovl_settings">Nvidiator settings</string>
+    <string name="ovl_gestures">Input gestures</string>
+    <string name="ovl_store">Add-on store</string>
+    <string name="ovl_viewer">Speech viewer</string>
+    <string name="ovl_console">Python console</string>
+    <string name="ovl_time">Time</string>
+    <string name="ovl_battery">Battery</string>
+    <string name="ovl_exit">Exit Nvidiator</string>
+    <string name="ovl_close">Close menu</string>
+    <string name="screenshot_unavailable">This Android version does not let the screen reader take screenshots. Screen text is available instead.</string>
+    <string name="nav_wrap_label">Navigation wrapping</string>
+    <string name="nav_wrap_note">At the end of a list or page, move to the first item again (and before the first, to the last). Hinglish: list ke end par wapas pehle item par.</string>
+    <string name="stream_label">Use the accessibility volume</string>
+    <string name="stream_note">Checked (default): Nvidiator speaks and plays on Android\'s accessibility volume, separate from other apps. Unchecked: the media volume. Hold a finger on the screen and press volume keys to change this volume anywhere; pressing volume keys alone announces the level. Hinglish: on rakhne par Nvidiator ka apna volume alag hota hai; screen par ungli rakhte hue volume dabao to yahi volume badlega.</string>
+    <string name="core_mode_notice">Core mode. Python is not available yet, so navigation and sounds keep working and the full reader returns after your next unlock.</string>
+    <string name="python_ready">Nvidiator ready. All add-ons are back.</string>
+    <string name="volume_percent_fmt">Volume %d percent</string>
+    <string name="volume_percent">Volume level announced</string>
+    <string name="cmd_history_previous">Reads the phrase said before the last one you heard</string>
+    <string name="cmd_history_next">Reads the next newer phrase in the speech history</string>
+    <string name="history_empty">Nothing has been said yet</string>
+    <string name="history_oldest">This is the oldest phrase</string>
+    <string name="history_newest">This is the newest phrase</string>
+    <string name="cmd_copy_last">Copies the last phrase Nvidiator spoke to the clipboard</string>
+    <string name="copied_last">Copied. The last phrase is on the clipboard.</string>
+    <string name="permissions_title">Add-on permissions</string>
+    <string name="permissions_intro">Some add-ons need phone permissions to do their work: a weather add-on reads your location, a QR reader opens the camera, a voice add-on uses the microphone. Nothing was asked at install. Tap a permission to grant or revoke it.</string>
+    <string name="permission_granted">granted</string>
+    <string name="permission_not_granted">not granted</string>
+    <string name="permissions_denied">Without it the add-on that needs it keeps working, only its related features stay off.</string>
+    <string name="permissions_note">Give add-ons permissions here. An add-on that asks for a permission still works without it; only the feature that needs it stays off.</string>
+    <string name="perm_why_loc">A weather or map add-on uses this to name your area.</string>
+    <string name="perm_why_camera">A QR or text-reader add-on uses this to look at the world.</string>
+    <string name="perm_why_contacts">A caller-name or messaging add-on reads names with this.</string>
+    <string name="perm_why_calendar">A reminders add-on reads your events with this.</string>
+    <string name="perm_why_mic">Voice-control add-ons listen with this.</string>
+    <string name="perm_why_notif">Add-ons that speak notifications need this.</string>
+    <string name="accessFineLocation">Location (precise)</string>
+    <string name="accessCoarseLocation">Location (approximate)</string>
+    <string name="accessBackgroundLocation">Location (in background)</string>
+    <string name="accessCamera">Camera</string>
+    <string name="accessContacts">Contacts</string>
+    <string name="accessCalendar">Calendar</string>
+    <string name="accessMicrophone">Microphone</string>
+    <string name="accessNotifications">Notifications</string>
+    <string name="addon_permissions_warning">\n\nThis add-on asks for phone permissions:\n%s\nGrant them later in Settings > Add-on permissions.</string>
+    <string name="install_addon_label">Install Nvidiator-add-on-KEEP</string>
+    <string name="addon_install_new">Install the add-on %1$s, version %2$s?</string>
+    <string name="addon_install_update">%1$s is already installed (version %3$s). Update it to version %2$s?</string>
+    <string name="addon_install_same">%1$s version %2$s is already installed. Install it again?</string>
+    <string name="addon_install_done">Done. %1$s is installed. It starts after the add-ons reload.</string>
+    <string name="addon_install_fail">The add-on could not be installed. %1$s</string>
+    <string name="addon_install_notaddon">This file is not an Nvidiator-add-on-KEEP. It has no manifest.</string>
+    <string name="addon_install_cantread">Could not read the file. Try copying it to your phone first.</string>
+    <string name="addon_install_wait">Reading the add-on...</string>
+    <string name="addon_open_confirm">Install %1$s (version %2$s)?</string>
+    <string name="addon_open_done">Add-on installed. It starts after the add-ons reload.</string>
+    <string name="addon_open_failed">Could not read that add-on package.</string>
+    <string name="addon_open_invalid">That file is not a valid Nvidiator-add-on-KEEP.</string>
+    <string name="changelog_title">Nvidiator %1$s - what is new</string>
+    <string name="changelog_text">What is new in Nvidiator 7.4:\n- Removed the spoken All files access prompt at startup. Nothing is spoken and no settings screen opens when the screen reader starts. All files access is now an optional button in Settings, Add-ons, and is only needed for the NVDA folder in the file manager.\n- At startup, Nvidiator says \"Welcome to Nvidiator\", like NVDA\'s welcome.\n- The interface now says Nvidiator instead of NVDA: the Nvidiator menu, Exit Nvidiator, Nvidiator Settings, the welcome and exit dialogs, spoken messages and the translations. Add-ons, gestures and the NVDA add-on format work as before.\n- Fixed Weather Plus failing to load: the Windows message sound constants it uses are now available, and a sound that cannot play no longer stops an add-on.\n- New in Help, as in NVDA: What\'s new and Welcome dialog.\n- The permissions screen note and the NVDA folder messages are now in English.\n\n7.3:\n- The NVDA menu matches NVDA on Windows: Preferences, Tools and Help in NVDA\'s order, then the items add-ons add, with submenus kept.\n- Add-on settings show only as categories in Settings. New Tools, View log.\n- Removed the Wine DLL synthesizer and Windows Games Runner.</string>
+    <string name="wx_dialog_announce">%1$s, dialog</string>
+    <string name="stream_on">Accessibility volume on. Nvidiator speaks on its own volume.</string>
+    <string name="stream_off">Media volume. Nvidiator follows the music volume.</string>
+    <string name="wd_frozen_notice">Nvidiator is not responding. Restarting Nvidiator.</string>
+    <string name="wd_restarting">Nvidiator is stuck. Restarting it now.</string>
+    <string name="wd_recovered">Nvidiator restarted and is responding.</string>
+    <string name="wd_core_mode">Nvidiator could not restart. Core mode: Nvidiator speaks with e-Speak and add-ons are off. Open the Nvidiator menu and choose Recovery.</string>
+    <string name="wd_still_frozen">The Nvidiator core is still not answering. Please try the reboot again in a moment.</string>
+    <string name="recovery_title">Recovery</string>
+    <string name="recovery_intro">Nvidiator is running in core mode: navigation and e-Speak speech work, add-ons are off. If an add-on froze Nvidiator, remove it here, then choose Reboot Nvidiator now to come back to the full reader. Nothing is deleted until you confirm.</string>
+    <string name="recovery_menu_hint">Remove an add-on that froze Nvidiator, then reboot Nvidiator</string>
+    <string name="recovery_pick_addon">Installed add-ons. Tap one to remove it.</string>
+    <string name="recovery_no_addons">No add-ons are installed.</string>
+    <string name="recovery_remove_hint">Tap to remove this add-on</string>
+    <string name="recovery_remove_title">Remove add-on</string>
+    <string name="recovery_remove_message">Remove %1$s? It will be deleted from Nvidiator. You can install it again from the store later.</string>
+    <string name="recovery_remove_ok">Remove</string>
+    <string name="recovery_removed">%1$s removed. Now choose Reboot Nvidiator now.</string>
+    <string name="recovery_remove_failed">The add-on could not be removed.</string>
+    <string name="recovery_reboot">Reboot Nvidiator now</string>
+    <string name="panel_skipped">%1$s settings froze last time, so they are skipped. Tap again to try one more time.</string>
+    <string name="panel_too_slow">%1$s settings took too long, so they were skipped.</string>
+    <string name="panel_failed">%1$s settings could not open. They are skipped for now.</string>
+    <string name="online_suggested">Suggested</string>
+    <string name="online_all">All add-ons</string>
+    <string name="cmd_date">Says today\'s date</string>
+    <string name="cmd_faster">Makes speech faster</string>
+    <string name="cmd_slower">Makes speech slower</string>
+    <string name="speed_now">Speed %1$d</string>
+    <string name="set_rate_boost">Speak faster (rate boost)</string>
+    <string name="set_capitals_heading">Capital letters</string>
+    <string name="set_say_cap">Say "cap" before capital letters</string>
+    <string name="set_beep_caps">Beep for capital letters</string>
+    <string name="set_cap_pitch">Higher voice for capital letters, percent</string>
+    <string name="set_interrupt_typed">Stop speech when you type a character</string>
+    <string name="set_lock_announce">Say when the screen locks or unlocks</string>
+    <string name="set_power_announce">Say when the charger is connected or disconnected</string>
+    <string name="battery_low">Battery low</string>
+    <string name="set_speak_command_keys">Say command keys, such as Control and a letter</string>
+    <string name="set_formatting_heading">Document formatting</string>
+    <string name="set_report_headings">Say headings</string>
+    <string name="set_report_links">Say links</string>
+    <string name="set_report_tooltips">Say tooltips</string>
+    <string name="set_formatting_note">These change what is said when you move to a heading, a link or an item with a tooltip.</string>
+    <string name="set_auto_scroll">Scroll lists by itself at the end of the screen</string>
+    <string name="set_tap_interrupt">Stop speech with a double tap</string>
+    <string name="set_sound_follows">Nvidiator sounds follow the voice volume</string>
+    <string name="menu_submenu">submenu</string>
+    <string name="menu_checked">checked</string>
+    <string name="menu_not_checked">not checked</string>
+    <string name="log_refresh">Refresh</string>
+    <string name="log_copy">Copy log</string>
+    <string name="log_copied">Log copied to clipboard</string>
+    <string name="log_empty">The log is empty.</string>
+    <string name="welcome_spoken">Welcome to Nvidiator</string>
+    <string name="nvda_folder_ready">The NVDA folder is ready in your file manager. Put add-on files in its addons folder.</string>
+    <string name="files_access_off">All files access for the NVDA folder: off. Double tap to allow it</string>
+    <string name="files_access_on">All files access for the NVDA folder: on</string>
+</resources>

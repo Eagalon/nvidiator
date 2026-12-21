@@ -1,0 +1,165 @@
+{
+ "bundles": 96,
+ "installed": 94,
+ "installErrors": [
+  {
+   "bundle": "tiktokDownloader.nvda-addon",
+   "error": "[Errno 28] No space left on device"
+  },
+  {
+   "bundle": "xyOCR.nvda-addon",
+   "error": "[Errno 28] No space left on device"
+  }
+ ],
+ "loadFailures": [
+  {
+   "name": "EnhancedFindDialog",
+   "summary": "Enhanced find dialog for NVDA",
+   "reason": "It stopped with an error: TypeError: metaclass conflict: the metaclass of a derived class must be a (non-strict) subclass of the metaclasses of all its bases"
+  },
+  {
+   "name": "SmartHomeControl",
+   "summary": "Smart Home Control",
+   "reason": "It stopped with an error: OSError: Cannot load native module 'Cryptodome.Util._cpuid_c': Not found '_cpuid_c.cpython-313-x86_64-linux-gnu.so', Not found '_cpuid_c.abi3.so', Not found '_cpuid_c.so'"
+  },
+  {
+   "name": "clock",
+   "summary": "Clock",
+   "reason": "It uses a part of NVDA that NVDA for Android does not have: __func__"
+  },
+  {
+   "name": "enhancedDuck",
+   "summary": "Enhanced Duck",
+   "reason": "It stopped with an error: TypeError: must be a ctypes type"
+  },
+  {
+   "name": "num2words",
+   "summary": "Number to word support for NVDA",
+   "reason": "It uses a part of NVDA that NVDA for Android does not have: name '_lang_not_supported_MSG' is not defined"
+  },
+  {
+   "name": "numberProcessing",
+   "summary": "Number Processing",
+   "reason": "It stopped with an error: IndexError: list index out of range"
+  },
+  {
+   "name": "pcKbBrl",
+   "summary": "PC Keyboard Braille Input",
+   "reason": "It uses a part of NVDA that NVDA for Android does not have: 'NoneType' object has no attribute 'userGestureMap'"
+  },
+  {
+   "name": "soundmanager",
+   "summary": "Sound Manager",
+   "reason": "It stopped with an error: TypeError: second item in _fields_ tuple (index 4) must be a C type"
+  },
+  {
+   "name": "thunderbirdPlus",
+   "summary": "Thunderbird+ (G4, TB 102)",
+   "reason": "It stopped with an error: TypeError: expected string or bytes-like object, got 'Stub'"
+  },
+  {
+   "name": "volumeAdjustment",
+   "summary": "Volume Adjustment",
+   "reason": "It uses a part of NVDA that NVDA for Android does not have: cannot import name 'DefaultButtonSet' from 'gui.message' (/home/user/project/nvidiator-android-0.2/scripts/../src/main/python/gui/message.py)"
+  }
+ ],
+ "running": 84,
+ "runningNames": [
+  "AISummarizer",
+  "AbsoluteTranslate",
+  "BluetoothAudioActive",
+  "CJKEnhancedUI",
+  "HeadlessPlayer",
+  "InternetUsageMonitor",
+  "LWNVDA",
+  "LinguaPal",
+  "MW-word-lexicon",
+  "Mozilla",
+  "NVDAIAs",
+  "RayoAI_connector_for_NVDA",
+  "Rutas_fav",
+  "ShortcutLaunch",
+  "TemporarySkip",
+  "TextMarksTheSpot",
+  "TimeCalculator",
+  "TimerForNVDA",
+  "VLC",
+  "accessWeather",
+  "addonsTools",
+  "atl_usb_protector",
+  "audioManager",
+  "bible",
+  "blindGame",
+  "brailleCellIgnorer",
+  "cedar",
+  "chargingNotifier",
+  "checkGestures",
+  "cliHelper",
+  "crypto_info",
+  "eclipseEnhance",
+  "edico",
+  "enhancedLanguageDetection",
+  "extraSettings",
+  "favoriteFolders",
+  "favoriteLinks",
+  "hamCalls",
+  "ime_expressive",
+  "instantTranslate",
+  "killProcess",
+  "kurum_rehberi",
+  "mp3DirectCut",
+  "myCalculator",
+  "networkOptimizer",
+  "noBeepsSpeechMode",
+  "norlayLinkChecker",
+  "noteDiary",
+  "nvdaMacroManager",
+  "officeDesk",
+  "openLinkWith",
+  "outlookExtended",
+  "pleasant_progress_bar",
+  "prayerTimes",
+  "programResourceReporter",
+  "protonVPNAccessibility",
+  "qbrailleXLWinUSB",
+  "random-password-generator",
+  "robEnhancements",
+  "showSelectionWhenBrailleTetheredToReview",
+  "soundWave",
+  "streamfab",
+  "taskExplorer",
+  "termAssist",
+  "terminalAccess",
+  "textToAudioConverter",
+  "tonysEnhancements",
+  "tussimulatoru",
+  "unicodeBrailleInput",
+  "virtualRevision",
+  "voiceInput",
+  "voiceSwitcher",
+  "weatherReport",
+  "wenxingBraille",
+  "whatsAppEnhancer",
+  "whatsAppNG",
+  "whatsappDesktopAccess",
+  "wifiInfo",
+  "wikiFusion",
+  "windowsOfProcess",
+  "wintenApps",
+  "wordHeaderFooterReader",
+  "xPand",
+  "zhcnViDict"
+ ],
+ "disabled": [
+  "EnhancedFindDialog",
+  "SmartHomeControl",
+  "clock",
+  "enhancedDuck",
+  "num2words",
+  "numberProcessing",
+  "pcKbBrl",
+  "soundmanager",
+  "thunderbirdPlus",
+  "volumeAdjustment"
+ ]
+}

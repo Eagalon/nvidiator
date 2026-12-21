@@ -1,0 +1,163 @@
+[
+  {
+    "file": "wikiFusion.nvda-addon",
+    "name": "wikiFusion",
+    "summary": "Wiki Fusion",
+    "version": "1.6.0",
+    "author": "Andre Louis"
+  },
+  {
+    "file": "emoticons.nvda-addon",
+    "name": "emoticons",
+    "summary": "Emoticons",
+    "version": "39.0.0",
+    "author": "Chris Leo <llajta2012@gmail.com>, Noelia Ruiz Martínez <nrm1977@gmail.com>, Mesar Hameed <mesar.hameed@gmail.com>, Francisco Javier Estrada Martínez <Fjestrad@hotmail.com>"
+  },
+  {
+    "file": "dayOfTheWeek.nvda-addon",
+    "name": "dayOfTheWeek",
+    "summary": "Day of the week",
+    "version": "20260727.0.0",
+    "author": "Abdel <abdelkrim.bensaid@gmail.com>, Noelia <nrm1977@gmail.com>"
+  },
+  {
+    "file": "reportSymbols.nvda-addon",
+    "name": "reportSymbols",
+    "summary": "Report Symbols",
+    "version": "33.0.0",
+    "author": "Noelia Ruiz Martínez <nrm1977@gmail.com>"
+  },
+  {
+    "file": "resourceMonitor.nvda-addon",
+    "name": "resourceMonitor",
+    "summary": "Resource Monitor",
+    "version": "26.12",
+    "author": "Alex Hall <mehgcap@gmail.com>, Joseph Lee <joseph.lee22590@gmail.com>, Kefas Lungu <jameskefaslungu@gmail.com>, beqa gozalishvili <beqaprogger@gmail.com>, Tuukka Ojala <tuukka.ojala@gmail.com>, Ethin Probst <harlydavidsen@gmail.com>, Kevin Derome, Wencong, Jonathan Rodriguez <jonathantrodriguez6@gmail.com> and other NVDA contributors"
+  },
+  {
+    "file": "speechHistory.nvda-addon",
+    "name": "speechHistory",
+    "summary": "Speech history review and copying",
+    "version": "2026.1",
+    "author": "Tyler Spivey, James Scholes"
+  },
+  {
+    "file": "objPad.nvda-addon",
+    "name": "objPad",
+    "summary": "ObjPad",
+    "version": "26.12",
+    "author": "Christopher Duffley <nvda@chrisduffley.com>, originally by Joseph Lee <joseph.lee22590@gmail.com>"
+  },
+  {
+    "file": "weatherReport.nvda-addon",
+    "name": "weatherReport",
+    "summary": "Weather Report",
+    "version": "1.2.0",
+    "author": "Abdulaziz"
+  },
+  {
+    "file": "weatherChecker.nvda-addon",
+    "name": "weatherChecker",
+    "summary": "Weather Checker",
+    "version": "4.4.1",
+    "author": "Swarup Baral"
+  },
+  {
+    "file": "accessWeather.nvda-addon",
+    "name": "accessWeather",
+    "summary": "AccessWeather - Previsão do Tempo",
+    "version": "0.1.0",
+    "author": "Tadeu Junior <tadeu.junior.tecladista@gmail.com>"
+  },
+  {
+    "file": "Weather_Plus.nvda-addon",
+    "name": "Weather_Plus",
+    "summary": "Weather_Plus",
+    "version": "11.1",
+    "author": "Adriano Barbieri <adrianobarb@yahoo.it>"
+  },
+  {
+    "file": "navSounds.nvda-addon",
+    "name": "navSounds",
+    "summary": "Navigation Sound Effects",
+    "version": "2.3.0",
+    "author": "Ahmed Samy"
+  },
+  {
+    "file": "phoneticPunctuation.nvda-addon",
+    "name": "phoneticPunctuation",
+    "summary": "Earcons and speech rules",
+    "version": "3.0.8",
+    "author": "Tony Malykh <anton.malykh@gmail.com>"
+  },
+  {
+    "file": "clock.nvda-addon",
+    "name": "clock",
+    "summary": "Clock",
+    "version": "20260906.0.0",
+    "author": "Hrvoje Katic <hrvojekatic@gmail.com>, Abdel <abdelkrim.bensaid@gmail.com>"
+  },
+  {
+    "file": "wordCount.nvda-addon",
+    "name": "wordCount",
+    "summary": "Count elements of the selected text",
+    "version": "2026.05.15",
+    "author": "Rui Fontes <rui.fontes@tiflotecnia.com>, Ângelo Abrantes <ampa4374@gmail.com> and Abel Passos Jr. <abel.passos@gmail.com>"
+  },
+  {
+    "file": "batteryChime.nvda-addon",
+    "name": "batteryChime",
+    "summary": "BatteryChime",
+    "version": "1.1.1",
+    "author": "Leo"
+  },
+  {
+    "file": "lockChime.nvda-addon",
+    "name": "lockChime",
+    "summary": "LockChime",
+    "version": "1.1.1",
+    "author": "Leo"
+  },
+  {
+    "file": "nvChime.nvda-addon",
+    "name": "nvChime",
+    "summary": "NVChime",
+    "version": "2.1.1",
+    "author": "Leo"
+  },
+  {
+    "file": "NVDABatteryReport.nvda-addon",
+    "name": "NVDABatteryReport",
+    "summary": "NVDA BatteryReport",
+    "version": "1.01",
+    "author": "Leo Guima"
+  },
+  {
+    "file": "Battery_Check.nvda-addon",
+    "name": "Battery_Check",
+    "summary": "Monitoreo de batería",
+    "version": "1.2.1",
+    "author": "Ángel Reyes <angeldelosreyesfaz@gmail.com>"
+  },
+  {
+    "file": "instantTranslate.nvda-addon",
+    "name": "instantTranslate",
+    "summary": "Instant Translate  ",
+    "version": "5.1.1",
+    "author": "addonFactory"
+  },
+  {
+    "file": "clipspeak.nvda-addon",
+    "name": "clipspeak",
+    "summary": "Clipspeak",
+    "version": "2026.08.24",
+    "author": "Rui Batista"
+  },
+  {
+    "file": "toneMaster.nvda-addon",
+    "name": "toneMaster",
+    "summary": "Tone Master",
+    "version": "1.5",
+    "author": "Hrvoje Katić"
+  }
+]

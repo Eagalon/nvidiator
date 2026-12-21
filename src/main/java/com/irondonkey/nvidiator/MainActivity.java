@@ -1,0 +1,166 @@
+// Nvidiator Android: the app's opening screen. Explains the safety steps before the screen
+// reader is turned on, and opens Android's accessibility settings.
+// Not affiliated with or endorsed by NV Access. Licensed under the GNU GPL version 2.
+package com.irondonkey.nvidiator;
+
+import android.Manifest;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import android.os.Bundle;
+import android.provider.Settings;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class MainActivity extends Activity {
+    private TextView status;
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        LinearLayout col = Ui.page(this, getString(R.string.app_name));
+        Ui.text(this, col, getString(R.string.main_intro));
+        status = Ui.text(this, col, "");
+        Ui.heading(this, col, getString(R.string.safety_heading), 20);
+        Ui.text(this, col, getString(R.string.safety_text));
+        Ui.button(this, col, getString(R.string.open_a11y_settings), v ->
+                startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
+        Ui.button(this, col, getString(R.string.tutorial_title), v -> startActivity(new Intent(this, TutorialActivity.class)));
+        Ui.button(this, col, UiText.get(this, "menuSettings"), v -> startActivity(new Intent(this, SettingsActivity.class)));
+        Ui.button(this, col, UiText.get(this, "menuPythonConsole"), v -> startActivity(new Intent(this, PythonConsoleActivity.class)));
+        Ui.button(this, col, getString(R.string.switch_from_talkback), v -> {
+            if (NvidiatorService.hasSecureSettings(this) && TalkBackSwitch.toNvidiator(this)) {
+                status.setText(getString(R.string.switching));
+            } else {
+                status.setText(getString(R.string.talkback_switch_setup));
+            }
+        });
+        Ui.heading(this, col, getString(R.string.talkback_heading), 20);
+        Ui.text(this, col, getString(R.string.talkback_switch_setup));
+        Ui.button(this, col, UiText.get(this, "menuAbout"), v -> startActivity(new Intent(this, AboutActivity.class)));
+        askAddOnPermissions();
+        maybeAskOverlay();
+        maybeShowChangelog();
+    }
+
+    /** When the app updates, the changelog shows once. */
+    private void maybeShowChangelog() {
+        String current;
+        try { current = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
+        catch (Exception e) { return; }
+        if (current == null) return;
+        if (current.equals(Prefs.s(this, "lastChangelog", ""))) return;
+        Prefs.put(this, "lastChangelog", current);
+        new AlertDialog.Builder(this)
+                .setTitle(getString(R.string.changelog_title, current))
+                .setMessage(getString(R.string.changelog_text))
+                .setPositiveButton(android.R.string.ok, null)
+                .show();
+    }
+
+    /** Opening a .nvda-addon file from a file manager lands here: confirm and install it. */
+    private void handleIncomingAddon(Intent i) {
+        if (i == null || i.getData() == null) return;
+        if (!Intent.ACTION_VIEW.equals(i.getAction())) return;
+        android.net.Uri uri = i.getData();
+        String name = uri.getLastPathSegment() == null ? "" : uri.getLastPathSegment();
+        if (!name.toLowerCase(java.util.Locale.ROOT).endsWith(".nvda-addon")) {
+            // Some file managers label everything octet-stream; only accept what looks right.
+            return;
+        }
+        java.io.File f = new java.io.File(getCacheDir(), "incoming.nvda-addon");
+        try (java.io.InputStream in = getContentResolver().openInputStream(uri);
+             java.io.OutputStream out = new java.io.FileOutputStream(f)) {
+            if (in == null) throw new java.io.IOException("no stream");
+            byte[] buf = new byte[65536];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+        } catch (Exception e) {
+            new AlertDialog.Builder(this).setTitle(t("installTitle")).setMessage(getString(R.string.addon_open_failed)).setPositiveButton(android.R.string.ok, null).show();
+            return;
+        }
+        NvdaPy.ensure(this);
+        org.json.JSONObject info;
+        try { info = Addons.bundleInfo(f.getAbsolutePath()); }
+        catch (Throwable e) {
+            new AlertDialog.Builder(this).setTitle(t("installTitle")).setMessage(getString(R.string.addon_open_invalid)).setPositiveButton(android.R.string.ok, null).show();
+            return;
+        }
+        String summary = info.optString("summary", name);
+        String version = info.optString("version", "");
+        new AlertDialog.Builder(this)
+                .setTitle(t("installTitle"))
+                .setMessage(getString(R.string.addon_open_confirm, summary, version))
+                .setPositiveButton(t("yes"), (d, w) -> new Thread(() -> {
+                    try {
+                        String result = Addons.install(f.getAbsolutePath());
+                        runOnUiThread(() -> new AlertDialog.Builder(this)
+                                .setTitle(t("installTitle"))
+                                .setMessage(getString(result.startsWith("error") ? R.string.addon_open_failed : R.string.addon_open_done))
+                                .setPositiveButton(android.R.string.ok, null)
+                                .show());
+                        if (!result.startsWith("error") && NvidiatorService.get() != null) NvidiatorService.restartAddons();
+                    } catch (Throwable e2) {
+                        runOnUiThread(() -> new AlertDialog.Builder(this).setTitle(t("installTitle")).setMessage(getString(R.string.addon_open_failed)).setPositiveButton(android.R.string.ok, null).show());
+                    }
+                }).start())
+                .setNegativeButton(t("no"), null)
+                .show();
+    }
+
+    private String t(String k) { return UiText.get(this, k); }
+
+    /** The permissions add-ons ask for (microphone, Bluetooth audio, notifications), once. */
+    private void askAddOnPermissions() {
+        if (Build.VERSION.SDK_INT < 23) return;
+        String[] all = {Manifest.permission.RECORD_AUDIO,
+                Manifest.permission.BLUETOOTH_CONNECT,
+                Manifest.permission.POST_NOTIFICATIONS};
+        List<String> need = new ArrayList<>();
+        for (String p : all) {
+            if (p.equals(Manifest.permission.POST_NOTIFICATIONS) && Build.VERSION.SDK_INT < 33) continue;
+            if (p.equals(Manifest.permission.BLUETOOTH_CONNECT) && Build.VERSION.SDK_INT < 31) continue;
+            if (checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) need.add(p);
+        }
+        if (need.isEmpty()) return;
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.perm_title)
+                .setMessage(R.string.perm_message)
+                .setPositiveButton(R.string.perm_allow,
+                        (d, w) -> requestPermissions(need.toArray(new String[0]), 42))
+                .setNegativeButton(R.string.perm_later, null)
+                .show();
+    }
+
+    /** The NVDA menu only opens over other apps with this permission; ask once. */
+    private void maybeAskOverlay() {
+        if (Settings.canDrawOverlays(this)) return;
+        if (getPreferences(MODE_PRIVATE).getBoolean("overlayAsked", false)) return;
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.overlay_title)
+                .setMessage(R.string.overlay_message)
+                .setPositiveButton(R.string.overlay_allow, (d, w) -> {
+                    getPreferences(MODE_PRIVATE).edit().putBoolean("overlayAsked", true).apply();
+                    try {
+                        startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                android.net.Uri.parse("package:" + getPackageName())));
+                    } catch (Exception ignored) {
+                    }
+                })
+                .setNegativeButton(R.string.perm_later, (d, w) ->
+                        getPreferences(MODE_PRIVATE).edit().putBoolean("overlayAsked", true).apply())
+                .show();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        boolean on = NvidiatorService.get() != null;
+        status.setText(getString(on ? R.string.status_on : R.string.status_off));
+    }
+}

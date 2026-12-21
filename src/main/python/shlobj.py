@@ -1,0 +1,101 @@
+# Nvidiator Android: real Windows shlobj compatibility mapped to Android user/NVDA directories.
+# Covered by the GNU General Public License, version 2.
+import os
+import globalVars
+
+CSIDL_DESKTOP = 0x0000
+CSIDL_PROGRAMS = 0x0002
+CSIDL_PERSONAL = 0x0005
+CSIDL_MYDOCUMENTS = 0x0005
+CSIDL_FAVORITES = 0x0006
+CSIDL_STARTUP = 0x0007
+CSIDL_RECENT = 0x0008
+CSIDL_SENDTO = 0x0009
+CSIDL_STARTMENU = 0x000B
+CSIDL_MYMUSIC = 0x000D
+CSIDL_MYVIDEO = 0x000E
+CSIDL_DESKTOPDIRECTORY = 0x0010
+CSIDL_APPDATA = 0x001A
+CSIDL_LOCAL_APPDATA = 0x001C
+CSIDL_COMMON_APPDATA = 0x0023
+CSIDL_WINDOWS = 0x0024
+CSIDL_SYSTEM = 0x0025
+CSIDL_PROGRAM_FILES = 0x0026
+CSIDL_MYPICTURES = 0x0027
+CSIDL_PROFILE = 0x0028
+CSIDL_COMMON_DOCUMENTS = 0x002E
+
+
+class FolderId:
+	ROAMING_APP_DATA = "{3EB685DB-65F9-4CF6-A03A-E3EF65729F3D}"
+	LOCAL_APP_DATA = "{F1B32785-6FBA-4FCF-9D55-7B8E7F157091}"
+	PROGRAM_DATA = "{62AB5D82-FDC1-4DC3-A9DD-070D1D495D97}"
+	DOCUMENTS = "{FDD39AD0-238F-46AF-ADB4-6C85480369C7}"
+	DESKTOP = "{B4BFCC3A-DB2C-424C-B029-7FE99A87C641}"
+	DOWNLOADS = "{374DE290-123F-4565-9164-39C4925E467B}"
+	MUSIC = "{4BD8D571-6D19-48D3-BE97-422220080E43}"
+	PICTURES = "{33E28130-4E1E-4676-835A-98395C3BC3BB}"
+	VIDEOS = "{18989B1D-99B5-455B-841C-AB7C74E4DDFC}"
+	PROFILE = "{5E6C858F-0E22-4760-9AFE-EA3317B67173}"
+	SYSTEM = "{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}"
+	PROGRAM_FILES = "{905E63B6-C1BF-494E-B29C-65B732D3D21A}"
+
+
+FOLDERID_RoamingAppData = FolderId.ROAMING_APP_DATA
+FOLDERID_LocalAppData = FolderId.LOCAL_APP_DATA
+FOLDERID_ProgramData = FolderId.PROGRAM_DATA
+FOLDERID_Documents = FolderId.DOCUMENTS
+FOLDERID_Desktop = FolderId.DESKTOP
+FOLDERID_Downloads = FolderId.DOWNLOADS
+FOLDERID_Music = FolderId.MUSIC
+FOLDERID_Pictures = FolderId.PICTURES
+FOLDERID_Videos = FolderId.VIDEOS
+FOLDERID_Profile = FolderId.PROFILE
+FOLDERID_System = FolderId.SYSTEM
+FOLDERID_ProgramFiles = FolderId.PROGRAM_FILES
+
+
+def _baseDir():
+	cfg = getattr(globalVars.appArgs, "configPath", "") or ""
+	if cfg:
+		return cfg
+	return os.path.expanduser("~")
+
+
+def SHGetKnownFolderPath(folderId, flags=0, token=None):
+	base = _baseDir()
+	fid = str(folderId)
+	sub = {
+		FolderId.ROAMING_APP_DATA: "",
+		FolderId.LOCAL_APP_DATA: "local",
+		FolderId.PROGRAM_DATA: "programdata",
+		FolderId.DOCUMENTS: "Documents",
+		FolderId.DESKTOP: "Desktop",
+		FolderId.DOWNLOADS: "Downloads",
+		FolderId.MUSIC: "Music",
+		FolderId.PICTURES: "Pictures",
+		FolderId.VIDEOS: "Videos",
+		FolderId.PROFILE: "",
+	}.get(fid, "")
+	out = os.path.join(base, sub) if sub else base
+	try:
+		os.makedirs(out, exist_ok=True)
+	except OSError:
+		pass
+	return out
+
+
+def SHGetFolderPath(hwndOwner, nFolder, hToken=0, dwFlags=0):
+	mapping = {
+		CSIDL_APPDATA: FolderId.ROAMING_APP_DATA,
+		CSIDL_LOCAL_APPDATA: FolderId.LOCAL_APP_DATA,
+		CSIDL_COMMON_APPDATA: FolderId.PROGRAM_DATA,
+		CSIDL_PERSONAL: FolderId.DOCUMENTS,
+		CSIDL_DESKTOP: FolderId.DESKTOP,
+		CSIDL_DESKTOPDIRECTORY: FolderId.DESKTOP,
+		CSIDL_MYMUSIC: FolderId.MUSIC,
+		CSIDL_MYPICTURES: FolderId.PICTURES,
+		CSIDL_MYVIDEO: FolderId.VIDEOS,
+		CSIDL_PROFILE: FolderId.PROFILE,
+	}
+	return SHGetKnownFolderPath(mapping.get(nFolder, FolderId.ROAMING_APP_DATA))

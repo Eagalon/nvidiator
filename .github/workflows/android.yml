@@ -1,4 +1,5 @@
-# Builds Nvidiator on every push to dev and main, and on every pull request.
+# Builds Nvidiator on every push to dev, and on every pull request. Main is deliberately not
+# built on push; see the note on the push trigger below.
 #
 # Publishing is manual and nothing else can reach it: the `publish` job only runs on
 # workflow_dispatch with publish_release ticked, never on a push, a tag, a schedule or a pull
@@ -15,9 +16,14 @@
 name: Android
 
 on:
+  # Main is deliberately not built on push. It carries this workflow, so the file is on the
+  # default branch and the manual trigger exists, but it does not carry the inputs the build
+  # needs: tools/build_espeak_android.sh and the eSpeak sources live on dev, so a push to main
+  # fails in the eSpeak step. Add main back to this list when dev is merged into main.
   push:
-    branches: [dev, main]
+    branches: [dev]
   pull_request:
+  # Manual dispatch stays available on every branch, because the release path runs it from dev.
   workflow_dispatch:
     inputs:
       publish_release:

@@ -36,6 +36,30 @@ android {
         }
     }
 
+    // Release signing. The keystore comes from the environment, which is how CI supplies it from
+    // repository secrets; a developer can set the same variables to sign locally. With no
+    // keystore the release build stays unsigned and the workflow publishes a debug-signed APK
+    // instead, named so it cannot be mistaken for a release.
+    signingConfigs {
+        if (System.getenv("NVDA_KEYSTORE_FILE")) {
+            release {
+                storeFile file(System.getenv("NVDA_KEYSTORE_FILE"))
+                storePassword System.getenv("NVDA_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("NVDA_KEY_ALIAS")
+                keyPassword System.getenv("NVDA_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            if (System.getenv("NVDA_KEYSTORE_FILE")) {
+                signingConfig signingConfigs.release
+            }
+            minifyEnabled false
+        }
+    }
+
     // One APK per chip type, plus a universal APK.
     splits {
         abi {
@@ -109,4 +133,34 @@ chaquopy {
             install "trio"
         }
     }
+}
+
+// The eSpeak engine libraries and voice data are built by tools/build_espeak_android.sh and are
+// not in the repo. Without them the APK still builds, but it has no built-in voice and says
+// nothing in core mode, which is exactly the failure this check exists to stop shipping.
+// CI builds with -PrequireEspeak so a missing piece fails the build with a readable message
+// instead of producing an APK that is mute when the reader needs it most.
+def requireEspeak = project.hasProperty('requireEspeak')
+tasks.register('verifyEspeak') {
+    doLast {
+        def missing = []
+        def data = file('src/main/assets/espeak-ng-data.zip')
+        if (!data.isFile()) missing << 'src/main/assets/espeak-ng-data.zip'
+        ['arm64-v8a', 'x86_64'].each { abi ->
+            if (!file("src/main/jniLibs/${abi}/libespeak-ng.so").isFile()) {
+                missing << "src/main/jniLibs/${abi}/libespeak-ng.so"
+            }
+        }
+        if (!missing.isEmpty()) {
+            throw new GradleException(
+                "eSpeak is missing: ${missing.join(', ')}.\n" +
+                "Build it with tools/build_espeak_android.sh (ANDROID_NDK_HOME must point at an " +
+                "Android NDK), or build without -PrequireEspeak to get an APK with no built-in " +
+                "voice and no speech in core mode.")
+        }
+        println "eSpeak assets present: espeak-ng-data.zip ${data.length()} bytes, and a library for arm64-v8a and x86_64"
+    }
+}
+if (requireEspeak) {
+    afterEvaluate { tasks.named('preBuild') { dependsOn 'verifyEspeak' } }
 }

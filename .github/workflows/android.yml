@@ -198,6 +198,21 @@ jobs:
             python3 "tests/$t.py"
           done
 
+      # The app shows R.string.app_version_label and build.gradle carries versionName, which
+      # cannot hold a space, so the number lives in two places. Checked here rather than trusted:
+      # an APK that announces a version it is not is worse than no version at all.
+      - name: Check the version the app shows agrees with build.gradle
+        run: |
+          VERSION=$(grep -oP 'versionName\s*=\s*"\K[^"]+' build.gradle)
+          LABEL=$(grep -oP '<string name="app_version_label">\K[^<]+' src/main/res/values/strings.xml)
+          test -n "$VERSION" || { echo "::error::no versionName in build.gradle"; exit 1; }
+          test -n "$LABEL" || { echo "::error::no app_version_label in strings.xml"; exit 1; }
+          NUM=${VERSION%%-*}
+          case "$LABEL" in
+            "$NUM"*) echo "versionName $VERSION, shown to the user as \"$LABEL\"" ;;
+            *) echo "::error::build.gradle says versionName $VERSION but strings.xml app_version_label says \"$LABEL\": the app would announce a version it is not."; exit 1 ;;
+          esac
+
       - name: Java tests for the decision classes
         run: sh tests/java/run.sh
 
@@ -303,12 +318,15 @@ jobs:
           else
             NOTES_ARGS=(--notes "Pre-release build from $GITHUB_SHA on $GITHUB_REF_NAME, not a stable release. eSpeak NG is GPL v3 or later and is built into this APK, so this build is distributed under GPL v3 or later; see LICENSING.md.")
           fi
+          # The title drops the tag's "v" and says pre-release, so it reads
+          # "Nvidiator 0.2.1 pre-release" for the tag v0.2.1.
+          TITLE_VERSION=${TAG#v}
           # --prerelease and --latest=false both: a pre-release must never become the latest
           # release, whatever the repository's default is.
           gh release create "$TAG" apks/*.apk \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
-            --title "Nvidiator $TAG (pre-release)" \
+            --title "Nvidiator ${TITLE_VERSION} pre-release" \
             --prerelease \
             --latest=false \
             "${NOTES_ARGS[@]}"

@@ -16,7 +16,7 @@ public class AboutActivity extends Activity {
         boolean license = getIntent().getBooleanExtra("license", false);
         if (getIntent().getBooleanExtra("changelog", false)) {
             // NVDA's Help, What's new: the changes in this version.
-            LinearLayout col = Ui.page(this, getString(R.string.changelog_title, BuildConfig.VERSION_NAME));
+            LinearLayout col = Ui.page(this, getString(R.string.changelog_title, getString(R.string.app_version_label)));
             Ui.text(this, col, getString(R.string.changelog_text));
             Ui.button(this, col, UiText.get(this, "close"), v -> finish());
             return;
@@ -35,7 +35,7 @@ public class AboutActivity extends Activity {
             return;
         }
         LinearLayout col = Ui.page(this, getString(R.string.app_name));
-        Ui.text(this, col, getString(R.string.about_text, BuildConfig.VERSION_NAME));
+        Ui.text(this, col, getString(R.string.about_text, getString(R.string.app_version_label)));
         String py = NvdaPy.ready() ? getString(R.string.about_python_ok, NvdaPy.locale()) : getString(R.string.about_python_not_started);
         Ui.text(this, col, py);
         Ui.button(this, col, UiText.get(this, "close"), v -> finish());

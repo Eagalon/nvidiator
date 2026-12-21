@@ -27,8 +27,11 @@ android {
         applicationId = "com.irondonkey.nvidiator"
         minSdk = 24
         targetSdk = 36
-        versionCode = 74
-        versionName = "7.4"
+        versionCode = 75
+        // The number a user reads is R.string.app_version_label ("0.2.1 pre-release");
+        // versionName cannot carry a space. Change the two together: the workflow checks
+        // that the label still starts with this number.
+        versionName = "0.2.1-pre"
         ndk {
             // Python 3.11 is the last Python Chaquopy builds for 32-bit phones.
             // Python 3.13 (PEP 701 f-strings, newer bundled libraries) dropped 32-bit ABIs.

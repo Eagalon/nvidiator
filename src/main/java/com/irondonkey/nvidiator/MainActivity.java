@@ -57,7 +57,7 @@ public class MainActivity extends Activity {
         if (current.equals(Prefs.s(this, "lastChangelog", ""))) return;
         Prefs.put(this, "lastChangelog", current);
         new AlertDialog.Builder(this)
-                .setTitle(getString(R.string.changelog_title, current))
+                .setTitle(getString(R.string.changelog_title, getString(R.string.app_version_label)))
                 .setMessage(getString(R.string.changelog_text))
                 .setPositiveButton(android.R.string.ok, null)
                 .show();

@@ -39,7 +39,9 @@ env:
   NDK_VERSION: "27.2.12479018"
   ANDROID_API: "24"
   JAVA_VERSION: "21"
-  PYTHON_VERSION: "3.11"
+  # Chaquopy builds with an interpreter of the same version it targets, which build.gradle
+  # sets to 3.13, so this is 3.13 rather than the 3.11 the build.gradle comment still mentions.
+  PYTHON_VERSION: "3.13"
 
 jobs:
   build:
@@ -58,9 +60,21 @@ jobs:
           java-version: ${{ env.JAVA_VERSION }}
 
       - name: Set up Python
+        id: python
         uses: actions/setup-python@v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
+
+      # Chaquopy looks for the build interpreter itself, and "Couldn't find Python 3.13" is what
+      # the first working run of this workflow said. Naming it in local.properties removes the
+      # search: build.gradle reads python.build from there and passes it to buildPython.
+      - name: Point Chaquopy at the build interpreter
+        run: |
+          PY="${{ steps.python.outputs.python-path }}"
+          test -x "$PY" || { echo "::error::setup-python reported no interpreter at '$PY'"; exit 1; }
+          echo "Using build Python: $PY ($("$PY" --version))"
+          printf 'python.build=%s\n' "$PY" > local.properties
+          cat local.properties
 
       # ubuntu-latest ships the Android SDK, with ANDROID_SDK_ROOT set and cmdline-tools in it,
       # so this installs only what is missing. The setup-android action is deliberately not used:

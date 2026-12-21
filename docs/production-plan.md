@@ -219,7 +219,7 @@ The in-flight fix restarts a dead engine. Make it failover instead, which is wha
 **Done when:** the fake engine from 1.4 walks the whole ladder in an instrumented test, and a device test with the real engine disabled by `pm disable` produces speech from the fallback engine and then a spoken explanation.
 **Size:** L.
 
-### 3.2### 3.2 Put a deadline on `NvdaPy.call`
+### 3.2 Put a deadline on `NvdaPy.call`
 Every `describe`, `filterSpeech`, `processSymbols` and `speakCharacter` is a synchronous `bridge.callAttr` on the main thread with no timeout (`NvdaPy.java:186`). Python latency is UI latency; a Python deadlock is a UI deadlock. Give calls a deadline (start at 1.5 s for a describe, 3 s for a heavy one), return a Java-only description when it expires, count the timeout as a missed beat for the watchdog, and keep the existing `rememberFrozen`/`SKIPPABLE` behaviour so a known-heavy job is skipped once rather than freezing twice.
 
 **Done when:** a Python function that sleeps 5 s produces a slower announcement, not a frozen screen, and the watchdog sees it.

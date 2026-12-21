@@ -1,19 +1,19 @@
 # TalkBack and its forks: what Nvidiator can take
 
-Read-only study of four screen readers, done to answer one question: what is genuinely better in them than in Nvidiator, and what of it can cross over. Nothing was pushed, opened or changed in his repo. The four clones live in `references/` and are gitignored; this document is the deliverable.
+Read-only study of four screen readers, done to answer one question: what is genuinely better in them than in Nvidiator, and what of it can cross over. Nothing was pushed, opened or changed in his repo. The three public trees are git submodules under `references/`, pinned to the commits this study read; this document is the deliverable.
 
 ## 1. What I looked at
 
-| Project | Source | Size on disk | Licence | Notes |
+| Project | Source | Size (file content) | Licence | Notes |
 |---|---|---|---|---|
-| TalkBack | `github.com/google/talkback`, cloned at HEAD | 75 MB, 4,089 files | Apache 2.0 | The upstream. Everything else here derives from it. |
-| Backtalk | `github.com/trypsynth/backtalk` | 87 MB | Apache 2.0 | Fork of TalkBack: speed, more control, scripts. Maintained by Tryp, merges each TalkBack release. |
-| SandFly | `github.com/aaron-gh/SandFly` | 81 MB | Apache 2.0 | Fork of Backtalk: the largest feature set of the three, Kotlin-heavy (88 Kotlin files, 365 Java). |
+| TalkBack | `github.com/google/talkback`, cloned at HEAD | 59 MiB, 4,089 files | Apache 2.0 | The upstream. Everything else here derives from it. |
+| Backtalk | `github.com/trypsynth/backtalk` | 68 MiB, 4,993 files | Apache 2.0 | Fork of TalkBack: speed, more control, scripts. Maintained by Tryp, merges each TalkBack release. |
+| SandFly | `github.com/aaron-gh/SandFly` | 163 MiB, 10,719 files | Apache 2.0 | Fork of Backtalk: the largest feature set of the three, Kotlin-heavy (88 Kotlin files, 365 Java). |
 | Talk Forward | `app-suite.eu/talkforward` | not available | closed | No source published. See section 2. |
 
 Both forks keep TalkBack's Apache 2.0 licence file intact and add their own copyright lines, so the whole family is Apache 2.0 code. That matters for section 7.
 
-The clones are in `references/` in my sandbox, not in his working copy, and nothing from them is committed. If he clones them into the repo for reading, add `references/` to `.gitignore` first: 240 MB of other people's trees does not belong in a commit.
+They are in `references/` as git submodules, pinned to the commits above, so nothing is vendored: the trees are not in this repository's history, and a plain clone fetches none of them. `git submodule update --init --recursive` materialises them.
 
 ## 2. Talk Forward: no source, and that is now established
 

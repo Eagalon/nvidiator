@@ -1,125 +1,765 @@
-# Production plan
+# Nvidiator: a step-by-step plan to production grade
 
-What it would take to move Nvidiator from "works on the author's phone" to something a stranger
-can install and rely on. Derived from [analysis.md](analysis.md): every item below traces back to
-a finding there, and the ordering follows the same logic, most damage first.
+## The bar
 
-This is a plan, not a promise. Nothing here is done unless the analysis says so.
+"Production grade" for this app means six things, each measurable. Everything below is in service of these, and a step that trades one away is the wrong step.
 
-## What "production" means for this app
+1. **It says the right thing.** Every role, state, punctuation mark, character description, number and message matches what NVDA says, in every shipped language, and a machine checks it on every commit. Today it does not: 9 assertions in `tests/test_bridge.py` fail on role and state wording.
+2. **It is never silent.** A phone that was speaking is still speaking 5 seconds later, or the user has been told, in words, what happened and what to do. Today a dead TTS engine means permanent silence with no explanation (`Speech.java` sets `failed` only inside `OnInitListener`).
+3. **It recovers without sight.** Every failure state has a route back that a blind person can walk alone, or the release notes say plainly that this one needs help. Today the main-thread hang in 1.4 of the analysis has no route at all.
+4. **Nothing installs itself.** No code reaches the process without the user's explicit, informed yes. Today `/sdcard/NVDA/addons` is polled every 4 seconds and installs whatever appears (`scanInbox`, `NvidiatorService.java:4224`).
+5. **A build is reproducible and a release is deliberate.** A clean clone plus CI produces the same APKs; nothing publishes without a human; a bad release can be withdrawn in ten minutes. Today there is no CI, no release build type, no signing config, and the build is missing two required assets.
+6. **Someone else can maintain it.** The NVDA pin, the file divergences and the add-on API surface are recorded and checked, so the next NVDA release does not silently break it. Today 5,101 lines in one file and no record of which NVDA files were changed and why.
 
-Four things, none of which are code volume:
+Two of these are weeks of work each (1 and 2), one is a refactor (6), and the rest are days. The honest total is at the end.
 
-1. **It never leaves someone silent.** A screen reader that stops talking is not a degraded app,
-   it is a person locked out of their phone. Every failure path has to end in a voice.
-2. **A stranger can install it and get what the README promises.** Signed, versioned, one
-   download, no adb, no keystore knowledge.
-3. **Its failures are visible to its author.** Today a crash on someone else's phone is a
-   support message at best. Production means logs arrive without asking.
-4. **It is not a liability to its upstreams.** NVDA's licence, eSpeak's licence and the add-on
-   authors' notices are all respected, and that is written down where a distributor can find it.
+## Sizes
 
-## Phase 0: the four fixes already on dev
+- **S**: 4 hours or less.
+- **M**: one to three evenings, 4 to 12 hours.
+- **L**: one to two weeks of evenings, 12 to 30 hours.
+- **XL**: more than 30 hours, spread over weeks.
 
-These are the ones that would hurt someone using it daily. All four are on `dev` with tests;
-none is verified on a device yet.
+Sizes are for one person who knows this codebase, which he does. They include the test for the step, because a step without a test is not done.
 
-- Role and state wording (`utils/displayString.py`). Verified: the Python suite goes green.
-- A dead TTS engine is restarted once and then announced, instead of silence.
-- Nothing installs from `/sdcard/NVDA/addons` without the user saying yes.
-- Add-on scripts run off the UI thread, so a looping add-on cannot wedge the reader.
+---
 
-**Done when:** each has been exercised on a real phone, including the two failure cases (kill
-the speech engine while it speaks; bind a gesture to a script with an infinite loop).
+## Changes in this version
 
-## Phase 1: a stranger can install it
+Two decisions from him and one study changed this document. What moved:
 
-The workflow on `dev` builds and uploads APKs on every push, and can publish a pre-release by
-hand. Before the first real release:
+- **Play is deferred, not dropped.** It matters to him, but GitHub releases is the channel for now. D5 is now a deferred decision with a trigger, Phase 7 leads with GitHub and F-Droid, 7.2 is written as the cost of Play when it comes back into scope, and the order-of-work sections no longer put Play on the critical path.
+- **The YouTube auto-clicker stays, on by default.** His reasoning is right and the plan now says so: it is an accessibility feature for blind users, not a default nobody asked for. D2 and 4.4 now propose keeping it and making it honest, with the Play review risk recorded as something that bites when Play comes back.
+- **A study of TalkBack and its forks** (`talkback-forks-study.md`, delivered with this document) changed four steps: 2.11 is new (measure the speech path before optimising it), 3.1 now proposes engine failover rather than only a restart ladder, 3.13 and 3.14 are new (low-latency audio, speech cache and prepared items), and 5.8 is rewritten because the braille modules in the repo are 179 lines of stubs, not NVDA's implementation, which makes braille a bigger job than this document first implied.
+- **Phase 3's cost** rose by the two new steps; Phase 7's did not change, it changed shape.
 
-- **Keystore.** Add `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`
-  and `ANDROID_KEY_PASSWORD` as repository secrets. Until then every artifact is debug-signed
-  and the workflow refuses to publish it, which is the right default.
-- **An F-Droid route.** F-Droid is the honest distribution channel for a GPL screen reader: it
-  builds from source, so the eSpeak build script and the pinned tag are the whole story, and
-  users get updates without the author cutting releases. It needs a metadata file, a
-  reproducible build, and no prebuilt binaries in the repo, which is already true.
-- **A version policy.** `versionCode` is 74 and `versionName` is 7.4, maintained by hand. Decide
-  whether the release workflow derives them, and write it down.
+---
 
-**Done when:** someone who has never heard of adb can install a signed build, and the next
-version reaches them without a manual step by the author.
+## Phase 0: a baseline you can trust
 
-## Phase 2: it never leaves someone silent
+Nothing else can be verified until a clean clone builds and the test suite means something. This phase is short and it unblocks everything.
 
-The recovery ladder is the best engineering in this app, and two of its three voices were
-missing from the tree until the eSpeak build went in. With that fixed, close the remaining gaps:
+### 0.1 Land the five changes already in flight
+The wording fix, TTS restart and failure announcement, the install confirmation, add-on gestures off the main thread, and the CI workflow with espeak-ng built from source for both ABIs.
 
-- **The 15-second safety net** turns the reader off if no engine starts, with an error sound and
-  no explanation. Give it one spoken sentence first.
-- **The watchdog cannot see a main-thread stall.** Add the second signal the analysis describes:
-  the age of the oldest in-flight call *from the main thread*, which a Python loop cannot fake.
-- **Direct Boot on a clean build.** With eSpeak data present this should work; verify it on a
-  locked phone, because it is the one path where the phone is talking before any user data is
-  readable.
-- **A device matrix.** It works on one phone. Pick five that cover Android 7, 10, 12, 14 and a
-  Chinese OEM ROM, and make "does it speak" the first check on each.
+**Done when:** `dev` builds from a clean clone in CI, both ABIs, and the workflow's build job is green on push and on PR. The publish job exists and can only run by hand.
+**Size:** already in flight. Budget half a day to review and land it.
 
-**Done when:** every failure mode in the analysis has a spoken outcome and a way back, and it has
-been shown on more than one device.
+### 0.2 Make the suite honest about failure
+Three files print `FAIL` and exit 0: `test_menu_placement` (2 fails), `test_v21` (2), `test_v22_enums_behaviors` (4). A CI wired to exit codes calls 12 files green while 8 assertions fail. Give every file the same `sys.exit(1 if fails else 0)` tail that `test_bridge.py` has, and add a check that no test file can exit 0 with a nonzero fail count.
 
-## Phase 3: failures reach the author
+**Done when:** deliberately breaking one assertion in each of the 31 files turns CI red. That is the test of the test suite.
+**Size:** S.
 
-There is a log viewer, `Tools > View log`, and nothing else. A crash on a stranger's phone is
-invisible.
+### 0.3 Run the tests on the Python the phone runs
+The tests run on 3.11 because NVDA's code needs `StrEnum`; the app runs Python 3.13 under Chaquopy, with 3.11 used only to compile bytecode at build time. Nothing currently runs the suite on 3.13, which is the interpreter that will actually execute this code.
 
-- **Crash and ANR capture.** An uncaught-exception handler that writes to the app's files
-  directory, and a "send the log" button that shares it. No analytics service: this is a screen
-  reader with an accessibility service and all files access, and a third-party SDK in it would
-  be a worse trade than the visibility is worth.
-- **A health report a user can send.** The health scanner already knows which add-ons failed and
-  why. Make its output shareable in one tap.
-- **Say what the build is.** A build hash and the eSpeak version in About, so a bug report names
-  the thing it came from.
+**Done when:** CI runs the suite on both 3.11 and 3.13, and 3.13 is the gate. Any failure that only appears on 3.13 is fixed or documented as a known difference.
+**Size:** S to wire, M to fix what it finds.
 
-**Done when:** a user with a broken reader can send one file that explains it.
+### 0.4 Replace the machine-local fixtures
+11 test files need `/tmp/targets/*.nvda-addon`, bundles that exist only on his machine. Check in small fixture bundles under `tests/fixtures/`, built from source in this repo so no third-party code enters the test path. Keep the real bundles as an optional "fleet" run.
 
-## Phase 4: the add-on boundary
+**Done when:** all 31 files run from a clean clone with no `/tmp` setup. The 11 that need a device-only bundle are marked, not skipped silently.
+**Size:** M.
 
-The analysis calls this the security item. The folder confirmation closes the easy path; the
-rest is structural.
+### 0.5 Fix the phantom library entries and the missing eSpeak assertion
+`library.json` has 23 entries, 20 bundles on disk. `navSounds`, `phoneticPunctuation` and `clock` do not exist, which is why `test_v30_upgrades` and `test_v35_deep` (96 assertions between them) die at line ~120. Either add the bundles or drop the entries and regenerate. Separately, assert that `assets/espeak-ng-data.zip` exists and that `espeakBridge.selfTest` passes, so a missing data file is a red test rather than a silent fallback to the phone's engine.
 
-- **Per-add-on disclosure.** The install dialog reads a `[permissions]` section the add-on writes
-  itself, so it is empty for every package that does not volunteer one. Replace it with what the
-  app can actually observe: which stand-ins the add-on touched, whether it opens a socket,
-  whether it reads the clipboard. `compat._note()` already collects the first of those; the
-  store's `unsupportedFor()` is meant to surface it and currently does not.
-- **A first-run warning** that add-ons are arbitrary Python with the reader's own access, said
-  once, in plain words.
-- **A kill switch that works when Python does not.** Recovery already removes an add-on on disk;
-  make sure the same is reachable from the notification and from a keyboard shortcut.
+**Done when:** `library.json` matches disk exactly, and a build with the eSpeak zip removed fails a test rather than shipping a mute core mode.
+**Size:** S.
 
-**Done when:** a user who installs a hostile add-on finds out before it runs, not after.
+### 0.6 Turn lint on
+`build.gradle` sets `abortOnError = false` and `checkReleaseBuilds = false`, so the release build is never examined. Turn error-level lint on with a baseline file for the existing warnings, and checkReleaseBuilds true.
 
-## Phase 5: the long tail from the analysis
+**Done when:** a new lint error fails CI, and the baseline is small enough that someone reads it once.
+**Size:** M, most of it triaging the first run.
 
-Ordered by what a user would notice, not by what is easy:
+### 0.7 A release build type that exists
+There is no `buildTypes` block. Release output today is unsigned and unminified. Add a `release` type with a signing config from environment or `local.properties`, `debuggable false`, and either R8 off (Chaquopy and reflection make it risky) or R8 with keep rules and a device test that proves add-ons still load.
 
-1. The app's own chrome is English only: 341 strings against 28 routed through NVDA's catalogue.
-   A screen reader that speaks German in the menus and English in Settings is a strange object.
-2. Three test files print FAIL and exit 0, hiding eight real failures. One line each.
-3. `library.json` offers three bundles that are not in the tree.
-4. The remaining 21 test files need bundles from a build machine. Either commit the fixtures or
-   delete the files; a suite nobody can run is worse than a small one that runs.
-5. Attribution for the 21 bundled add-ons: one declares a licence, four carry copyright headers,
-   none ships a licence file. A `licenses/` directory closes it.
+**Done when:** `./gradlew assembleRelease` produces an APK that installs and speaks on a device, and the same command in CI produces the same thing.
+**Size:** M.
 
-## What is deliberately not planned
+### 0.8 Name the devices
+Write down the hardware this is expected to work on: his phone, one slow or old device (2 GB RAM, Android 8 or 9, since minSdk is 24), and an emulator for CI. Record Android version, ABI and whether it is encrypted by default.
 
-- **Multi-track recording, DAW features, anything from the composer side.** Not this project.
-- **Windows API completeness.** The compatibility layer's job is to let add-ons load and do the
-  parts that make sense on a phone, not to be Wine. The `winVersion` and `buildVersion` lies are
-  the right call; the fix is to surface what an add-on actually used, not to stop pretending.
-- **A rewrite in Kotlin.** The 5,101-line service is the debt, but a rewrite of a working screen
-  reader is how projects die. Split it by responsibility, one extraction at a time, with the
-  test suite as the guard.
+**Done when:** `docs/devices.md` exists and the first install works on all three.
+**Size:** S.
+
+**Phase 0 total: 3 to 5 days.**
+
+---
+
+## Phase 1: make the tests a test suite
+
+Phase 0 makes the suite honest. This phase makes it capable, because speech correctness and reliability both need machinery that does not exist: a way to capture what the app says, a way to drive the Java half, and a way to run the whole thing in CI.
+
+### 1.1 Migrate to pytest with markers
+31 plain scripts, no runner, no fixtures, 493 assertions that mostly pass. Convert to pytest with three markers: `desktop` (no device, no network), `device` (instrumented, needs an emulator or phone), `network` (hits the add-on store). Keep the assertions themselves unchanged so the migration can be verified by comparing pass counts.
+
+**Done when:** `pytest -m desktop` runs every assertion the 31 scripts ran, with the same count, and a single failing assertion names the file, line and the spoken string it expected.
+**Size:** L.
+
+### 1.2 Structured results
+One assertion helper that emits JUnit XML and a JSON record per case: input node, expected phrase, actual phrase, locale. This is what makes a speech regression readable in a CI diff instead of a wall of `FAIL` lines.
+
+**Done when:** a CI run uploads a machine-readable speech report as an artifact.
+**Size:** M.
+
+### 1.3 JVM tests for the Java half
+The analysis found zero Java coverage, and 1.2, 1.3, 1.4 and 1.5 all live in Java. Robolectric can cover the pure logic: `Nodes.toJson` field mapping, `GestureMap` resolution, `Prefs` defaults and the Direct Boot in-memory fallback, the watchdog's arithmetic (`watchdogLoop`, line 4382), the install decision path, and `Speech`'s state machine against a shadow `TextToSpeech`.
+
+**Done when:** `./gradlew test` runs in CI and covers the watchdog timing, the install gate and the speech ladder.
+**Size:** L.
+
+### 1.4 Instrumented tests, and a fake TTS engine
+The key piece: a tiny test TTS engine APK that implements `TextToSpeechService`, writes every utterance it is asked to speak to a file with a timestamp, and can be told to fail on demand. That turns "does it say the right thing" and "what happens when the engine dies" into assertions. Then instrumented tests for: service connects and speaks, Direct Boot path, the install dialog, `RecoveryActivity`, core mode.
+
+**Done when:** `connectedAndroidTest` runs on an x86_64 emulator in CI and the fake engine's transcript is an artifact.
+**Size:** XL. This is the single highest-value piece of infrastructure in the plan.
+
+### 1.5 A speech capture harness
+One command that installs the build on a device, runs a scripted walkthrough (open Settings, focus each control, type into a field, scroll a list), and produces a transcript of every utterance with the node JSON that produced it. This is the tool that makes Phase 2 and every future release reviewable in minutes rather than by ear.
+
+**Done when:** the walkthrough runs unattended and the transcript diffs against the previous run.
+**Size:** M once 1.4 exists.
+
+### 1.6 A device story for CI
+Emulators have no real TTS, no Bluetooth, no encrypted storage, no real Direct Boot, and no accessibility service worth the name. Options: one physical arm64 phone as a self-hosted runner, or a documented manual device gate for every release candidate. The second is cheaper and acceptable if the gate is real.
+
+**Done when:** the choice is recorded and the manual gate is a checklist in the repo, not a memory.
+**Size:** S to decide, M to set up a self-hosted runner.
+
+**Phase 1 total: 2 to 3 weeks.**
+
+---
+
+## Phase 2: speech correctness
+
+This is the product. Everything else in the plan is about not losing it.
+
+### 2.1 Restore the `displayString` contract, properly
+The in-flight fix makes the label lookup work. Do the whole contract: `displayString`, `formatFields` and `isCurrent` all read `_displayStringLabels`, with `name.replace("_", " ").lower()` as the fallback so an unlabelled role still says something. Then prove it against NVDA's own tables rather than a handful of examples.
+
+**Done when:** a test iterates all 156 entries in `controlTypes/role.py`'s `_roleLabels` and all 51 in `state.py`'s `_stateLabels`, in all 73 shipped locales, asserting `displayString` equals the table's value wherever the table has one, and fails if any value equals the mechanical fallback where NVDA differs. That test cannot be passed by a stub.
+**Size:** M.
+
+### 2.2 Record which NVDA files are ours, adapted, or replaced
+231 Python files, 78 carrying NV Access headers. Diff all 78 against the pinned NVDA release and write `tools/nvda_file_map.json`: path, upstream blob hash, classification (`unmodified`, `adapted`, `replaced`), and a one-line reason for anything not unmodified. `utils/displayString.py` is the only `replaced` file today, and it is exactly how 1.1 happened.
+
+**Done when:** CI fails if a mapped file's hash changes without the map changing, and fails if a file classified `replaced` has no reason.
+**Size:** M. This is also the anti-drift mechanism for Phase 10.
+
+### 2.3 A golden corpus
+Node JSON in, expected phrase out, per locale, checked into `tests/speech/`. Start at about 200 cases: the top 40 Android widget classes, checked/unchecked/disabled/selected, headings and levels, landmarks, lists and positions, tables, progress, editable with and without hint, password, popup, expanded/collapsed, visited links, live regions, and the empty-name cases that produce "button" alone.
+
+**Done when:** the corpus runs in CI, diffs are phrase-level, and a human has reviewed every expected value once. After that, a diff is a decision, not an accident.
+**Size:** L.
+
+### 2.4 A language matrix with human sign-off
+Run the corpus in the twelve languages that matter most for his audience and for testing translation mechanics (English, German, French, Spanish, Portuguese-BR, Russian, Polish, Arabic, Hindi, Bengali, Chinese Simplified, Japanese), and have a native speaker confirm 20 phrases each. German alone would have caught 1.1.
+
+**Done when:** `tests/speech/signoff.md` records who confirmed which language and when.
+**Size:** M per language, mostly waiting on people.
+
+### 2.5 Punctuation and symbols
+`symbols.dic` per locale, all four levels (none, some, most, all), code and math content at "most" and "all", custom symbol dictionaries from add-ons, and the interaction with speech dictionaries. Note the measured asymmetry: 73 locale directories, 61 with `symbols.dic`, 67 with `characterDescriptions.dic`, 62 with a compiled `nvda.mo`. 16 locales are incomplete in some way. Decide and test the fallback for each.
+
+**Done when:** per-level, per-language tests exist and a device listen-through at each level matches.
+**Size:** M.
+
+### 2.6 Character descriptions, spelling and capitals
+NVDA's `characterDescriptions.dic`, the spelling commands, delayed character descriptions, `sayCap`, `beepCaps` and `capPitch`. German and Chinese differ most here, which is why they are the test languages.
+
+**Done when:** spelling a word with mixed case and punctuation in German and in Chinese produces what NVDA produces, verified by a speaker.
+**Size:** M.
+
+### 2.7 Numbers, dates, times, currency, units
+Android formats these with the phone's locale; NVDA formats them with its own rules. Where they disagree (digit grouping, decimal separators, 12/24 hour, RTL numerals), that is a decision, not an accident.
+
+**Done when:** corpus cases exist per locale and each disagreement is either fixed or recorded with a reason.
+**Size:** M.
+
+### 2.8 Speech composition
+The rules that make an announcement sound like NVDA rather than like a list: name, role, state, position, description ordering; dedup when the name and the description match; "clickable", "visited", "has popup", "2 of 7", table coordinates, nesting depth; suppression when focus moves but nothing changed; progress bar cadence.
+
+**Done when:** a device walkthrough of Settings, Messages, Phone, Chrome and YouTube produces announcements he would accept as NVDA's, recorded in the corpus.
+**Size:** L.
+
+### 2.9 Keyboard echo and command keys
+Typed characters and words, `speakCommandKeys`, input help mode, the NVDA key on Insert and Caps Lock, single-letter navigation.
+
+**Done when:** an instrumented test injects a key stream and asserts the echo, and a hardware keyboard on a device behaves the same.
+**Size:** M.
+
+### 2.10 A spoken release gate
+A 20-minute scripted listen-through on a real device for every release candidate: 40 items, each pass or fail, recorded. He or a blind tester does it. This is the only check that catches "it says the right words in the wrong order at the wrong moment".
+
+**Done when:** `docs/speech-gate.md` exists and one completed run is attached to each release.
+**Size:** S per release.
+
+### 2.11 Measure the speech path
+Before optimising anything, find out where the milliseconds go. Named timers for gesture to speech start, `NvdaPy.call` duration for `describe`, TTS first-audio, and end to end, recorded per release. TalkBack has this (`PrimesController`, `LatencyExtension`, `EventLatencyLogger` in `utils/output`); Nvidiator measures nothing, so nobody can say whether the Python call or the engine dominates. The study in `talkback-forks-study.md` argues the engine is 60 to 70 ms and the Python call is single digits, but that is an inference until it is measured.
+
+**Done when:** the four numbers exist for three devices and are in `docs/perf.md`, and the release gate fails if any of them regresses by more than 50 %.
+**Size:** S.
+
+**Phase 2 total: 3 to 4 weeks.**
+
+---
+
+## Phase 3: never leave someone without a reader
+
+A bad review is not the failure mode. The failure mode is a person who cannot make a call or turn off an alarm. Every step here is about the interval between "it stopped" and "it works again", and about what the user hears during it.
+
+### 3.1 Engine failover, not just a restart
+The in-flight fix restarts a dead engine. Make it failover instead, which is what TalkBack does in `FailoverTextToSpeech` and what SandFly does with a 3-second silence rule: hold the current engine and one fallback, watch `UtteranceProgressListener` and `speak`'s return, and switch engines when one stops answering rather than restarting the same one. Then the ladder: current engine, fallback engine, eSpeak, tones, and a spoken phrase naming what happened at every rung. Cover the cases the fix does not: engine uninstalled mid-session, engine package updated (the system kills and rebinds the service), no engine installed at all, engine lacking the current language, engine that accepts `speak` and never calls `onStart` (a hang, not an error), and audio route changes to Bluetooth.
+
+**Done when:** the fake engine from 1.4 walks the whole ladder in an instrumented test, and a device test with the real engine disabled by `pm disable` produces speech from the fallback engine and then a spoken explanation.
+**Size:** L.
+
+### 3.2### 3.2 Put a deadline on `NvdaPy.call`
+Every `describe`, `filterSpeech`, `processSymbols` and `speakCharacter` is a synchronous `bridge.callAttr` on the main thread with no timeout (`NvdaPy.java:186`). Python latency is UI latency; a Python deadlock is a UI deadlock. Give calls a deadline (start at 1.5 s for a describe, 3 s for a heavy one), return a Java-only description when it expires, count the timeout as a missed beat for the watchdog, and keep the existing `rememberFrozen`/`SKIPPABLE` behaviour so a known-heavy job is skipped once rather than freezing twice.
+
+**Done when:** a Python function that sleeps 5 s produces a slower announcement, not a frozen screen, and the watchdog sees it.
+**Size:** M.
+
+### 3.3 A watchdog that sees a stuck main thread
+The in-flight change moves `Addons.gesture` off the UI thread. The second half of 1.4 is the signal: `inflight` already keys on thread id, so track the age of the oldest in-flight call from the main thread and recover when it exceeds a few seconds. Before escalating, make it audible: a short "please wait" or a tick, so the user knows the reader is alive and working rather than dead.
+
+**Done when:** an add-on with `while True: pass` in a gesture costs the phrase and a spoken notice, and the reader keeps working. Today it costs the phone until force-stop.
+**Size:** M.
+
+### 3.4 Crash-loop detection and a safe mode
+Count startups that die within 20 seconds. After two, start with add-ons disabled and say so. After four, start in core mode and say so. After six, disable the accessibility service and post a notification with spoken instructions. Store the counter in device-protected storage so it survives the crash it is counting.
+
+**Done when:** a debug hook simulates each tier, the spoken message names what was turned off, and Settings shows the current safe-mode state and a way out.
+**Size:** M.
+
+### 3.5 A guard process
+When the main process is wedged hard enough that Android shows no dialog, nothing inside that process can help. A small second process (`android:process=":guard"`) can: it binds to the service, watches a heartbeat file, and on a stall force-stops and restarts the main process, speaking through its own minimal TTS while it does. This is the only step in the plan that helps the worst case, and it is also the one with a real cost: a second process, more memory, more battery. Decide whether that trade is worth it. [D1]
+
+**Done when:** killing the main process by hand from the guard's debug menu recovers with speech in under 10 seconds, and a 24-hour soak shows no measurable battery difference.
+**Size:** L.
+
+### 3.6 A startup budget
+Measure cold start to first utterance: warm, after reboot, Direct Boot before unlock, after an update, and at 5 % battery. Set a budget (suggest 3 s warm, 8 s cold, 12 s Direct Boot) and record the numbers per release. Right now nobody knows what they are.
+
+**Done when:** `docs/perf.md` has the numbers for three devices, and a regression of more than 50 % is treated as a release blocker.
+**Size:** M the first time, S per release.
+
+### 3.7 Direct Boot, done properly
+`ensureEspeakData` correctly unpacks into device-protected storage (`createDeviceProtectedStorageContext`), which is what makes pre-unlock speech possible. But `Prefs` reads credential-protected `SharedPreferences` and falls back to an in-memory set before the first unlock (`Prefs.java:80`), so before unlock the reader runs on defaults: rate, pitch, volume, language, symbol level and engine choice are all ignored. Move the speech-critical subset into device-protected storage, and test a real encrypted reboot rather than a simulated one.
+
+**Done when:** a phone with file-based encryption, rebooted and not yet unlocked, speaks with the user's own voice settings, and the test that proves it is in the device gate.
+**Size:** M.
+
+### 3.8 Memory pressure and process death
+`onTrimMemory`, Chaquopy's heap, 20 add-ons loaded on a 2 GB device, and what happens after Android kills the process: does the service come back speaking, or come back silent? Test with `am send-trim-memory` at each level and with the "don't keep activities" developer option.
+
+**Done when:** behaviour at each trim level is documented, the process-death path restarts speech, and a 2 GB device with the bundled add-ons survives an hour of use.
+**Size:** M.
+
+### 3.9 Update safety
+An in-place upgrade must keep prefs, installed add-ons, the gesture map, the locale and the eSpeak data. A version that changes the Python minor version must clear add-on bytecode caches. A downgrade must not brick. Test the matrix: 7.3 to 7.4 to dev, and dev back to 7.4.
+
+**Done when:** the upgrade matrix runs on a device as part of the release gate, and the downgrade case is either supported or refused with a spoken explanation.
+**Size:** M.
+
+### 3.10 Prove recovery, blind
+List every route back and test each one with the screen off or with TalkBack in place of Nvidiator: four four-finger swipes up within 3 s, Ctrl+Alt+Shift+Backspace, the guard process if built, force-stop from Settings (needs TalkBack or a sighted helper), the recovery screen, uninstall. `TalkBackSwitch` needs `WRITE_SECURE_SETTINGS`, which only adb grants, so it is not a user route and the code already says so.
+
+**Done when:** `docs/recovery.md` has a table with "works unaided", "needs TalkBack", "needs sighted help" per route, and every "needs sighted help" is either fixed or stated in the release notes and the user guide.
+**Size:** M.
+
+### 3.11 The 15-second safety net says something first
+If no engine ever starts, `onServiceConnected` plays an error tone and calls `disableSelf()` after 1.5 s. That is better than a dead service holding touch exploration, but it turns the screen reader off on someone who cannot see why. One spoken sentence, through whatever engine will answer, before it does that.
+
+**Done when:** the no-engine case speaks a sentence naming the problem and what to do, in the user's language.
+**Size:** S.
+
+### 3.12 A soak
+24 hours with the service running, the screen locking and unlocking, Bluetooth connecting and disconnecting, a few add-ons active, and a battery check at the end. Watch the log for growing threads, handles and heap.
+
+**Done when:** no leak, no ANR, no unexplained silence, and battery impact stated as a number.
+**Size:** M.
+
+### 3.13 A low-latency audio path
+The usual Android audio path costs 60 to 70 ms before speech reaches the speaker; SandFly measures about 21 ms through a single `AudioTrack` at the device's native sample rate with `PERFORMANCE_MODE_LOW_LATENCY`. Nvidiator already owns an `AudioTrack` path for PCM and for its own sounds, so this is closer than it looks. Route synthesised speech and Nvidiator's sounds through one fast track, keep the normal path for engines that play their own audio, and turn it off for calls and microphone use.
+
+**Done when:** the measured gesture-to-audio number from 2.11 improves by at least 30 ms on a device, and speech does not break up on a low-end phone.
+**Size:** L.
+
+### 3.14 Speech cache and a prepared next item
+TalkBack keeps synthesised speech as audio (`SpeechCacheManager`, `SpeechCacheController`, `AudioTrackSpeechCachePlayer`) so a repeat does not wait for the engine, and both forks prepare the next and previous item while the current one is being read. In Nvidiator that means prefetching `describe` for the next and previous sibling on a background thread while the current item speaks, and caching the synthesis of short, frequent phrases ("check box", "button", "not checked"). Worth 20 to 30 ms per swipe once 2.11 shows the Python call is fast.
+
+**Done when:** swipes on a device reuse a prepared description at least three times in four, and a cache hit plays without an engine call.
+**Size:** M.
+
+**Phase 3 total: 5 to 7 weeks.**
+
+---
+
+## Phase 4: the add-on trust boundary
+
+Add-ons are arbitrary Python inside a process holding an accessibility service, All Files access, the clipboard, the microphone and the network. The install confirmation in flight closes the unattended path. This phase makes the boundary honest rather than merely gated.
+
+### 4.1 Confirmation everywhere, with provenance
+The in-flight change makes the folder route ask. Add three things: the file's hash shown in the dialog and recorded in the log, the source labelled (store-verified, user-picked, folder drop), and an install log line with path, hash and time for every install, including the ones that are declined.
+
+**Done when:** dropping a replaced bundle with the same name and size prompts again because the hash changed, and the log shows the path it came from.
+**Size:** M.
+
+### 4.2 Say what a source means
+Three labels, used consistently in the dialog, the add-on list and the store: `verified` (hash matches the NV Access catalogue through `storeClient`), `unverified` (a file the user picked), `unknown` (found in the watched folder). Never present the manifest's `[permissions]` list as a safety signal: it is self-declared, and none of the 21 bundled add-ons declares one, so it is always empty in practice.
+
+**Done when:** the dialog text no longer implies a short list means safe, and `docs/addons.md` states plainly what an add-on can reach.
+**Size:** S.
+
+### 4.3 A capability record per add-on
+`nvidiator/androidApi.py` exposes 54 functions. Classify the dangerous ones: clipboard read and write, `screenText`, `takeScreenshot`, microphone open/read, `openUrl`/`openPath`, node `performAction` (which can drive other apps), and `setPref` on speech settings. Key a grant record to the bundle hash in `addons/.permissions.json`, and ask once, in words, the first time an add-on uses one. This is not a sandbox and should never be described as one. It is informed consent, which is what the product currently lacks.
+
+**Done when:** an add-on that reads the clipboard without a recorded grant gets a spoken prompt naming the add-on and the capability, and a declined grant makes the call return empty rather than data.
+**Size:** L.
+
+### 4.4 The bundled set
+21 packages ship with the app, 20 in `addonLibrary` plus `youtubeSkip`, which installs automatically on first run and starts a daemon thread clicking YouTube's skip button every 1.2 s. It stays, on by default: he is right that it is an accessibility feature for blind users rather than a default nobody asked for, and a skip button that is unreachable by touch exploration is exactly the kind of thing a screen reader should solve. What it needs is to be honest about itself: visible in settings with a plain description of what it does and which app it touches, easy to turn off (it already answers to NVDA+shift+y), announced once on first run so nobody discovers it by surprise, and its clicks logged so a user who wonders why YouTube skipped can see why. The Google Play risk stands and is recorded in 7.2: Google's Accessibility API policy prohibits autonomous action, so when Play comes back into scope this is a declaration to write, not a feature to hide. [D2]
+
+**Done when:** the feature is discoverable in settings, described in one sentence a user can understand, switchable off in two gestures, and `docs/addons-audit.md` records for every bundle what it does, whether it touches the network, and what it writes.
+**Size:** M.
+
+### 4.5 Make the compat layer's honesty reach the store
+`compat._note()` records which Windows stand-ins an add-on touched and `unsupportedFor()` is meant to surface them so the store can mark an add-on `partial`. `tests/test_compat.py` fails both assertions on this today. This is the mitigation for the deliberate lies in `winVersion.getWinVer()` (Windows 11 23H2) and `buildVersion.version` (2025.3): an add-on takes its modern branch and finds stubs, and the user is entitled to know before installing.
+
+**Done when:** both failing assertions pass, and the add-on list shows "uses N Windows features that do nothing here" for an add-on that does.
+**Size:** M.
+
+### 4.6 Fuzz the unpacker and the analyser
+`installBundle` has a correct zip-slip guard (realpath containment). Prove it: hostile archives with `../`, absolute paths, symlinks, duplicate entries, a zip bomb, a 100 MB manifest, and a truncated file. Then the same for `addonAnalysis`.
+
+**Done when:** the fuzz target runs in CI and no input escapes the add-on directory or crashes the installer.
+**Size:** M.
+
+### 4.7 Store client hardening
+Keep the SHA-256 verification against the catalogue and the HTTPS-only redirect rule; both are good. Add a pinned host allowlist, fail closed on any redirect to a new host, and a signed or hash-pinned catalogue cache so a compromised mirror cannot serve a different list.
+
+**Done when:** a test serves a redirect to an attacker host and the install refuses, with a spoken reason.
+**Size:** M.
+
+### 4.8 Isolate add-on execution (optional)
+A second process for add-ons with a permission-checked IPC surface would be real isolation. The cost is that every node access becomes IPC, which is most of what an add-on does. Not recommended now; record the reasoning so it is a decision rather than an omission.
+**Size:** XL. Optional.
+
+**Phase 4 total: 3 to 4 weeks.**
+
+---
+
+## Phase 5: its own accessibility
+
+The app has to be usable by the people it is for, on first run, without a sighted helper. This is the phase most likely to be skipped and the one that decides whether anyone can actually adopt it.
+
+### 5.1 First run without a reader
+Before the service is enabled there is no screen reader. `MainActivity` must speak using the phone's TTS directly, walk the user through enabling the service in Settings step by step, and offer a "read the current screen" fallback for when the user is lost in Settings. Nothing about the first five minutes may require reading.
+
+**Done when:** a blind tester installs the APK and gets to a working reader unaided, on a phone that has never had Nvidiator on it. Do this with two different phones.
+**Size:** L.
+
+### 5.2 Audit every screen
+394 `R.string` references and 28 `UiText.get` calls across 38 Java files, with custom-built views in `SettingsActivity`, `WxFormActivity`, `InputGesturesActivity`, `AddonStoreActivity` and `RecoveryActivity`. Every interactive control needs a role, a label, a state, and an accessibility action for adjust and activate. Sliders built from `SeekBar` are fine; sliders built from a custom view are not unless they expose `AccessibilityNodeInfo.RangeInfo`.
+
+**Done when:** Espresso `AccessibilityChecks` runs on every activity in CI with no "no label", "small touch target" or "missing state" errors.
+**Size:** L.
+
+### 5.3 Accessibility by construction in the form renderer
+`WxFormActivity` (1,532 lines) draws add-on dialogs as real Android widgets. Add a conformance test that walks the rendered tree and asserts every widget type maps to a labelled, focusable, stated node, and fails when a new widget type is added without a mapping. Add-ons are third-party code; their accessibility should not depend on the add-on author.
+
+**Done when:** the test fails if a widget is added without an accessibility mapping, and the 21 bundled add-ons' dialogs all pass it.
+**Size:** L.
+
+### 5.4 Focus order and headings
+Walk every screen with TalkBack in place of Nvidiator and check reading order, heading semantics, and that the first focus lands somewhere sensible. This is a two-hour job per release and it catches things tests cannot.
+
+**Done when:** a written pass over each screen, with issues filed.
+**Size:** M.
+
+### 5.5 The recovery and permission screens
+`RecoveryActivity`, `PermissionsActivity`, the All Files access prompt and the add-on install dialog are the screens a user meets when something has already gone wrong. Each must be operable with TalkBack alone, in the user's language, with every option spoken.
+
+**Done when:** each screen is driven end to end with TalkBack only, recorded.
+**Size:** M.
+
+### 5.6 Keyboard, switch and voice access
+Full hardware-keyboard navigation of the app's own UI, plus a smoke test with Switch Access and Voice Access. Cheap, and it matters for users with multiple disabilities.
+**Size:** M.
+
+### 5.7 Two blind testers, scripted tasks
+Seven tasks on their own phones: make a call, read a message, dismiss an alarm, change the speech rate, install an add-on, recover from a hang, uninstall. Their findings are worth more than any amount of code review, and they will find things neither of us would think of.
+
+**Done when:** written findings, issues filed, fixes made, re-test done.
+**Size:** L, mostly other people's time.
+
+### 5.8 Braille
+Correct the record first: `braille.py` is 90 lines, `brailleInput.py` 43, `brailleTables.py` 30 and `brailleViewer.py` 16. They are stubs, not NVDA's braille implementation, and nothing in Java references them, so braille is absent rather than unwired. The study (`talkback-forks-study.md`, section 3) sets out what TalkBack does and what a port costs.
+
+The order that pays off soonest: build liblouis with the NDK (the same shape of work as the eSpeak build already in flight, 240 tables, about a week), then the on-screen braille keyboard as an `InputMethodService` (two to four weeks, and it is the half of braille that helps a phone user with no display), then HID display output and display keys (four to six weeks), and only then decide whether to vendor BRLTTY for the long tail of serial and RFCOMM displays. [D3]
+
+**Done when:** a decision is recorded on scope, and whichever scope is chosen has a test that types a word on the on-screen keyboard and reads a line on a real display.
+**Size:** L for the first three pieces, XL for BRLTTY parity. Optional for a 1.0, not optional if braille users are the audience.
+
+**Phase 5 total: 4 to 6 weeks.**
+---
+
+## Phase 6: release engineering
+
+### 6.1 Signing
+A real upload key, generated once, backed up offline, with the SHA-256 fingerprint recorded in `docs/signing.md`. In CI, the keystore and passwords come from repository secrets; when they are absent the workflow falls back to a debug-signed build and says so in the release body. If Play is a target, use Play App Signing so the upload key can be rotated without a new application ID.
+
+**Done when:** the release APK is signed by a key whose fingerprint is in the docs, and `apksigner verify` passes in CI.
+**Size:** M.
+
+### 6.2 Versioning
+`versionCode 74` and `versionName "7.4"` are hand-edited today, which is how a versionCode gets reused and an update gets refused. Derive both from the git tag: `v7.5-rc1` becomes versionName `7.5-rc1` and versionCode `N` from a monotonic counter. Never reuse a code; never ship a lower one.
+
+**Done when:** tagging produces the right pair automatically, and a test asserts the new versionCode is greater than the last published one.
+**Size:** M.
+
+### 6.3 What a pre-release candidate means here
+A build that is marked pre-release on GitHub, is not offered to anyone as stable, carries a versionName suffix, and has a release body saying what it is, what changed, what to watch for, and where the last stable is. The workflow must be incapable of publishing anything else: hard-code `prerelease: true` so there is no input that can turn it off.
+
+**Done when:** the publish job has no code path that creates a non-prerelease release, and the release body is generated from the changelog rather than typed.
+**Size:** S.
+
+### 6.4 Changelog discipline
+One `CHANGELOG.md` as the source of truth. The README section and the in-app changelog are generated from it. A release that has no entry for its version fails the workflow.
+
+**Done when:** publishing a release without a changelog entry is impossible, and the in-app changelog matches the file.
+**Size:** M.
+
+### 6.5 An update channel
+There is no self-update today: users get a new version by finding the release page and installing over the old one. Three options: nothing (documented, honest), a "check for updates" that reads the GitHub releases API and offers the APK, or Play. If a check is built, it must be HTTPS-only, verify the downloaded APK's signature against the installed one, never install without confirmation, and be off by default if it talks to the network. [D4]
+
+**Done when:** the decision is recorded, and if built, the signature check has a test.
+**Size:** M if built, S if not.
+
+### 6.6 Withdrawing a bad release
+Mark the GitHub release as withdrawn, publish a fixed version, and if there is an update check, serve a small blocklist file that says which version is withdrawn and why. Rehearse it once so it takes ten minutes and not an hour.
+
+**Done when:** a rehearsal is documented with timings.
+**Size:** S.
+
+### 6.7 Staged rollout
+GitHub has no staged rollout. The equivalent is a policy: release candidates first, stable a week later, and the previous stable always kept as an asset. Write it down.
+
+**Done when:** the policy is in `docs/releasing.md`.
+**Size:** S.
+
+### 6.8 CI hygiene
+Pin actions by SHA, default `permissions: contents: read`, no secrets available to PR builds from forks, artifacts retained 30 days, and a note on what is not reproducible (the pip set and the NDK version are the two moving parts, so pin both).
+
+**Done when:** a review pass over the workflow against those five points.
+**Size:** S.
+
+**Phase 6 total: 1 to 1.5 weeks.**
+
+---
+
+## Phase 7: distribution
+
+Two channels now, one later. GitHub releases is the channel he has chosen, F-Droid is the natural second because the app is GPL and F-Droid users expect to build from source, and Google Play is deferred: it matters to him, but it is not in the critical path until he says so. [D5]
+
+The one thing that must not drift while Play is deferred is the All Files dependency. Today the folder watcher and the whole NVDA folder story rest on `MANAGE_EXTERNAL_STORAGE`, which Play does not permit for a screen reader. Do not spread that dependency into new code: anything new that touches shared storage goes through the Storage Access Framework from the start, so that the Play build later is a contained change rather than an excavation.
+
+### 7.1 Keep the All Files dependency contained
+Inventory every use of `MANAGE_EXTERNAL_STORAGE` and the raw `/sdcard/NVDA` paths (the folder watcher, the add-on install path, the sound and log folders, `openPath`), and put them behind one interface with two implementations: direct file access for the GitHub and F-Droid build, and a SAF tree URI for the Play build when it exists. Build only the first implementation now, but route every call through the interface so the second is a class and a setting, not a hunt.
+
+**Done when:** one grep for `/sdcard` and `MANAGE_EXTERNAL_STORAGE` returns only that interface and the manifest, and a new feature cannot reach shared storage any other way.
+**Size:** M.
+
+### 7.2 Google Play: deferred, with a trigger
+Not now, and the plan does not depend on it. When it comes back into scope, this is what it costs, in order of difficulty.
+
+- **All files access is not permitted for this app.** Google's permitted uses are file managers, backup and restore, anti-virus, document management, on-device search, and encryption. A screen reader is none of them. The permission has to come out of the Play build and the NVDA folder has to move to `ACTION_OPEN_DOCUMENT_TREE`, which is better for the user anyway. The interface from 7.1 is what makes this a week rather than a month.
+- **Package visibility needs a declaration.** `QUERY_ALL_PACKAGES` is restricted to core functionality that needs broad knowledge of installed apps. A screen reader announcing app names has a defensible case, but it must be declared in the Permissions Declaration Form with that justification.
+- **`isAccessibilityTool=true` is correct here** and already set. Google allows it for apps whose core function supports people with disabilities, and it exempts the app from the prominent-disclosure requirement. Keep it accurate; misusing it is how screen readers get removed.
+- **The add-on system is allowed but constrained.** Interpreted code loaded at run time is permitted, but Google requires that it "must not allow potential violations of Google Play policies". An add-on that could click ads, scrape, or record call audio is the app's compliance problem. That is the Phase 4 capability model, and it is also where `youtubeSkip` becomes a declaration: an accessibility feature that clicks a skip button is defensible, an undocumented background clicker is not.
+- **The paperwork**: privacy policy URL, Data safety form, content rating, accessibility declaration. If his developer account is a personal account created after 13 November 2023, production access also needs a closed test with at least 12 testers opted in for 14 days.
+
+Trigger for bringing it back: he decides to publish on Play, or the app needs Play's update mechanism to reach users at scale. Until then, nothing in Phases 0 to 6 waits on it.
+
+**Done when:** the trigger is recorded, 7.1 is done so the work stays cheap, and the declaration drafts exist as notes rather than as promises.
+**Size:** S now, L when the trigger fires.
+
+### 7.3 F-Droid
+F-Droid builds from source and checks the result, which is good for this project and demanding.
+
+- **No prebuilt binaries it cannot rebuild.** The three checked-in `.so` files in `src/main/jniLibs` are the problem: F-Droid accepts prebuilt binaries only from trusted sources, and a repo-committed `.so` is not one. Building espeak-ng from source in CI (already in flight) fixes this if the same recipe works in their build server. The 17 `chaquopy_*` wheels and the PyPI set are acceptable as PyPI wheels, but the build must work with no network beyond the allowed sources.
+- **No downloading executable code without opt-in consent.** The add-on store and the folder watcher both download and install Python. F-Droid's rule is explicit: consent must be opt-in and must not be harder to decline than to accept, and it must say that the user is bypassing F-Droid's checks. That means a first-run consent screen, not a toggle buried in Settings.
+- **Six months of public development**, unless the app has proven users or he maintains other F-Droid apps. The repo has one commit today, so this clock starts when history becomes public.
+- **No proprietary tracking or analytics**, which is already true and should stay true.
+
+**Done when:** a clean-container build reproduces the APK, `metadata/com.irondonkey.nvidiator.yml` exists, and the add-on consent screen is in place.
+**Size:** L.
+
+### 7.4 Sideloading, which is now the main channel
+The abi splits produce three APKs (arm64, x86_64, universal), and a blind user cannot run `uname -m` to pick one. Lead with the universal APK, mention arm64 as the smaller option in one sentence, and say how to update (download, install over, keep settings). Also say what Play Protect will do, because an unsigned-by-Play APK gets a warning and the warning is not readable if the reader is the thing being installed.
+
+**Done when:** the release body template leads with the universal APK and one line on updating.
+**Size:** S.
+
+### 7.5 The words on the release page
+What it is, what it is not (not NV Access, not NVDA for Android), which permissions it wants and why, and what to do if it goes silent. With Play deferred this is the only shop window there is: the release body and the README's first screen have to say the same things in the same order, and the release body is what a new user reads before installing.
+
+**Done when:** the release template and the README's first screen agree, and a first-time reader can tell what the app does, what it needs, and how to undo it.
+**Size:** S.
+
+Policy sources used above:
+- https://support.google.com/googleplay/android-developer/answer/16558241
+- https://support.google.com/googleplay/android-developer/answer/10964491
+- https://support.google.com/googleplay/android-developer/answer/10467955
+- https://support.google.com/googleplay/android-developer/answer/11926878
+- https://support.google.com/googleplay/android-developer/answer/14151465
+- https://support.google.com/googleplay/android-developer/answer/16559646
+- https://f-droid.org/docs/Inclusion_Policy/
+
+Note that targetSdk is already 36, which meets Google's requirement from 31 August 2026. That is one thing already right.
+
+**Phase 7 total: 2 to 3 weeks now** (GitHub and F-Droid), plus about a week later if the Play trigger fires.
+
+---
+
+## Phase 8: licence and provenance
+
+### 8.1 Record every bundled binary
+21 add-on packages ship inside the APK. One declares a licence (`instantTranslate`, GPL v2 with a URL), four carry copyright headers, none ships a LICENSE or COPYING file, and three (`batteryChime`, `lockChime`, `nvChime`, all authored "Leo") have no author URL and no licence statement anywhere. NVDA add-ons are GPL by convention, so this is probably fine in fact and undocumented in the repo. For a public repo redistributing other people's work, "probably fine by convention" is the gap.
+
+**Done when:** `licenses/` or `NOTICE` lists every shipped bundle with name, author, source URL, licence and the licence text where one exists, and the three chime add-ons are either licensed in writing, replaced with first-party equivalents, or removed. [D6]
+**Size:** M.
+
+### 8.2 Settle the GPL version
+The headers and `build.gradle` say GPL v2; `LICENSE` is NVDA's licence, which is v2 or later; espeak-ng is GPL v3. Distributing the two together means the combination goes out under v3 or later. Make that explicit and consistent in the README, the About screen, the store listing and the build comment, and leave `LICENSE` itself alone since it already permits it. [D7]
+
+**Done when:** every statement of the licence says the same thing, and `docs/licensing.md` explains why in three sentences.
+**Size:** S.
+
+### 8.3 The wheels and the packaged licences
+17 `chaquopy_*` wheels, most carrying their licence text inside; the freetype wheels carry only `METADATA`. Add the missing text to the NOTICE, and check that `packaging.resources.excludes += ['META-INF/**']` is not stripping the licence files the other wheels carry. Ship a `licenses/` asset in the APK and assert it contains every bundled licence.
+
+**Done when:** `unzip -l` on the release APK shows the licence assets, and a test asserts the count matches the dependency list.
+**Size:** M.
+
+### 8.4 Unofficial-port hygiene
+The name, the About screen, the store listing and the icon must not imply NV Access endorsement. The README's first paragraph already does this properly. Keep it in the first paragraph everywhere, add it to the About screen and the store listing, and rename `rootProject.name = "NVDA"` to something that does not read as the upstream project in build logs.
+
+**Done when:** the string "unofficial" and "not affiliated with NV Access" appear on the About screen, the store listing and the README's first screen.
+**Size:** S.
+
+### 8.5 A security policy
+`SECURITY.md` with a contact address, a response window, and what counts: an add-on escaping the capability model, an unattended install, a path traversal, data exposure. For an app with this permission set, a disclosure route is table stakes.
+
+**Done when:** the file exists and the address receives mail.
+**Size:** S.
+
+**Phase 8 total: 1 week.**
+
+---
+
+## Phase 9: internationalisation
+
+73 locale directories ship, 62 with a compiled `nvda.mo`, 61 with `symbols.dic`, 67 with `characterDescriptions.dic`. NVDA's own text is translated. The app's own text is not: 394 `R.string` references against 28 `UiText.get` calls, and `src/main/res` has `values/` and nothing else. `Nodes.fallbackDescribe` is English-hardcoded, so core mode speaks English whatever the user's language is.
+
+### 9.1 Move the app's chrome into resources
+Settings labels, buttons, the recovery screen, the watchdog messages, the install dialog, the permission screens. Everything that is not NVDA-sourced text goes through `getString` with a real `values-<lang>` set, and `Nodes.fallbackDescribe` uses the locale.
+
+**Done when:** no hard-coded user-facing English in Java, and the app in German has no English left on any screen.
+**Size:** L.
+
+### 9.2 Reuse NVDA's translations where the string is the same
+A script that maps our keys to NVDA's existing msgids so a string that already exists in 73 languages does not get retranslated. Then a translation platform (Weblate or Crowdin, or plain `.po` in the repo with the same pipeline as NVDA's) for the genuinely new strings.
+
+**Done when:** two languages beyond English are complete, and the process is documented.
+**Size:** L.
+
+### 9.3 Locale precedence
+Four locales can disagree: NVDA's locale setting, Android's locale, the TTS engine's language, and the app's own resources. Define the precedence, apply it everywhere, and say it in Settings. A German phone with an English NVDA locale and a German engine is a normal case, not an edge case.
+
+**Done when:** a test matrix of six combinations produces the documented result, and the settings panel explains which wins.
+**Size:** M.
+
+### 9.4 RTL and long strings
+Arabic, Hebrew, Farsi and Urdu; mirrored layouts, and screens that survive German length without clipping. Screenshots per language in the review.
+
+**Done when:** four RTL screens and four long-string screens pass a visual review.
+**Size:** M.
+
+### 9.5 Say what is translated where
+A generated table: language, NVDA translation, app translation, speech corpus sign-off. In the README and in Settings, so a user can see that their language is half done before they rely on it.
+
+**Done when:** the table is generated from the files, not typed.
+**Size:** S.
+
+**Phase 9 total: 3 to 4 weeks.**
+---
+
+## Phase 10: maintainability
+
+### 10.1 Split `NvidiatorService`
+5,101 lines doing the work of about ten classes: accessibility service, speech pipeline, gesture and key dispatch, clipboard, battery, audio streams, a PCM player, microphone, screenshots, screen text, file and directory pickers, the wx form host, the watchdog, core mode, eSpeak, the NVDA folder scanner and the add-on event fan-out. The other 34 Java files are 25 to 400 lines and mostly do one thing, so the problem is one file, not the codebase.
+
+Do it by extraction, one collaborator at a time, each with no behaviour change and the existing tests as the check: `SpeechPipeline`, `GestureDispatcher`, `Watchdog`, `CoreMode`, `EspeakHost`, `AddonHost`, `ClipboardBridge`, `MediaBridge`. Stop at around 1,500 lines for the service itself. Do not do this before Phase 3, because Phase 3 touches exactly the parts being moved.
+
+**Done when:** no file over about 1,500 lines, the device gate passes unchanged, and the diff for each extraction is reviewable on its own.
+**Size:** XL, spread over several weeks, deliberately last among the code work.
+
+### 10.2 Track NVDA drift
+Pin the NVDA version in one place (`buildVersion.version` says 2025.3 today), keep `tools/nvda_file_map.json` from 2.2, and add a scheduled job that diffs the pinned release against upstream and reports what changed in the 78 NV Access files, with the local diff for each. A monthly issue is enough.
+
+**Done when:** the job runs on a schedule and its output says, in a paragraph, whether the next NVDA release will break anything.
+**Size:** M.
+
+### 10.3 An upgrade playbook
+Bump the pin, run the corpus, run the device gate, update the file map, update the compat layer for anything new, ship as a release candidate. Write it once and follow it once.
+
+**Done when:** the playbook exists and one NVDA upgrade has been done with it, timed.
+**Size:** M.
+
+### 10.4 The add-on API matrix
+For each NVDA add-on API version, what the shim covers, what is stubbed, and what the stub means for an add-on that calls it. Generate it from the `_note()` data the compat layer already collects rather than writing it by hand.
+
+**Done when:** a docs page is generated from real add-on runs.
+**Size:** M.
+
+### 10.5 Static analysis and dependency updates
+Error Prone or SpotBugs on Java, ruff on Python, and Dependabot or Renovate for Gradle, Chaquopy, the Python version and the action pins. One round of fixes to clear what they find, then keep them on.
+
+**Done when:** all three run in CI, and the first round of real findings is closed.
+**Size:** M.
+
+### 10.6 Remove the dead weight
+`braille.py` and friends with nothing wired to them, `addonAudit.json` at the repo root leaking a developer path (`/home/user/project/nvidiator-android-0.2/...`) and an old project name, the leftover `wineSynth` paths, the three phantom library entries, and the debug prints in the test files (`DBG3`, `DBG4` in `test_v22_buttons.py`).
+
+**Done when:** a cleanup commit with no behaviour change and a green suite.
+**Size:** S.
+
+**Phase 10 total: 6 to 8 weeks** of the total, mostly in 10.1.
+
+---
+
+## Phase 11: support and diagnosis
+
+### 11.1 One-button diagnostics
+A bundle the user can produce alone: the log, device model and Android version, the prefs, the add-on list with hashes and grants, the last crash, the speech settings and the locale, written through the Storage Access Framework to a file they can share. No All Files access needed, so this works in both flavours.
+
+**Done when:** a blind user can produce it unaided, it arrives complete, and it is enough to diagnose a silence report without asking a second question.
+**Size:** M.
+
+### 11.2 A log that is readable without sight
+The log viewer exists. Add spoken summaries ("last error: TTS engine died at 14:32") and a spoken error code the user can read out, mapped to a documented page. "Error 12" is something a person can say on a phone call; a stack trace is not.
+
+**Done when:** `docs/errors.md` lists the codes and the app speaks the code when something fails.
+**Size:** M.
+
+### 11.3 A support runbook
+Two paths, documented: the exported bundle (works for anyone) and `adb logcat` from a PC (works for a helper). Say which questions to ask and in what order, and what the three most common reports look like.
+
+**Done when:** the runbook is in the repo and has been used once on a real report.
+**Size:** S.
+
+### 11.4 Crash reporting
+There is none today. Options: nothing (privacy, and honest), or opt-in with a preview of exactly what is sent and a way to read it before sending. For this app, the bundle plus a user who can share it may be enough. [D8]
+
+**Done when:** the decision is recorded, and if nothing is built, `docs/support.md` says so and points at 11.1.
+**Size:** M if built, S if not.
+
+### 11.5 Issue templates and triage
+Templates that ask for the bundle, the device, and what it said, plus five triage labels: silence, wrong words, crash, hang, add-on. Cheap, and it makes an inbox usable.
+
+**Done when:** templates exist in `.github/ISSUE_TEMPLATE` and the labels are defined.
+**Size:** S.
+
+**Phase 11 total: 1 to 2 weeks.**
+
+---
+
+## Phase 12: the gates, the order, the cost
+
+### 12.1 The release gate
+A build is a release candidate when all of these are true, and stable when a candidate has been out for a week with no silence report:
+
+1. CI green on 3.11 and 3.13, desktop and instrumented.
+2. The speech corpus has no unreviewed diffs, and the language sign-offs are current.
+3. The 20-minute spoken gate has been done on a real device by a person, and every item passes.
+4. The upgrade matrix has been run (previous version to this one, and back).
+5. Direct Boot speaks with the user's own settings on an encrypted phone.
+6. The TTS ladder has been exercised on a device by killing the engine.
+7. `docs/recovery.md` is accurate, and nothing in it regressed to "needs sighted help".
+8. The APK is signed with the recorded key, versionCode is greater than the last release, and the changelog has an entry.
+9. No new permission and no new network endpoint without a note in the release body.
+
+Nine items, most of them already covered by a step above. The point of writing them down is that a release can be refused for a reason that is not "I did not feel good about it".
+
+### 12.2 Order, if he only has two weeks
+Phase 0, then 2.1, 2.3 (a first 50 cases, not 200), 2.11, 3.1, 3.2, 3.3, 3.4, 3.13, 4.1, 5.1, 6.1 to 6.4, 8.2, 11.1. That is roughly 110 to 140 hours and it gets him a build that says the right thing, does not go silently dead, feels responsive, does not install code by itself, and can be released deliberately. It is not production grade, but it is defensible.
+
+### 12.3 Order, if he has three months
+Everything above, plus Phase 1, the rest of Phase 2, 3.5 to 3.12 and 3.14, all of Phase 4, 5.2 to 5.7, and Phase 6 complete. That is a build he can hand to a stranger with a clear conscience, distributed through GitHub releases only, which is the channel he has chosen.
+
+### 12.4 Order, if he wants it to be a real product
+Add Phase 9, Phase 11 and the start of 10, then the braille work in 5.8, and F-Droid from 7.3. Google Play stays out until he decides otherwise: when he does, 7.2 is the cost, and 7.1 is what keeps that cost at a week.
+
+### 12.5 The honest cost
+Measured in focused hours, at one person who knows the code:
+
+| Phase | Hours |
+|---|---|
+| 0 Baseline | 15 to 25 |
+| 1 Test infrastructure | 50 to 70 |
+| 2 Speech correctness (with 2.11) | 65 to 85 |
+| 3 Never without a reader (with 3.13, 3.14) | 100 to 145 |
+| 4 Add-on trust | 50 to 70 |
+| 5 Own accessibility | 60 to 90, plus tester time |
+| 6 Release engineering | 25 to 35 |
+| 7 Distribution | 40 to 60 now, plus review waiting when Play returns |
+| 8 Licence and provenance | 15 to 20 |
+| 9 Internationalisation | 60 to 80 |
+| 10 Maintainability | 120 to 160 |
+| 11 Support and diagnosis | 30 to 40 |
+
+**Total: roughly 630 to 880 hours.** At 15 hours a week of evenings that is 10 to 14 months. At 25 hours a week it is 6 to 8 months. There is no version of this that is a month of evenings, and any plan that says otherwise is counting the writing and not the testing.
+
+The cheapest honest subset, the one in 12.2, is about 125 hours. The subset that makes it safe to recommend to a stranger, in 12.3, is about 350. Everything beyond that is distribution, translation and the refactor, which are real work but not the same kind of risk.
+
+### 12.6 What not to do
+- Do not add features in any phase before Phase 3 is done. Every new surface is another way to go silent.
+- Do not build the add-on sandbox (4.8). The capability model gets most of the consent value for a fraction of the cost.
+- Do not bring Play back into scope before Phase 4 and 5 are done. A rejected submission costs more time than the work it was skipping, and 7.1 is what keeps that work cheap.
+- Do not translate the app's own strings before they stop changing. Phase 9 after Phase 5, not before.
+- Do not split `NvidiatorService` until Phase 3 has stopped moving it.
+
+---
+
+## Decisions for him
+
+| # | Decision | Where | Why it needs him |
+|---|---|---|---|
+| D1 | A guard process, with its memory and battery cost, or accept that a hard wedge needs a force-stop | 3.5 | Only he can accept the cost; it is the only fix for the worst case |
+| D2 | Settled: `youtubeSkip` stays, on by default, made discoverable and switchable. Play declaration when Play returns | 4.4, 7.2 | His reasoning is recorded; only the Play declaration is still open |
+| D3 | Braille scope: on-screen keyboard only, plus HID displays, plus BRLTTY parity | 5.8 | It is two to three months of the total |
+| D4 | Self-update check, or manual updates only | 6.5 | Privacy and network policy |
+| D5 | Play deferred. Trigger: he decides to publish there, or needs its update mechanism | 7.1, 7.2 | Recorded, not open; 7.1 keeps the cost at a week when it fires |
+| D6 | The three chime add-ons: permission, replacement, or removal | 8.1 | They are someone else's work |
+| D7 | State GPL v3 or later | 8.2 | Licence statements are his to make |
+| D8 | Crash reporting, opt-in or none | 11.4 | Privacy stance |
+| D9 | Keep `com.irondonkey.nvidiator`, or change it before any store upload | 7.2 | The application ID cannot change after the first upload |
+| D10 | The NVDA version to pin, and how often to move it | 10.2 | It sets the compatibility target for add-ons |
+| D11 | Whether the 20 bundled add-ons ship at all, or the store becomes the only source | 4.4 | It removes 20 unlicensed binaries from the APK in one decision |
+
+---
+
+## What this plan assumes
+
+- The five in-flight changes land as described. If the wording fix is narrower than the full contract (2.1), Phase 2 grows by about a week.
+- No APK has been built or run in this environment. Every claim about build behaviour comes from reading `build.gradle` and the source, so 0.7 and 1.4 are the first steps that will either confirm or contradict it.
+- The 21 bundled add-ons were read, not audited for behaviour. 4.4 is where that changes.
+- The latency numbers and the braille scope come from `talkback-forks-study.md`. The millisecond figures there are the forks' own published measurements on their own hardware, not mine, and Nvidiator's own numbers are unknown until 2.11 measures them.
+- Google's and F-Droid's rules are quoted from their published policy pages as of today. Policy text changes; the links are in Phase 7 so the next reading is cheap.

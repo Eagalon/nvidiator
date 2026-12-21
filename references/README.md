@@ -15,7 +15,7 @@ for reading, comparing and stealing ideas from.
 
 ## Why submodules and not a copy
 
-Together the three trees are on the order of 355 MB of source. Vendored into this repository
+Together the three trees are about 300 MB of source (290 MiB, measured at the pinned commits: 59, 68 and 163 MiB). Vendored into this repository
 that is permanent: every clone pays for it, every `git log` on a file carries it, and it cannot
 be removed later without rewriting history. A submodule records a commit hash instead, so the
 repository stays small and the exact tree is still reproducible.

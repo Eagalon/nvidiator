@@ -100,8 +100,8 @@ chaquopy {
         // 3.13: f-strings with backslashes in expressions (PEP 701, Python 3.12+) compile, so
         // newer add-ons like Dengjen load. Chaquopy 17 supports 3.8-3.14.
         version = "3.13"
-        // Python 3.11 on the build machine compiles NVDA's modules to bytecode. Set
-        // python.build in local.properties if python3.11 is not on your PATH.
+        // Chaquopy needs a build interpreter of the same version it targets (3.13 here), and it
+        // looks for one itself. Set python.build in local.properties to name it, which CI does.
         def bp = localProps.getProperty('python.build')
         if (bp) { buildPython(bp) }
         // Libraries many add-ons need, so the store can offer them (kept in step with

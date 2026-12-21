@@ -9,6 +9,7 @@ import android.media.AudioAttributes;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 import android.util.Log;
@@ -18,6 +19,9 @@ import java.util.List;
 
 public final class Speech {
     public interface UtteranceCallback { void onStart(String id); void onDone(String id); }
+
+    /** Told when the speech engine has stopped answering and could not be brought back. */
+    public interface EngineFailure { void onLost(String reason); }
 
     private final Context ctx;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -29,8 +33,14 @@ public final class Speech {
     private volatile boolean failed = false;
     private final List<String[]> pending = new ArrayList<>();
     private UtteranceCallback callback;
+    private EngineFailure failureHandler;
     private int counter = 0;
     private Runnable onReady;
+    /** Decides when a failing engine is restarted, and when the user is told. */
+    private final SpeechWatch watch = new SpeechWatch();
+    /** How long a restarted engine gets to come back before the user is told it is gone. */
+    private static final long RESTART_GRACE_MS = 5000;
+    private volatile boolean restarting = false;
 
     public Speech(Context c) { ctx = c.getApplicationContext(); }
 
@@ -39,17 +49,22 @@ public final class Speech {
 
     public void setCallback(UtteranceCallback cb) { callback = cb; }
 
+    public void setFailureHandler(EngineFailure h) { failureHandler = h; }
+
     public void start(Runnable onReadyCb) {
         onReady = onReadyCb;
         String engine = Prefs.s(ctx, Prefs.ENGINE, "");
         TextToSpeech.OnInitListener l = status -> main.post(() -> {
             if (status == TextToSpeech.SUCCESS) {
                 ready = true;
+                restarting = false;
+                watch.healthy();
                 applyAudioRoute();
                 tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                     @Override public void onStart(String id) { if (callback != null) main.post(() -> callback.onStart(id)); }
                     @Override public void onDone(String id) { if (callback != null) main.post(() -> callback.onDone(id)); }
-                    @Override public void onError(String id) { if (callback != null) main.post(() -> callback.onDone(id)); }
+                    @Override public void onError(String id) { engineFailed("the engine rejected a phrase"); if (callback != null) main.post(() -> callback.onDone(id)); }
+                    @Override public void onError(String id, int errorCode) { engineFailed("the engine reported error " + errorCode); if (callback != null) main.post(() -> callback.onDone(id)); }
                 });
                 applyVoice();
                 for (String[] p : pending) speakRaw(p[0], "1".equals(p[1]), null);
@@ -310,12 +325,54 @@ public final class Speech {
         Bundle params = new Bundle();
         params.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, Prefs.volume(ctx) / 100f);
         long now = android.os.SystemClock.uptimeMillis();
-        if (now - lastSynthWarning > 60000) {
-            lastSynthWarning = now;
-            tts.speak("The chosen voice had a problem: " + reason + ". Using the phone voice for this phrase. The chosen voice stays selected.",
-                    TextToSpeech.QUEUE_ADD, params, "u" + (counter++));
+        try {
+            if (now - lastSynthWarning > 60000) {
+                lastSynthWarning = now;
+                tts.speak("The chosen voice had a problem: " + reason + ". Using the phone voice for this phrase. The chosen voice stays selected.",
+                        TextToSpeech.QUEUE_ADD, params, "u" + (counter++));
+            }
+            tts.speak(text, TextToSpeech.QUEUE_ADD, params, "u" + (counter++));
+        } catch (Throwable t) {
+            engineFailed("the phone voice refused to speak");
         }
-        tts.speak(text, TextToSpeech.QUEUE_ADD, params, "u" + (counter++));
+    }
+
+    // ---- a dead engine ------------------------------------------------------------------------
+    //
+    // Android text-to-speech engines do die in normal use: an update, a crash, memory pressure.
+    // Before this, the throw from speak() was swallowed by the accessibility event handler, so
+    // the reader went mute and nothing said so. Now a dead engine is restarted once, and if it
+    // does not come back the user is told with the voice that does not depend on it.
+
+    private void engineFailed(String why) {
+        if (watch.failure(SystemClock.uptimeMillis()) != SpeechWatch.Action.RESTART) {
+            Log.w("NvidiatorSpeech", "speech engine failed: " + why);
+            return;
+        }
+        Log.w("NvidiatorSpeech", "speech engine failed twice: " + why + "; restarting it");
+        main.post(this::recoverEngine);
+    }
+
+    private void recoverEngine() {
+        if (restarting) return;
+        restarting = true;
+        // A chosen engine that has died is dropped, the same way onSpeechReady drops one that
+        // never started, so the phone's own engine gets the next try.
+        Prefs.get(ctx).edit().putString(Prefs.ENGINE, "").apply();
+        ready = false;
+        failed = false;
+        if (tts != null) {
+            try { tts.stop(); tts.shutdown(); } catch (Throwable ignored) { }
+            tts = null;
+        }
+        start(null);
+        main.postDelayed(() -> {
+            if (ready) return;
+            restarting = false;
+            if (watch.gaveUp() == SpeechWatch.Action.GIVE_UP && failureHandler != null) {
+                failureHandler.onLost("the speech engine stopped working and did not come back");
+            }
+        }, RESTART_GRACE_MS);
     }
 
     // Stopping and adding go through one thread, so a new phrase never meets the stop meant
@@ -346,6 +403,10 @@ public final class Speech {
             pending.add(new String[]{text, interrupt ? "1" : "0"});
             return;
         }
+        if (restarting) {
+            // The engine is being replaced; a phrase queued now would land on the dead one.
+            return;
+        }
         Bundle params = new Bundle();
         params.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, Prefs.volume(ctx) / 100f);
         params.putInt(TextToSpeech.Engine.KEY_PARAM_STREAM,
@@ -358,7 +419,14 @@ public final class Speech {
             String chunk = text.length() > max ? text.substring(0, max) : text;
             text = text.substring(chunk.length());
             String id = (utteranceId != null && text.isEmpty()) ? utteranceId : "u" + (counter++);
-            tts.speak(chunk, (first && interrupt) ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD, params, id);
+            try {
+                tts.speak(chunk, (first && interrupt) ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD, params, id);
+            } catch (Throwable t) {
+                // A dead engine throws here. Without this the throw escaped into the caller, the
+                // phrase was lost and every later phrase failed the same way, silently.
+                engineFailed("the engine refused to speak");
+                return;
+            }
             first = false;
         }
     }

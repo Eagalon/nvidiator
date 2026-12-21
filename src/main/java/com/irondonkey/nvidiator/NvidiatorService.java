@@ -161,6 +161,9 @@ public class NvidiatorService extends AccessibilityService {
             @Override public void onStart(String id) { onUtteranceStart(id); }
             @Override public void onDone(String id) { onUtteranceDone(id); }
         });
+        // A phone speech engine that dies mid-session used to leave the reader mute and silent
+        // about it. Speech restarts it once; this is what the user hears when that fails.
+        speech.setFailureHandler(this::onSpeechEngineLost);
         Sounds.play("start");
         speech.start(this::onSpeechReady);
         registerV02Receivers();
@@ -4218,11 +4221,15 @@ public class NvidiatorService extends AccessibilityService {
         if (Addons.started()) scanInbox(base);
     }
 
-    /** Installs every .nvda-addon found in NVDA/addons or the NVDA folder itself. A file is
-     *  installed once; when its name, size or date changes it is installed again (so an
-     *  updated package can simply replace the old one). */
+    /** Asks about every .nvda-addon found in NVDA/addons or the NVDA folder itself. A file is
+     *  asked about once per session; when its name, size or date changes it is asked about again,
+     *  so an updated package can simply replace the old one.
+     *
+     *  Nothing here installs. An add-on is arbitrary Python, and it would run inside this
+     *  process, which holds an accessibility service, all files access, the clipboard and the
+     *  microphone. So the user says yes first: this opens the same confirmation "open with"
+     *  uses, with the same summary, version and permission list. */
     private void scanInbox(java.io.File base) {
-        int installed = 0;
         java.io.File[] dirs = {new java.io.File(base, "addons"), base};
         for (java.io.File dir : dirs) {
             java.io.File[] files = dir.listFiles((d, n) -> n.toLowerCase(java.util.Locale.ROOT).endsWith(".nvda-addon"));
@@ -4231,21 +4238,40 @@ public class NvidiatorService extends AccessibilityService {
                 String key = f.getName() + ":" + f.length() + ":" + f.lastModified();
                 if (nvdaInboxSeen.contains(key)) continue;
                 nvdaInboxSeen.add(key);
-                String result;
-                try {
-                    result = Addons.install(f.getAbsolutePath());
-                    installed++;
-                } catch (Throwable t) {
-                    result = "error: " + t;
-                    Log.w(TAG, "nvdaFolderInstall", t);
-                }
-                final String ok = m("nvdaFolderInstalled", "Add-on installed: ") + f.getName();
-                final String bad = m("nvdaFolderFailed", "Add-on install failed: ") + f.getName();
-                final boolean good = result != null && !result.startsWith("error");
-                main.post(() -> speakRaw(good ? ok : bad, true));
+                if (alreadyInstalled(f)) continue;
+                askToInstall(f);
             }
         }
-        if (installed > 0) main.postDelayed(() -> restartAddons(), 800);
+    }
+
+    /** True when this package is already installed at exactly this version, which is what is left
+     *  in the folder after the user installed it from there. Asking again would be noise. */
+    private boolean alreadyInstalled(java.io.File f) {
+        try {
+            org.json.JSONObject info = Addons.bundleInfo(f.getAbsolutePath());
+            String version = info.optString("version", "");
+            String installed = info.isNull("installedVersion") ? null : info.optString("installedVersion", "");
+            return InboxPolicy.decide(version, installed) == InboxPolicy.Decision.ALREADY_INSTALLED;
+        } catch (Throwable t) {
+            // Not a package we can read: let the confirmation say so rather than guess here.
+            return false;
+        }
+    }
+
+    /** Opens the install confirmation for a package found in the NVDA folder. */
+    private void askToInstall(java.io.File f) {
+        try {
+            android.content.Intent i = new android.content.Intent(this, InstallAddonActivity.class);
+            i.setData(android.net.Uri.fromFile(f));
+            i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (Throwable t) {
+            Log.w(TAG, "add-on confirmation", t);
+            // No dialog possible: say where the file is, but still do not install it.
+            final String text = m("nvdaFolderNeedsConfirm",
+                    "An add-on is waiting in the NVDA folder. Open it from the file manager to install it.");
+            main.post(() -> speak(text, true));
+        }
     }
 
     /** Copies NVDA's own sounds into NVDA/sounds, so the folder is not empty and the
@@ -4487,6 +4513,17 @@ public class NvidiatorService extends AccessibilityService {
         try { Sounds.play("error"); } catch (Throwable ignored) {}
         if (espeakSpeak(text)) return;
         if (speech != null) speech.speak(text, true);
+    }
+
+    /** The phone's speech engine died and the restart did not bring it back. Say so with the
+     *  voice that does not depend on it: a mute reader must never be silent about being mute. */
+    private void onSpeechEngineLost(String why) {
+        Log.e(TAG, "speech engine lost: " + why);
+        final String text = getString(R.string.tts_lost);
+        coreSpeech.execute(() -> {
+            if (espeakSpeak(text)) return;
+            main.post(() -> { try { Sounds.play("error"); } catch (Throwable ignored) {} });
+        });
     }
 
     /** Leaves core mode: the Recovery screen's reboot. The core is probed first, so the

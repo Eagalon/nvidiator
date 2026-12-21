@@ -10,3 +10,9 @@ __pycache__/
 *.pyc
 signing.properties
 .commandcode/
+
+# Built by tools/build_espeak_android.sh, never committed: a .so or a voice-data archive that
+# the repo cannot regenerate has no business here. CI builds them before every APK and fails
+# the build if they are missing.
+src/main/jniLibs/
+src/main/assets/espeak-ng-data.zip

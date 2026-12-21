@@ -17,6 +17,8 @@ Nvidiator is an Android accessibility service (a screen reader, like TalkBack) w
 
 Speech comes from any Android text-to-speech engine you have installed (the phone's default, or one you choose in Settings).
 
+**Licence:** GPL version 3 or later, because every APK contains eSpeak NG (GPL v3 or later) alongside NVDA's GPL v2-or-later code. See [LICENSING.md](LICENSING.md) for the details and for what that means for redistribution.
+
 ## What was new in 2.0, and why it is a massive upgrade
 
 - A real wx layer. Add-ons draw their own windows, menus, lists, buttons and settings panels, and they work.

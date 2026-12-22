@@ -15,6 +15,7 @@ trap 'rm -rf "$OUT"' EXIT
 
 java "$HERE/Compile.java" "$OUT" \
 	"$SRC/GestureMap.java" \
+	"$SRC/KeyMap.java" \
 	"$SRC/SpeechWatch.java" \
 	"$SRC/ScriptGate.java" \
 	"$SRC/InboxPolicy.java" \

@@ -44,6 +44,7 @@ The wording fix, TTS restart and failure announcement, the install confirmation,
 
 **Done when:** `dev` builds from a clean clone in CI, both ABIs, and the workflow's build job is green on push and on PR. The publish job exists and can only run by hand.
 **Size:** already in flight. Budget half a day to review and land it.
+**Status:** met on `dev`. CI builds both ABIs from a clean clone, the build job is green on push to `dev` and on pull requests, and the publish job runs only by hand, always as a pre-release and never as the latest release. The eSpeak build is cached between runs. The APK is debug-signed until a keystore secret exists.
 
 ### 0.2 Make the suite honest about failure
 Three files print `FAIL` and exit 0: `test_menu_placement` (2 fails), `test_v21` (2), `test_v22_enums_behaviors` (4). A CI wired to exit codes calls 12 files green while 8 assertions fail. Give every file the same `sys.exit(1 if fails else 0)` tail that `test_bridge.py` has, and add a check that no test file can exit 0 with a nonzero fail count.
@@ -68,6 +69,7 @@ The tests run on 3.11 because NVDA's code needs `StrEnum`; the app runs Python 3
 
 **Done when:** `library.json` matches disk exactly, and a build with the eSpeak zip removed fails a test rather than shipping a mute core mode.
 **Size:** S.
+**Status:** the library half is done. The three entries are gone, the bundles were not added (redistributing other authors' add-ons is not our call, which is the reporter's reasoning too), and `tests/test_addon_library.py` fails the build if the list and the folder drift apart again. The eSpeak half is done in the workflow, which checks the voice data and both libraries before the APK is made; it is a workflow step rather than a test, and `espeakBridge.selfTest` is still not asserted.
 
 ### 0.6 Turn lint on
 `build.gradle` sets `abortOnError = false` and `checkReleaseBuilds = false`, so the release build is never examined. Turn error-level lint on with a baseline file for the existing warnings, and checkReleaseBuilds true.
@@ -90,6 +92,13 @@ Write down the hardware this is expected to work on: his phone, one slow or old 
 **Phase 0 total: 3 to 5 days.**
 
 ---
+
+### 0.9 Input gestures that behave like NVDA
+Touch gestures were rebindable and keyboard commands were not; a gesture that already ran a command could be taken over without a word, leaving the other command silently unbound; a command could not be reset on its own; and sixty-odd commands came in one flat list that cannot be walked by ear.
+
+**Done when:** commands are grouped by what they do; a command can be reset alone or all at once; a conflict names the command it would displace and the user chooses; a command left with nothing says "unbound" instead of disappearing; keys are rebound in the same screen with the same rules; a gesture the phone cannot send is never offered, counted or accepted; and the NVDA menu always keeps a way in across both kinds of binding.
+**Status:** done on `dev`. `tests/test_gestures.py` checks the shape and `tests/java` checks the rules on a plain JVM (reset in both directions, conflict arithmetic, the menu check at each API level). Not run on a device.
+**Size:** S.
 
 ## Phase 1: make the tests a test suite
 

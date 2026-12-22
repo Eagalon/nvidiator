@@ -103,6 +103,8 @@ public class NvidiatorService extends AccessibilityService {
     };
     // v0.2: customizable gestures
     private Map<String, String> gestureOverrides;
+    /** The user's keyboard changes, in the same shape as the gesture ones. */
+    private Map<String, String> keyOverrides;
     // v0.2: screen lock announcements and the PIN fix
     private BroadcastReceiver screenReceiver;
     private long lastPasswordEvent = 0;
@@ -1692,7 +1694,7 @@ public class NvidiatorService extends AccessibilityService {
     }
 
     /** Input gestures saved a change: read the gesture map again on the next gesture. */
-    public void reloadGestures() { main.post(() -> gestureOverrides = null); }
+    public void reloadGestures() { main.post(() -> { gestureOverrides = null; keyOverrides = null; }); }
 
     private void reportFocus() {
         AccessibilityNodeInfo root = getRootInActiveWindow();
@@ -2987,7 +2989,12 @@ public class NvidiatorService extends AccessibilityService {
             if (ar.handled) return true;
         }
         if (nvdaKeyDown) {
-            String cmd = nvdaKeyCommand(code, ev.isShiftPressed(), ev.isCtrlPressed());
+            // NVDA's layout supplies the default; the user's own changes, from Input gestures,
+            // are applied on top. A key the user unbound resolves to null and falls through to
+            // the app, which is what "unbound" has to mean.
+            String id = keyGestureId(code, ev.isShiftPressed(), ev.isCtrlPressed());
+            String cmd = KeyMap.resolve(id, nvdaKeyCommand(code, ev.isShiftPressed(), ev.isCtrlPressed()),
+                    keyOverrides());
             if (cmd != null) {
                 if (down && ev.getRepeatCount() == 0) {
                     nvdaKeyUsed = true;
@@ -3039,33 +3046,76 @@ public class NvidiatorService extends AccessibilityService {
         }
     }
 
-    private static java.util.Map<String, String> commandToKeys;
+    private static java.util.Map<String, String> keyboardDefaults;
 
-    /** The keyboard gesture NVDA gives a built-in command ("speechMode" -> "kb:NVDA+s"), or null. */
-    private String keyboardEquivalent(String cmd) {
-        if (commandToKeys == null) {
-            java.util.Map<String, String> m = new java.util.HashMap<>();
-            int[] codes = new int[80];
-            int n = 0;
-            for (int c = KeyEvent.KEYCODE_A; c <= KeyEvent.KEYCODE_Z; c++) codes[n++] = c;
-            for (int c = KeyEvent.KEYCODE_0; c <= KeyEvent.KEYCODE_9; c++) codes[n++] = c;
-            int[] more = {KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
-                KeyEvent.KEYCODE_TAB, KeyEvent.KEYCODE_SPACE, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_F1, KeyEvent.KEYCODE_F12,
-                KeyEvent.KEYCODE_COMMA, KeyEvent.KEYCODE_PERIOD, KeyEvent.KEYCODE_NUMPAD_2, KeyEvent.KEYCODE_NUMPAD_4, KeyEvent.KEYCODE_NUMPAD_5,
-                KeyEvent.KEYCODE_NUMPAD_6, KeyEvent.KEYCODE_NUMPAD_8, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_NUMPAD_MULTIPLY};
-            for (int c : more) codes[n++] = c;
-            for (int i = 0; i < n; i++) {
-                int c = codes[i];
+    /** The keys this build offers: every NVDA combination that runs a command. */
+    private static int[] keyboardCodes() {
+        int[] codes = new int[80];
+        int n = 0;
+        for (int c = KeyEvent.KEYCODE_A; c <= KeyEvent.KEYCODE_Z; c++) codes[n++] = c;
+        for (int c = KeyEvent.KEYCODE_0; c <= KeyEvent.KEYCODE_9; c++) codes[n++] = c;
+        int[] more = {KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
+            KeyEvent.KEYCODE_TAB, KeyEvent.KEYCODE_SPACE, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_F1, KeyEvent.KEYCODE_F12,
+            KeyEvent.KEYCODE_COMMA, KeyEvent.KEYCODE_PERIOD, KeyEvent.KEYCODE_NUMPAD_2, KeyEvent.KEYCODE_NUMPAD_4, KeyEvent.KEYCODE_NUMPAD_5,
+            KeyEvent.KEYCODE_NUMPAD_6, KeyEvent.KEYCODE_NUMPAD_8, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_NUMPAD_MULTIPLY};
+        for (int c : more) codes[n++] = c;
+        return java.util.Arrays.copyOf(codes, n);
+    }
+
+    /** Our name for a key combination, the same shape add-ons use: "NVDA+control+z". */
+    static String keyGestureId(int code, boolean shift, boolean ctrl) {
+        return "NVDA+" + (ctrl ? "control+" : "") + (shift ? "shift+" : "") + nvdaKeyName(code);
+    }
+
+    /**
+     * NVDA's own keyboard layout, as key gesture to command. Derived from nvdaKeyCommand, so the
+     * table and the behaviour cannot drift apart, and handed to KeyMap which applies the user's
+     * changes on top.
+     */
+    java.util.Map<String, String> keyboardDefaults() {
+        if (keyboardDefaults == null) {
+            java.util.Map<String, String> m = new java.util.LinkedHashMap<>();
+            for (int c : keyboardCodes()) {
                 for (int mod = 0; mod < 3; mod++) {
                     boolean shift = mod == 1, ctrl = mod == 2;
-                    String cm = nvdaKeyCommand(c, shift, ctrl);
-                    if (cm != null && !m.containsKey(cm))
-                        m.put(cm, "kb:NVDA+" + (ctrl ? "control+" : "") + (shift ? "shift+" : "") + nvdaKeyName(c));
+                    String cmd = nvdaKeyCommand(c, shift, ctrl);
+                    if (cmd == null) continue;
+                    String id = keyGestureId(c, shift, ctrl);
+                    if (!m.containsKey(id)) m.put(id, cmd);
                 }
             }
-            commandToKeys = m;
+            keyboardDefaults = m;
         }
-        return commandToKeys.get(cmd);
+        return keyboardDefaults;
+    }
+
+    /** The keyboard command NVDA gives a command, after the user's changes, or null. */
+    private String keyboardEquivalent(String cmd) {
+        java.util.List<String> keys = KeyMap.keysRunning(cmd, keyboardDefaults(), keyOverrides());
+        return keys.isEmpty() ? null : keys.get(0);
+    }
+
+    /** The user's keyboard changes, loaded on first use. */
+    Map<String, String> keyOverrides() {
+        if (keyOverrides == null) keyOverrides = KeyMap.parse(Prefs.s(this, Prefs.KEY_MAP, ""));
+        return keyOverrides;
+    }
+
+    /** The keys Input gestures lists, with the command each runs now. */
+    String keyboardGesturesJson() {
+        org.json.JSONArray out = new org.json.JSONArray();
+        java.util.Map<String, String> defs = keyboardDefaults();
+        for (String id : KeyMap.keys(defs, keyOverrides())) {
+            try {
+                org.json.JSONObject o = new org.json.JSONObject();
+                o.put("id", id);
+                o.put("command", KeyMap.resolve(id, defs.get(id), keyOverrides()));
+                o.put("isDefault", defs.containsKey(id));
+                out.put(o);
+            } catch (Throwable ignored) {
+            }
+        }
+        return out.toString();
     }
 
     private String nvdaKeyCommand(int code, boolean shift, boolean ctrl) {

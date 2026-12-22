@@ -155,6 +155,80 @@ public final class GestureMap {
     }
 
     /**
+     * The groups the Input gestures screen lists commands under, in NVDA's spirit: by what the
+     * command does rather than in one flat list of sixty-odd entries. The grouping is for
+     * navigation only; nothing about storage or resolution depends on it. The activity turns
+     * each key into a translated heading.
+     */
+    public static final String[] GROUPS = {
+            "navigation", "reading", "speech", "editing", "system", "menus", "addons",
+    };
+
+    /** Which group a command belongs to, or null for an id that is not a command. */
+    public static String groupOf(String command) {
+        if (command == null || NONE.equals(command)) return null;
+        switch (command) {
+            case "next": case "previous": case "up": case "down": case "current": case "focus":
+            case "top": case "bottom": case "scrollForward": case "scrollBackward": case "autoScroll":
+            case "focusNavBar": case "focusStatusBar": case "nodeActions": case "activate":
+            case "title": case "readWindow":
+                return "navigation";
+            case "sayAll": case "stop": case "nextWord": case "previousWord": case "spell":
+            case "historyPrevious": case "historyNext":
+                return "reading";
+            case "speechMode": case "ringNext": case "ringPrevious": case "ringUp": case "ringDown":
+            case "fasterSpeech": case "slowerSpeech": case "speechViewer": case "symbolLevel":
+            case "typedChars": case "typedWords": case "sayCap":
+                return "speech";
+            case "clearEdit": case "paste": case "copy": case "cut": case "selectAll":
+            case "clipboard": case "copyLastPhrase":
+                return "editing";
+            case "back": case "home": case "recents": case "notifications": case "quickSettings":
+            case "battery": case "time": case "date": case "quit": case "sleepMode":
+            case "touchMode": case "tapInterrupt": case "inputHelp":
+                return "system";
+            case "menu": case "settings": case "inputGestures": case "console": case "addonStore":
+            case "healthScan":
+                return "menus";
+            default:
+                return null;
+        }
+    }
+
+    /** The commands in one group, in the order Input gestures offers them. */
+    public static List<String> commandsInGroup(String group) {
+        List<String> out = new ArrayList<>();
+        for (String c : COMMANDS) {
+            if (group != null && group.equals(groupOf(c))) out.add(c);
+        }
+        return out;
+    }
+
+    /** The gestures that currently run this command, including ones the user moved here. */
+    public static List<String> gesturesRunning(String command, Map<String, String> overrides) {
+        return gesturesFor(command, overrides);
+    }
+
+    /** Whether any gesture at all still runs this command on this phone. */
+    public static boolean hasBinding(String command, Map<String, String> overrides) {
+        return !gesturesFor(command, overrides).isEmpty();
+    }
+
+    /**
+     * Restores one command's gestures to their defaults, in both directions: the gestures NVDA
+     * gives it come back to it, and any gesture the user moved here goes back to what it was.
+     */
+    public static void resetCommand(Map<String, String> overrides, String command) {
+        if (overrides == null || command == null) return;
+        java.util.Iterator<Map.Entry<String, String>> it = overrides.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<String, String> e = it.next();
+            String def = DEFAULTS.get(e.getKey());
+            if (command.equals(def) || command.equals(e.getValue())) it.remove();
+        }
+    }
+
+    /**
      * The Android API level this phone runs, set once by NvidiatorService.
      *
      * It decides which gestures exist here at all. Two-, three- and four-finger taps and the

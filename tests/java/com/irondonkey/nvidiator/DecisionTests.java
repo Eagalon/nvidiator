@@ -22,8 +22,101 @@ public class DecisionTests {
 		scriptGate();
 		inboxPolicy();
 		gestureAvailability();
+		gestureGroups();
+		gestureReset();
+		keyMap();
 		System.out.println(fails + " failed");
 		System.exit(fails == 0 ? 0 : 1);
+	}
+
+	private static void gestureGroups() {
+		// Every command has a home, and no command is in two: the Input gestures list walks the
+		// groups, so a command with no group would simply not be listed.
+		int total = 0;
+		for (String g : GestureMap.GROUPS) {
+			int n = GestureMap.commandsInGroup(g).size();
+			// "addons" holds commands add-ons register at runtime, so it is empty in the static
+			// list by design; every other group must have something in it.
+			if (!"addons".equals(g)) check("group " + g + " is not empty", n > 0, true);
+			total += n;
+		}
+		check("every command but none is grouped", total, GestureMap.COMMANDS.length - 1);
+		java.util.Set<String> seen = new java.util.HashSet<>();
+		int dupes = 0;
+		for (String g : GestureMap.GROUPS)
+			for (String c : GestureMap.commandsInGroup(g)) if (!seen.add(c)) dupes++;
+		check("no command is in two groups", dupes, 0);
+		check("none has no group", GestureMap.groupOf(GestureMap.NONE), null);
+		check("the menu is under menus", GestureMap.groupOf("menu"), "menus");
+	}
+
+	private static void gestureReset() {
+		GestureMap.apiLevel = 30;
+		Map<String, String> ov = new LinkedHashMap<>();
+		check("the menu starts with three gestures", GestureMap.gesturesFor("menu", ov).size(), 3);
+
+		// A gesture moved away from the menu.
+		GestureMap.assign(ov, "2fingerDoubleTap", "next");
+		check("moving one leaves two", GestureMap.gesturesFor("menu", ov).size(), 2);
+		check("and next gained it", GestureMap.gesturesFor("next", ov).contains("2fingerDoubleTap"), true);
+
+		// Resetting the menu gives it back, without touching anything else.
+		GestureMap.resetCommand(ov, "menu");
+		check("resetting the menu restores its own gesture", GestureMap.gesturesFor("menu", ov).size(), 3);
+		check("and next keeps its own", GestureMap.gesturesFor("next", ov).size(), 1);
+
+		// The other direction: a gesture given to another command goes back when that is reset.
+		GestureMap.assign(ov, "swipeDownRight", "next");
+		check("next now has two", GestureMap.gesturesFor("next", ov).size(), 2);
+		GestureMap.resetCommand(ov, "next");
+		check("resetting next gives the menu its gesture back", GestureMap.gesturesFor("menu", ov).size(), 3);
+		check("next is back to one", GestureMap.gesturesFor("next", ov).size(), 1);
+		check("nothing is left over", ov.size(), 0);
+	}
+
+	private static void keyMap() {
+		Map<String, String> def = new LinkedHashMap<>();
+		def.put("NVDA+n", "menu");
+		def.put("NVDA+s", "speechMode");
+		Map<String, String> ov = new LinkedHashMap<>();
+
+		check("a default key runs its command", KeyMap.resolve("NVDA+s", def.get("NVDA+s"), ov), "speechMode");
+
+		// Rebind, and unbind.
+		KeyMap.assign(ov, "NVDA+t", "title", def.get("NVDA+t"));
+		check("a key with no default can be bound", KeyMap.resolve("NVDA+t", null, ov), "title");
+		KeyMap.assign(ov, "NVDA+s", "none", def.get("NVDA+s"));
+		check("unbinding a default key", KeyMap.resolve("NVDA+s", def.get("NVDA+s"), ov), null);
+		check("and it no longer runs the command", KeyMap.keysRunning("speechMode", def, ov), java.util.Collections.emptyList());
+
+		// Reset brings the default back and drops the change.
+		KeyMap.resetCommand(ov, "speechMode", def);
+		check("reset restores the key", KeyMap.resolve("NVDA+s", def.get("NVDA+s"), ov), "speechMode");
+		check("reset drops the change", ov.containsKey("NVDA+s"), false);
+
+		// Assigning the default value is not a change.
+		KeyMap.assign(ov, "NVDA+n", "menu", "menu");
+		check("assigning the default stores nothing", ov.containsKey("NVDA+n"), false);
+
+		// The stored form round-trips, and junk is dropped rather than crashing.
+		Map<String, String> back = KeyMap.parse(KeyMap.serialize(ov));
+		check("round trip", back.get("NVDA+t"), "title");
+		check("junk lines are ignored", KeyMap.parse("nonsense\nNVDA+x=none\n").size(), 1);
+		check("a gesture that is not ours is ignored", KeyMap.parse("s=title").size(), 0);
+
+		// The menu rule now looks at both ways in.
+		Map<String, String> touch = new LinkedHashMap<>();
+		Map<String, String> keys = new LinkedHashMap<>();
+		Map<String, String> keyOv = new LinkedHashMap<>();
+		check("menu reachable by touch", KeyMap.menuReachable(touch, keys, keyOv), true);
+		GestureMap.assign(touch, "swipeDownRight", "next");
+		GestureMap.assign(touch, "2fingerDoubleTap", "next");
+		GestureMap.assign(touch, "3fingerTap", "next");
+		check("no touch gesture left, no key either", KeyMap.menuReachable(touch, keys, keyOv), false);
+		keys.put("NVDA+n", "menu");
+		check("a key is a way in", KeyMap.menuReachable(touch, keys, keyOv), true);
+		KeyMap.assign(keyOv, "NVDA+n", "none", "menu");
+		check("and unbinding it is caught", KeyMap.menuReachable(touch, keys, keyOv), false);
 	}
 
 	private static void gestureAvailability() {

@@ -54,6 +54,7 @@ public final class Prefs {
     public static final String REPORT_HEADINGS = "reportHeadings";      // document formatting: headings
     public static final String REPORT_LINKS = "reportLinks";            // document formatting: links
     public static final String GESTURE_MAP = "gestureMap";              // JSON of user gesture overrides
+    public static final String KEY_MAP = "keyMap";                      // JSON of user keyboard overrides
     public static final String ADDON_WARNING = "addonStoreWarning";     // NVDA showWarning for add-on store
     public static final String AUTO_UPDATE_ADDONS = "autoUpdateAddons"; // add-on updates install themselves at start
     public static final String GAMING_MODE = "gamingMode";              // go quiet in the apps marked as games

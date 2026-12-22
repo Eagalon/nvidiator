@@ -5,6 +5,9 @@
 // plain JVM with no device and no emulator. Run them with tests/java/run.sh.
 package com.irondonkey.nvidiator;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 public class DecisionTests {
 	private static int fails;
 
@@ -18,8 +21,46 @@ public class DecisionTests {
 		speechWatch();
 		scriptGate();
 		inboxPolicy();
+		gestureAvailability();
 		System.out.println(fails + " failed");
 		System.exit(fails == 0 ? 0 : 1);
+	}
+
+	private static void gestureAvailability() {
+		// Android 11 (API 30) sends two-, three- and four-finger taps and three- and four-finger
+		// swipes; the "double tap and hold" pair arrived in API 31. Below API 30 the only
+		// gestures in the table that exist are the one-finger swipes and the two-finger "then"
+		// swipes, so the menu hangs on swipeDownRight alone.
+		GestureMap.apiLevel = 30;
+		check("API 30 can send a two-finger double tap", GestureMap.available("2fingerDoubleTap"), true);
+		check("API 30 cannot send a two-finger double tap and hold", GestureMap.available("2fingerDoubleTapHold"), false);
+		check("API 30 can send a three-finger tap", GestureMap.available("3fingerTap"), true);
+
+		GestureMap.apiLevel = 29;
+		check("API 29 cannot send a two-finger double tap", GestureMap.available("2fingerDoubleTap"), false);
+		check("API 29 cannot send a three-finger tap", GestureMap.available("3fingerTap"), false);
+		check("API 29 can still send swipe down then right", GestureMap.available("swipeDownRight"), true);
+		check("API 29 can still send a two-finger swipe", GestureMap.available("swipeUpDown"), true);
+
+		// The bug: on Android 10 moving swipeDownRight away left no menu at all, because the two
+		// gestures that cannot fire there were still counted as ways into the menu.
+		Map<String, String> moved = new LinkedHashMap<>();
+		GestureMap.assign(moved, "swipeDownRight", "next");
+		GestureMap.apiLevel = 30;
+		check("API 30 keeps two menu gestures", GestureMap.leavesNoMenu(moved), false);
+		GestureMap.apiLevel = 29;
+		check("API 29 is left with no menu at all", GestureMap.leavesNoMenu(moved), true);
+
+		// And a gesture the phone cannot send is not offered as a way to keep the menu.
+		GestureMap.apiLevel = 29;
+		check("API 29 menu gestures", GestureMap.gesturesFor("menu", new LinkedHashMap<>()),
+				java.util.Collections.singletonList("swipeDownRight"));
+		GestureMap.apiLevel = 30;
+		check("API 30 menu gestures", GestureMap.gesturesFor("menu", new LinkedHashMap<>()).size(), 3);
+
+		GestureMap.apiLevel = 31;
+		check("API 31 can send double tap and hold", GestureMap.available("3fingerDoubleTapHold"), true);
+		GestureMap.apiLevel = 30;
 	}
 
 	private static void speechWatch() {

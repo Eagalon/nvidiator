@@ -561,4 +561,15 @@
     <string name="online_include_incompatible">Include incompatible add-ons</string>
     <string name="online_published">Published %1$s</string>
     <string name="online_incompatible">Incompatible: made for NVDA %1$s or newer, last tested with %2$s. It may still work.</string>
+    <string name="braille_ime_label">Nvidiator braille keyboard</string>
+    <string name="braille_ime_hint">Braille keyboard. Dots 1, 2 and 3 down the left, 4, 5 and 6 down the right. Space, delete and enter are in the last column.</string>
+    <string name="braille_key_space">space</string>
+    <string name="braille_key_delete">del</string>
+    <string name="braille_key_enter">enter</string>
+    <string name="braille_no_translation">Braille translation is not available.</string>
+    <string name="braille_heading">Braille keyboard</string>
+    <string name="braille_settings_note">An on-screen braille keyboard: dots 1, 2 and 3 down the left, 4, 5 and 6 down the right, with space, delete and enter in the last column. A chord of fingers is one cell, and a word is written when you press space. It types computer braille, so what you press is what you get, and it needs no braille display.</string>
+    <string name="braille_enable">Turn the braille keyboard on in the phone\'s keyboard settings</string>
+    <string name="braille_switch">Choose which keyboard to type with</string>
+    <string name="braille_settings_missing">That settings screen is not available on this phone.</string>
 </resources>

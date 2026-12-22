@@ -178,6 +178,28 @@ public class SettingsActivity extends Activity {
         check(col, getString(R.string.set_speak_command_keys), Prefs.SPEAK_COMMAND_KEYS, false);
         spinner(col, t("typedWords"), echo, Prefs.typedWords(this) ? 1 : 0, i -> { prefs.edit().putBoolean(Prefs.TYPED_WORDS, i == 1).apply(); changed(); });
 
+        // Braille keyboard (our addition). Android only lets an app choose a keyboard the user has
+        // switched on in the phone's own settings, and only the user can switch it on, so the
+        // section offers both steps rather than pretending one of them is not needed.
+        col = section(getString(R.string.braille_heading));
+        Ui.text(this, col, getString(R.string.braille_settings_note));
+        Ui.button(this, col, getString(R.string.braille_enable), v -> {
+            try {
+                startActivity(new Intent(android.provider.Settings.ACTION_INPUT_METHOD_SETTINGS));
+            } catch (Throwable t) {
+                say(getString(R.string.braille_settings_missing));
+            }
+        });
+        Ui.button(this, col, getString(R.string.braille_switch), v -> {
+            try {
+                android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager)
+                        getSystemService(INPUT_METHOD_SERVICE);
+                if (imm != null) imm.showInputMethodPicker();
+            } catch (Throwable t) {
+                say(getString(R.string.braille_settings_missing));
+            }
+        });
+
         // Object Presentation
         col = section(t("panelObjectPresentation"));
         check(col, t("reportNotifications"), Prefs.NOTIFICATIONS, false);

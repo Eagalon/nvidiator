@@ -35,6 +35,8 @@ public class DecisionTests {
 		gestureGroups();
 		gestureReset();
 		keyMap();
+		brailleKeyboard();
+		brailleCells();
 		System.out.println(fails + " failed");
 		System.exit(fails == 0 ? 0 : 1);
 	}
@@ -229,5 +231,116 @@ public class DecisionTests {
 		check("unknown installed version is asked about", InboxPolicy.decide("1.2", ""), InboxPolicy.Decision.ASK);
 		check("package with no version is asked about", InboxPolicy.decide("", "1.2"), InboxPolicy.Decision.ASK);
 		check("nothing known is asked about", InboxPolicy.decide(null, null), InboxPolicy.Decision.ASK);
+	}
+
+	/** A stand-in for liblouis: dot 1 is a, dots 1 and 2 is b, dots 1 and 4 is c, and a word is
+	 *  its cells read one after another. Real translation is tested in Python, where the real
+	 *  library is; this checks the decisions around it. */
+	private static final class FakeBraille implements BrailleKeyboard.Translator {
+		public String backTranslate(int[] cells) {
+			StringBuilder out = new StringBuilder();
+			for (int c : cells) {
+				if (c == 1) out.append('a');
+				else if (c == 3) out.append('b');
+				else if (c == 9) out.append('c');
+				else out.append('?');
+			}
+			return out.toString();
+		}
+	}
+
+	private static void brailleKeyboard() {
+		BrailleKeyboard kb = new BrailleKeyboard(new FakeBraille());
+		// One dot is one cell, and nothing reaches the field until the word ends.
+		check("a dot down says nothing", kb.dotDown(1).insert, null);
+		BrailleKeyboard.Action up = kb.dotUp(1);
+		check("the cell is spoken, not inserted", up.insert, null);
+		check("and it says the letter", up.speak, "a");
+		check("the cell is in the word", kb.wordCells().length, 1);
+		// The space ends the word: this is where text is produced.
+		check("space inserts the word and a space", kb.space().insert, "a ");
+		check("the word is finished", kb.wordCells().length, 0);
+
+		// A chord: dots 1, 2 and 4 held together are one cell, and only the last finger up
+		// commits it. This is the whole point of the class, so each step is checked.
+		BrailleKeyboard kb2 = new BrailleKeyboard(new FakeBraille());
+		kb2.dotDown(1);
+		kb2.dotDown(2);
+		kb2.dotDown(4);
+		check("a chord is not committed while fingers are down", kb2.wordCells().length, 0);
+		kb2.dotUp(1);
+		check("lifting one finger commits nothing", kb2.wordCells().length, 0);
+		kb2.dotUp(2);
+		check("nor does the second", kb2.wordCells().length, 0);
+		BrailleKeyboard.Action chord = kb2.dotUp(4);
+		check("the last finger up commits one cell", kb2.wordCells().length, 1);
+		check("and it says what the whole chord means", chord.speak, "?");
+
+		// Two cells then space: both letters, in order.
+		BrailleKeyboard kb3 = new BrailleKeyboard(new FakeBraille());
+		kb3.dotDown(1); kb3.dotUp(1);
+		kb3.dotDown(1); kb3.dotDown(2); kb3.dotUp(1); kb3.dotUp(2);
+		check("two cells translate as a word", kb3.space().insert, "ab ");
+
+		// Delete goes back a cell before it goes back a character.
+		BrailleKeyboard kb4 = new BrailleKeyboard(new FakeBraille());
+		kb4.dotDown(1); kb4.dotUp(1);
+		kb4.dotDown(1); kb4.dotDown(2); kb4.dotUp(1); kb4.dotUp(2);
+		BrailleKeyboard.Action del = kb4.delete();
+		check("delete takes the last cell", kb4.wordCells().length, 1);
+		check("and says what it removed", del.speak, "b");
+		check("it does not touch the field yet", del.backspace, false);
+		kb4.delete();
+		BrailleKeyboard.Action del2 = kb4.delete();
+		check("an empty word deletes a character instead", del2.backspace, true);
+
+		// Flush: a word still open when the keyboard closes is inserted, without a space.
+		BrailleKeyboard kb5 = new BrailleKeyboard(new FakeBraille());
+		kb5.dotDown(1); kb5.dotDown(4); kb5.dotUp(1); kb5.dotUp(4);
+		check("flush inserts the open word", kb5.flush().insert, "c");
+		check("and clears it", kb5.wordCells().length, 0);
+		check("flushing nothing does nothing", kb5.flush().insert, null);
+
+		// Enter ends the word with a newline rather than a space.
+		BrailleKeyboard kb6 = new BrailleKeyboard(new FakeBraille());
+		kb6.dotDown(1); kb6.dotUp(1);
+		check("enter ends the word with a newline", kb6.enter().insert, "a\n");
+
+		// Nonsense dots are ignored rather than becoming cells.
+		BrailleKeyboard kb7 = new BrailleKeyboard(new FakeBraille());
+		kb7.dotDown(0); kb7.dotUp(7);
+		check("dots outside the keyboard are ignored", kb7.wordCells().length, 0);
+
+		// No translator: the word is kept and the service is told, rather than the word being
+		// silently inserted as nothing.
+		BrailleKeyboard kb8 = new BrailleKeyboard(null);
+		kb8.dotDown(1); kb8.dotUp(1);
+		BrailleKeyboard.Action failed = kb8.space();
+		check("no translator reports a failure", failed.failed, true);
+		check("and inserts nothing", failed.insert, null);
+		check("the cells are kept for another try", kb8.wordCells().length, 1);
+	}
+
+	private static void brailleCells() {
+		// Computer braille: the cells a 6-dot keyboard produces, with no library involved.
+		check("a is dot 1", BrailleCells.letterOf(0x01), 'a');
+		check("b is dots 1-2", BrailleCells.letterOf(0x03), 'b');
+		check("k is dots 1-3", BrailleCells.letterOf(0x05), 'k');
+		check("z is dots 1-3-5-6", BrailleCells.letterOf(0x35), 'z');
+		check("a word reads as letters", BrailleCells.toText(new int[]{0x01, 0x03, 0x09}), "abc");
+		check("cell 0 is a space", BrailleCells.toText(new int[]{0x01, 0, 0x03}), "a b");
+		// The number sign turns letters a to j into digits until a space.
+		check("the number sign makes digits",
+			BrailleCells.toText(new int[]{BrailleCells.NUMBER_SIGN, 0x01, 0x03}), "12");
+		check("and stops at a space",
+			BrailleCells.toText(new int[]{BrailleCells.NUMBER_SIGN, 0x01, 0, 0x01}), "1 a");
+		check("a letter that is not a digit ends it",
+			BrailleCells.toText(new int[]{BrailleCells.NUMBER_SIGN, 0x05}), "k");
+		check("punctuation is mapped", BrailleCells.toText(new int[]{0x02, 0x04}), ",'");
+		check("an unknown cell adds nothing rather than guessing",
+			BrailleCells.toText(new int[]{0x3F}), "");
+		check("speech for a letter", BrailleCells.spokenFor(0x01), "a");
+		check("speech for a space", BrailleCells.spokenFor(0), "space");
+		check("speech for the number sign", BrailleCells.spokenFor(BrailleCells.NUMBER_SIGN), "number sign");
 	}
 }

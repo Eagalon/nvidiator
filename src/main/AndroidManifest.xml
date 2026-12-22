@@ -120,6 +120,14 @@
         <activity android:name=".InputGesturesActivity" android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity android:name=".AddonStoreActivity" android:exported="false" />
+        <service android:name=".BrailleImeService" android:exported="true"
+            android:label="@string/braille_ime_label"
+            android:permission="android.permission.BIND_INPUT_METHOD">
+            <intent-filter>
+                <action android:name="android.view.InputMethod" />
+            </intent-filter>
+            <meta-data android:name="android.view.im" android:resource="@xml/braille_method" />
+        </service>
         <activity android:name=".HealthReportActivity" android:exported="false"
             android:label="@string/menu_health_scan" />
         <activity android:name=".AddonScriptsActivity" android:exported="false" />

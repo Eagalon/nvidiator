@@ -3433,20 +3433,113 @@ public class NvidiatorService extends AccessibilityService {
                 rep = NvdaPy.healthScan(getApplicationContext().getCacheDir().getAbsolutePath(), false);
             } catch (Throwable ignored) {
             }
-            int found = 0, fixed = 0, left = 0;
-            try {
-                JSONObject j = new JSONObject(rep == null ? "{}" : rep);
-                found = j.optJSONArray("problems") == null ? 0 : j.optJSONArray("problems").length();
-                fixed = j.optInt("fixedCount", 0);
-                left = j.optInt("unfixed", 0);
-            } catch (Throwable ignored) {
+            JSONObject j;
+            try { j = new JSONObject(rep == null || rep.isEmpty() ? "{}" : rep); }
+            catch (Throwable e) { j = new JSONObject(); }
+            JSONArray ps = j.optJSONArray("problems");
+            if (ps == null) ps = new JSONArray();
+            // The add-on half of the scan runs in Python; when it cannot answer at all the report
+            // says so rather than reporting a healthy phone it never checked.
+            if (rep == null || rep.isEmpty()) {
+                addProblem(ps, "python", getString(R.string.health_python_down),
+                        getString(R.string.health_python_down_detail), false, "", "");
             }
+            phoneChecks(ps);
+            int fixed = 0, left = 0;
+            for (int i = 0; i < ps.length(); i++) {
+                JSONObject p = ps.optJSONObject(i);
+                if (p == null) continue;
+                if (p.optBoolean("fixed")) fixed++; else left++;
+            }
+            try { j.put("problems", ps).put("fixedCount", fixed).put("unfixed", left); }
+            catch (Throwable ignored) { }
+            final int found = ps.length();
             final String msg = found == 0
                     ? getString(R.string.health_none)
                     : getString(R.string.health_done, found, fixed)
                             + (left > 0 ? " " + getString(R.string.health_left, left) : "");
-            main.post(() -> speak(msg, true));
+            final String report = j.toString();
+            main.post(() -> {
+                speak(msg, true);
+                if (found > 0) {
+                    Intent i = new Intent(this, HealthReportActivity.class);
+                    i.putExtra("report", report);
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    try { startActivity(i); } catch (Throwable ignored) { }
+                }
+            });
         }).start();
+    }
+
+    private static void addProblem(JSONArray ps, String id, String summary, String detail, boolean fixed,
+                                   String action, String actionLabel) {
+        try {
+            ps.put(new JSONObject().put("id", id).put("summary", summary).put("detail", detail)
+                    .put("fixed", fixed).put("action", action).put("actionLabel", actionLabel));
+        } catch (Throwable ignored) { }
+    }
+
+    /** The phone-side checks of "Scan for problems": speech, storage, battery, notifications. */
+    private void phoneChecks(JSONArray ps) {
+        // Speech: the voice must be ready. If it is not, it is started again.
+        try {
+            if (speech == null || !speech.ready()) {
+                if (speech != null) restartSpeech();
+                for (int w = 0; w < 10 && (speech == null || !speech.ready()); w++) Thread.sleep(500);
+                boolean ok = speech != null && speech.ready();
+                addProblem(ps, "tts", ok ? getString(R.string.health_tts_restarted) : getString(R.string.health_tts_dead),
+                        ok ? "" : getString(R.string.health_tts_dead_detail),
+                        ok, ok ? "" : "tts", getString(R.string.health_action_tts));
+            } else if (speech.engines().isEmpty()) {
+                addProblem(ps, "tts_none", getString(R.string.health_tts_none),
+                        getString(R.string.health_tts_none_detail), false, "tts", getString(R.string.health_action_tts));
+            }
+        } catch (Throwable ignored) { }
+        // Storage: low space stops settings and add-ons from saving. The app's caches are cleared.
+        try {
+            java.io.File data = getFilesDir();
+            long free = data.getUsableSpace();
+            if (free < 200L * 1024 * 1024) {
+                long freed = deleteTree(getCacheDir(), true);
+                long after = data.getUsableSpace();
+                boolean ok = after >= 200L * 1024 * 1024;
+                addProblem(ps, "storage", ok ? getString(R.string.health_storage_cleared, (int) (freed / (1024 * 1024)))
+                                : getString(R.string.health_storage_full, (int) (after / (1024 * 1024))),
+                        ok ? "" : getString(R.string.health_storage_full_detail), ok,
+                        ok ? "" : "storage", getString(R.string.health_action_storage));
+            }
+        } catch (Throwable ignored) { }
+        // Battery optimisation can stop the screen reader in the background.
+        try {
+            android.os.PowerManager pm = getSystemService(android.os.PowerManager.class);
+            if (pm != null && !pm.isIgnoringBatteryOptimizations(getPackageName())) {
+                addProblem(ps, "battery", getString(R.string.health_battery),
+                        getString(R.string.health_battery_detail), false, "battery", getString(R.string.health_action_battery));
+            }
+        } catch (Throwable ignored) { }
+        // Notifications: add-ons and updates tell you things through them.
+        try {
+            android.app.NotificationManager nm = getSystemService(android.app.NotificationManager.class);
+            if (nm != null && !nm.areNotificationsEnabled()) {
+                addProblem(ps, "notifications", getString(R.string.health_notifications),
+                        getString(R.string.health_notifications_detail), false, "notifications",
+                        getString(R.string.health_action_notifications));
+            }
+        } catch (Throwable ignored) { }
+    }
+
+    /** Deletes a folder's contents and returns the bytes removed. The root itself is kept when
+     *  keepRoot is set, because the cache folder must still exist afterwards. */
+    private static long deleteTree(java.io.File f, boolean keepRoot) {
+        long n = 0;
+        if (f == null || !f.exists()) return 0;
+        java.io.File[] kids = f.listFiles();
+        if (kids != null) for (java.io.File k : kids) n += deleteTree(k, false);
+        if (!keepRoot) {
+            long len = f.isFile() ? f.length() : 0;
+            if (f.delete()) n += len;
+        }
+        return n;
     }
 
 

@@ -120,6 +120,8 @@
         <activity android:name=".InputGesturesActivity" android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity android:name=".AddonStoreActivity" android:exported="false" />
+        <activity android:name=".HealthReportActivity" android:exported="false"
+            android:label="@string/menu_health_scan" />
         <activity android:name=".AddonScriptsActivity" android:exported="false" />
         <activity android:name=".OnlineAddonsActivity" android:exported="false"
             android:windowSoftInputMode="adjustResize" />

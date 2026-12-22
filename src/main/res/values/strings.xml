@@ -521,4 +521,26 @@
     <string name="nvda_folder_ready">The NVDA folder is ready in your file manager. Put add-on files in its addons folder.</string>
     <string name="files_access_off">All files access for the NVDA folder: off. Double tap to allow it</string>
     <string name="files_access_on">All files access for the NVDA folder: on</string>
+    <string name="health_fixed_heading">Fixed</string>
+    <string name="health_needs_heading">Needs you</string>
+    <string name="health_fix_it">Fix it</string>
+    <string name="health_python_down">The add-on part of Nvidiator did not answer, so add-ons were not checked.</string>
+    <string name="health_python_down_detail">Restart Nvidiator from the Nvidiator menu, Exit, Restart.</string>
+    <string name="health_tts_restarted">Speech was not ready; it was started again and works now.</string>
+    <string name="health_tts_dead">Speech is not working: no text-to-speech voice answered.</string>
+    <string name="health_tts_dead_detail">Install or turn on a speech engine (for example Speech Services by Google) in the phone\'s text-to-speech settings.</string>
+    <string name="health_tts_none">No text-to-speech engine is installed on this phone.</string>
+    <string name="health_tts_none_detail">Install one, for example Speech Services by Google.</string>
+    <string name="health_storage_cleared">The phone was almost full; Nvidiator\'s temporary files were cleared (%1$d MB).</string>
+    <string name="health_storage_full">The phone is almost full (%1$d MB free). Settings and add-ons may not save.</string>
+    <string name="health_storage_full_detail">Delete some files or apps you do not need.</string>
+    <string name="health_battery">Battery optimisation is on for Nvidiator, so the phone may stop it in the background.</string>
+    <string name="health_battery_detail">Allow Nvidiator to run without battery restrictions. Only you can change this.</string>
+    <string name="health_notifications">Notifications are off for Nvidiator.</string>
+    <string name="health_notifications_detail">Turn them on so add-on and update messages can reach you.</string>
+    <string name="health_action_tts">Open text-to-speech settings</string>
+    <string name="health_action_storage">Open storage settings</string>
+    <string name="health_action_battery">Turn off battery optimisation</string>
+    <string name="health_action_notifications">Open notification settings</string>
+    <string name="health_action_missing">That settings screen is not available on this phone.</string>
 </resources>

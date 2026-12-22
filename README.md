@@ -19,6 +19,19 @@ Speech comes from any Android text-to-speech engine you have installed (the phon
 
 **Licence:** GPL version 3 or later, because every APK contains eSpeak NG (GPL v3 or later) alongside NVDA's GPL v2-or-later code. See [LICENSING.md](LICENSING.md) for the details and for what that means for redistribution.
 
+## Installing beside the original Nvidiator
+
+This port installs as `com.irondonkey.nvidiator.sidebyside`, so it can sit on the same phone as the
+original author's build of Nvidiator, which uses `com.irondonkey.nvidiator`. They are two separate
+apps: settings, add-ons, the NVDA folder and the extracted Python files do not carry across between
+them, and the accessibility shortcut points at whichever screen reader you choose in Android's
+accessibility settings. To give this build the permission for the one-step TalkBack switch, use its
+own package name, which the app prints in Settings, Add-ons:
+
+```
+adb shell pm grant com.irondonkey.nvidiator.sidebyside android.permission.WRITE_SECURE_SETTINGS
+```
+
 ## What was new in 2.0, and why it is a massive upgrade
 
 - A real wx layer. Add-ons draw their own windows, menus, lists, buttons and settings panels, and they work.

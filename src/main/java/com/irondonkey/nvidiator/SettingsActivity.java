@@ -233,7 +233,9 @@ public class SettingsActivity extends Activity {
 
         // TalkBack (our addition)
         col = section(getString(R.string.talkback_heading));
-        Ui.text(this, col, getString(NvidiatorService.hasSecureSettings(this) ? R.string.talkback_switch_ready : R.string.talkback_switch_setup));
+        Ui.text(this, col, NvidiatorService.hasSecureSettings(this)
+                ? getString(R.string.talkback_switch_ready)
+                : getString(R.string.talkback_switch_setup, getPackageName()));
 
         // Add-ons (our addition)
         col = section(getString(R.string.addons_heading));

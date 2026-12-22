@@ -39,6 +39,20 @@ android {
         }
     }
 
+    // The original author's build and this port both use com.irondonkey.nvidiator, so installing
+    // one replaces the other. This flavour gives the port its own package, so both can be
+    // installed at the same time. namespace stays as it is: it only names the generated R and
+    // BuildConfig classes, so every Java file and the Python side (from com.irondonkey.nvidiator
+    // import NvdaPy in androidApi.py) are untouched. Settings do not carry between the two, which
+    // is expected: they are separate apps with separate data directories.
+    flavorDimensions += "package"
+    productFlavors {
+        sidebyside {
+            dimension = "package"
+            applicationId = "com.irondonkey.nvidiator.sidebyside"
+        }
+    }
+
     // Release signing. The keystore comes from the environment, which is how CI supplies it from
     // repository secrets; a developer can set the same variables to sign locally. With no
     // keystore the release build stays unsigned and the workflow publishes a debug-signed APK

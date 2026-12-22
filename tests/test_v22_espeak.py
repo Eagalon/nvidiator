@@ -45,3 +45,4 @@ androidApi.espeakDirs = lambda: ""
 r = bridge.synthSpeak("x")
 check("failure gives a reason", bool(r), r)
 print("FAILS", fails)
+sys.exit(1 if fails else 0)

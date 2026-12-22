@@ -25,7 +25,7 @@
     <string name="switch_from_talkback">Switch from TalkBack to Nvidiator</string>
     <string name="switching">Switching to Nvidiator…</string>
     <string name="talkback_heading">Switching with TalkBack</string>
-    <string name="talkback_switch_setup">To switch between TalkBack and Nvidiator in one step, give Nvidiator this permission once from a computer:\nadb shell pm grant com.irondonkey.nvidiator android.permission.WRITE_SECURE_SETTINGS\nWithout it, Exit turns Nvidiator off and you turn TalkBack on with the accessibility shortcut (hold both volume keys).</string>
+    <string name="talkback_switch_setup">To switch between TalkBack and Nvidiator in one step, give Nvidiator this permission once from a computer:\nadb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS\nWithout it, Exit turns Nvidiator off and you turn TalkBack on with the accessibility shortcut (hold both volume keys).</string>
     <string name="talkback_switch_ready">The switching permission is granted. In the Nvidiator menu, Exit then Exit to TalkBack turns Nvidiator off and TalkBack on in one step.</string>
 
     <!-- Spoken by the screen reader -->

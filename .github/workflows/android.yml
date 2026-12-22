@@ -199,7 +199,7 @@ jobs:
       - name: Python tests
         run: |
           for t in test_addons test_bridge test_console test_displaystring test_health \
-                   test_inbox_gate test_store test_v26_speech test_wx; do
+                   test_inbox_gate test_package_name test_store test_v26_speech test_wx; do
             echo "== $t"
             python3 "tests/$t.py"
           done
@@ -250,6 +250,10 @@ jobs:
           mkdir -p out
           find . -path ./out -prune -o -name '*.apk' -print | while read -r apk; do
             base=$(basename "$apk" .apk)
+            # With a build flavour Gradle names the file app-<flavour>-<abi>-<type>; drop the
+            # leading app- so the name reads nvidiator-<flavour>-<abi>-<type>. The flavour is in
+            # the name on purpose: this port installs beside the original author's build.
+            base=${base#app-}
             if [ "$signed" = "true" ]; then
               cp "$apk" "out/nvidiator-${base}.apk"
             else
@@ -263,7 +267,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: nvidiator-apks
+          name: nvidiator-apks-sidebyside
           path: out/*.apk
           if-no-files-found: error
           retention-days: 30
@@ -286,7 +290,7 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: nvidiator-apks
+          name: nvidiator-apks-sidebyside
           path: apks
 
       # The job-level condition has already required a keystore or the tick; this states which

@@ -37,11 +37,11 @@ public class MainActivity extends Activity {
             if (NvidiatorService.hasSecureSettings(this) && TalkBackSwitch.toNvidiator(this)) {
                 status.setText(getString(R.string.switching));
             } else {
-                status.setText(getString(R.string.talkback_switch_setup));
+                status.setText(getString(R.string.talkback_switch_setup, getPackageName()));
             }
         });
         Ui.heading(this, col, getString(R.string.talkback_heading), 20);
-        Ui.text(this, col, getString(R.string.talkback_switch_setup));
+        Ui.text(this, col, getString(R.string.talkback_switch_setup, getPackageName()));
         Ui.button(this, col, UiText.get(this, "menuAbout"), v -> startActivity(new Intent(this, AboutActivity.class)));
         askAddOnPermissions();
         maybeAskOverlay();

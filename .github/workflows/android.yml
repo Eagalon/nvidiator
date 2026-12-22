@@ -199,7 +199,7 @@ jobs:
       - name: Python tests
         run: |
           for t in test_addons test_bridge test_console test_displaystring test_health \
-                   test_inbox_gate test_package_name test_store test_v26_speech test_wx; do
+                   test_inbox_gate test_menu test_package_name test_store test_v26_speech test_wx; do
             echo "== $t"
             python3 "tests/$t.py"
           done

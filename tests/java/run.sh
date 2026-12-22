@@ -1,5 +1,5 @@
 #!/bin/sh
-# Runs the JVM tests for the pure decision classes (SpeechWatch, ScriptGate, InboxPolicy).
+# Runs the JVM tests for the pure decision classes (SpeechWatch, ScriptGate, InboxPolicy, GestureMap).
 #
 # These carry no Android types, so they need no device, no emulator and no Android SDK: just a
 # Java runtime. Compilation goes through tests/java/Compile.java, which drives the JDK's own
@@ -14,6 +14,7 @@ OUT=$(mktemp -d)
 trap 'rm -rf "$OUT"' EXIT
 
 java "$HERE/Compile.java" "$OUT" \
+	"$SRC/GestureMap.java" \
 	"$SRC/SpeechWatch.java" \
 	"$SRC/ScriptGate.java" \
 	"$SRC/InboxPolicy.java" \

@@ -1619,8 +1619,8 @@ public class NvidiatorService extends AccessibilityService {
         commands.put("console", new Cmd(getString(R.string.cmd_console), this::openConsole));
         commands.put("speechViewer", new Cmd(getString(R.string.cmd_speech_viewer), () -> openActivity(SpeechViewerActivity.class)));
         commands.put("settings", new Cmd(getString(R.string.cmd_settings), () -> openActivity(SettingsActivity.class)));
-        commands.put("back", new Cmd(getString(R.string.cmd_back), () -> performGlobalAction(GLOBAL_ACTION_BACK)));
-        commands.put("home", new Cmd(getString(R.string.cmd_home), () -> performGlobalAction(GLOBAL_ACTION_HOME)));
+        commands.put("back", new Cmd(getString(R.string.cmd_back), () -> { if (menuOverlay != null) overlayMenuBack(); else performGlobalAction(GLOBAL_ACTION_BACK); }));
+        commands.put("home", new Cmd(getString(R.string.cmd_home), () -> { dismissOverlayMenu(); performGlobalAction(GLOBAL_ACTION_HOME); }));
         commands.put("recents", new Cmd(getString(R.string.cmd_recents), () -> performGlobalAction(GLOBAL_ACTION_RECENTS)));
         commands.put("notifications", new Cmd(getString(R.string.cmd_notifications), () -> performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS)));
         commands.put("ringNext", new Cmd(getString(R.string.cmd_ring_next), () -> moveRing(1)));
@@ -2790,6 +2790,7 @@ public class NvidiatorService extends AccessibilityService {
             passthrough(key);
             return true;
         }
+        GestureMap.apiLevel = Build.VERSION.SDK_INT;
         if (gestureOverrides == null) gestureOverrides = GestureMap.parse(Prefs.s(this, Prefs.GESTURE_MAP, ""));
         String cmd = GestureMap.resolve(key, gestureOverrides);
         // Safety: if the saved bindings somehow leave no NVDA menu gesture, the TalkBack menu gesture opens it.
@@ -3220,90 +3221,139 @@ public class NvidiatorService extends AccessibilityService {
 
     void openMenu() {
         takeSnapshot();
-        openActivity(NvdaMenuActivity.class);
-        // Android can quietly refuse to start an activity while another app is on screen. On
-        // Xiaomi (MIUI) phones this is the rule rather than the exception: activities started
-        // in the background are blocked until MIUI's own "Display pop-up windows while running
-        // in the background" permission is given, which the overlay switch below does not
-        // cover. So when the menu did not appear, it is drawn here as an accessibility
-        // overlay, which those rules cannot block, and the user still gets a menu.
-        main.postDelayed(() -> {
-            if (NvdaMenuActivity.live.get() != null) return;
-            speak(getString(R.string.menu_overlay_fallback), true);
+        // Inside Nvidiator's own screens the menu opens as its own screen, as before. Over any
+        // other app (home screen, other apps, the lock screen) the screen reader draws the same
+        // Nvidiator menu itself, as an accessibility overlay. Android and phone makers (Xiaomi,
+        // Oppo, Vivo...) can refuse to start a screen from the background, but cannot block this.
+        if (menuOverlay != null) { menuShowPage(); return; }
+        if (nvidiatorInFront()) {
+            openActivity(NvdaMenuActivity.class);
+            // If the screen still did not open, draw the same menu over the app instead.
+            main.postDelayed(() -> { if (!NvdaMenuActivity.showing()) showOverlayMenu(); }, 900);
+        } else {
             showOverlayMenu();
-            if (!Settings.canDrawOverlays(this)) {
-                try {
-                    startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                            android.net.Uri.parse("package:" + getPackageName())));
-                } catch (Throwable ignored) {
-                }
-            }
-        }, 700);
+        }
     }
 
-    // ---- the fallback menu, drawn by the service itself ---------------------------------------
+    private boolean nvidiatorInFront() {
+        try {
+            AccessibilityNodeInfo r = getRootInActiveWindow();
+            return r != null && getPackageName().contentEquals(r.getPackageName() == null ? "" : r.getPackageName());
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    // ---- the Nvidiator menu drawn over other apps --------------------------------------------
 
     private android.view.WindowManager menuWm;
-    private android.view.View menuOverlay;
+    private android.widget.ScrollView menuOverlay;
+    /** The pages of the overlay menu, deepest last: {section, title, rows}. */
+    private final java.util.ArrayList<String[]> menuStack = new java.util.ArrayList<>();
+    private int menuGen;
+
+    boolean overlayMenuShowing() { return menuOverlay != null; }
+
+    private final NvdaMenu.Host overlayHost = new NvdaMenu.Host() {
+        @Override public Context ctx() { return NvidiatorService.this; }
+        @Override public android.widget.LinearLayout page(String title) {
+            return Ui.pageInto(NvidiatorService.this, menuOverlay, title);
+        }
+        @Override public void sub(String section, String title, String rows) {
+            menuStack.add(new String[]{section, title, rows});
+            menuShowPage();
+        }
+        @Override public void back() { overlayMenuBack(); }
+        @Override public void closeAll() { dismissOverlayMenu(); }
+        @Override public void openAndClose(Intent i) {
+            dismissOverlayMenu();
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            try { startActivity(i); } catch (Throwable t) { Log.w(TAG, "menu open", t); Sounds.play("error"); }
+        }
+        @Override public boolean gone() { return menuOverlay == null; }
+        @Override public void ui(Runnable r) { main.post(r); }
+    };
 
     private void showOverlayMenu() {
         main.post(() -> {
             if (menuOverlay != null) return;
             try {
-                float d = getResources().getDisplayMetrics().density;
-                android.widget.ScrollView scroll = new android.widget.ScrollView(this);
-                android.widget.LinearLayout col = new android.widget.LinearLayout(this);
-                col.setOrientation(android.widget.LinearLayout.VERTICAL);
-                col.setBackgroundColor(0xEE1C1B19);
-                int pad = Math.round(16 * d);
-                col.setPadding(pad, pad, pad, pad);
-                android.widget.TextView title = new android.widget.TextView(this);
-                title.setText(getString(R.string.notif_title));
-                title.setTextColor(Ui.FG);
-                title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 20);
-                title.setPadding(0, 0, 0, Math.round(8 * d));
-                col.addView(title);
-                ovlRow(col, getString(R.string.ovl_settings), "settings");
-                ovlRow(col, getString(R.string.ovl_gestures), "inputGestures");
-                ovlRow(col, getString(R.string.ovl_store), "addonStore");
-                ovlRow(col, getString(R.string.menu_health_scan), "healthScan");
-                ovlRow(col, getString(R.string.ovl_viewer), "speechViewer");
-                ovlRow(col, getString(R.string.ovl_console), "console");
-                ovlRow(col, getString(R.string.ovl_time), "time");
-                ovlRow(col, getString(R.string.ovl_battery), "battery");
-                ovlRow(col, getString(R.string.ovl_exit), "quit");
-                ovlRow(col, getString(R.string.ovl_close), null);
-                scroll.addView(col);
+                android.widget.ScrollView scroll = new android.widget.ScrollView(this) {
+                    @Override public boolean dispatchKeyEvent(android.view.KeyEvent e) {
+                        int k = e.getKeyCode();
+                        if (k == android.view.KeyEvent.KEYCODE_BACK || k == android.view.KeyEvent.KEYCODE_ESCAPE) {
+                            if (e.getAction() == android.view.KeyEvent.ACTION_UP) overlayMenuBack();
+                            return true;
+                        }
+                        return super.dispatchKeyEvent(e);
+                    }
+                };
+                scroll.setFocusable(true);
                 android.view.WindowManager.LayoutParams lp = new android.view.WindowManager.LayoutParams();
                 lp.type = android.view.WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY;
-                lp.flags |= android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL;
-                lp.format = android.graphics.PixelFormat.TRANSLUCENT;
+                lp.format = android.graphics.PixelFormat.OPAQUE;
                 lp.width = android.view.WindowManager.LayoutParams.MATCH_PARENT;
-                lp.height = android.view.WindowManager.LayoutParams.WRAP_CONTENT;
-                lp.gravity = android.view.Gravity.CENTER;
+                lp.height = android.view.WindowManager.LayoutParams.MATCH_PARENT;
+                lp.setTitle(getString(R.string.menu_title));
                 menuWm = getSystemService(android.view.WindowManager.class);
-                menuWm.addView(scroll, lp);
                 menuOverlay = scroll;
+                menuStack.clear();
+                menuStack.add(new String[]{"", null, null});
+                menuWm.addView(scroll, lp);
+                menuShowPage();
             } catch (Throwable t) {
                 Log.w(TAG, "overlay menu", t);
                 menuOverlay = null;
+                menuStack.clear();
+                Sounds.play("error");
             }
         });
     }
 
-    /** One row of the fallback menu: runs a service command and closes the menu. */
-    private void ovlRow(android.widget.LinearLayout col, String label, String cmd) {
-        android.widget.Button b = new android.widget.Button(this);
-        b.setText(label);
-        b.setContentDescription(label);
-        b.setTextColor(Ui.FG);
-        b.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 17);
-        b.setMinimumHeight(Math.round(48 * getResources().getDisplayMetrics().density));
-        b.setOnClickListener(v -> {
-            dismissOverlayMenu();
-            if (cmd != null) run(cmd);
+    /** Draws the deepest page of the overlay menu and puts the navigator on its first entry. */
+    private void menuShowPage() {
+        main.post(() -> {
+            if (menuOverlay == null || menuStack.isEmpty()) return;
+            String[] p = menuStack.get(menuStack.size() - 1);
+            try {
+                new NvdaMenu(overlayHost).build(p[0], p[1], p[2]);
+            } catch (Throwable t) {
+                Log.w(TAG, "overlay menu page", t);
+            }
+            final int gen = ++menuGen;
+            main.postDelayed(() -> { if (gen == menuGen) focusOverlayMenu(p[1] != null ? p[1] : ""); }, 250);
         });
-        col.addView(b);
+    }
+
+    /** Moves the navigator into the overlay menu: its title, then the entries below it. */
+    private void focusOverlayMenu(String unused) {
+        if (menuOverlay == null) return;
+        try {
+            for (AccessibilityWindowInfo w : getWindows()) {
+                if (w.getType() != AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY) continue;
+                AccessibilityNodeInfo root = w.getRoot();
+                if (root == null || !getPackageName().contentEquals(root.getPackageName() == null ? "" : root.getPackageName())) continue;
+                List<AccessibilityNodeInfo> stops = Nodes.stops(root);
+                if (stops.isEmpty()) continue;
+                setNavigator(stops.get(0), true, true);
+                return;
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "overlay focus", t);
+        }
+    }
+
+    /** Back, Escape or Cancel in the overlay menu: one page up, or close it from the top page. */
+    void overlayMenuBack() {
+        main.post(() -> {
+            if (menuOverlay == null) return;
+            if (menuStack.size() > 1) {
+                menuStack.remove(menuStack.size() - 1);
+                menuShowPage();
+            } else {
+                dismissOverlayMenu();
+            }
+        });
     }
 
     private void dismissOverlayMenu() {
@@ -3315,10 +3365,15 @@ public class NvidiatorService extends AccessibilityService {
                 }
             }
             menuOverlay = null;
+            menuStack.clear();
+            navigator = null;
         });
     }
 
     /** Tools: the self-repair scan, spoken from wherever the user ran it. */
+    /** "Scan for problems" from the menu: the same work as the healthScan command. */
+    void scanForProblems() { runHealthScanService(); }
+
     private void runHealthScanService() {
         speak(getString(R.string.health_scan_running), true);
         new Thread(() -> {

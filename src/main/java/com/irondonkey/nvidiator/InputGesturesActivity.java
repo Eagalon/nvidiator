@@ -76,6 +76,7 @@ public class InputGesturesActivity extends Activity {
             scriptByGesture.put(o.optString("gesture").toLowerCase(Locale.ROOT), line);
         }
         for (String[] g : GestureMap.GESTURES) {
+            if (!GestureMap.available(g[0])) continue;
             String assigned = scriptByGesture.get(Addons.tsIdentifier(g[0]).toLowerCase(Locale.ROOT));
             String label;
             if (assigned != null) {

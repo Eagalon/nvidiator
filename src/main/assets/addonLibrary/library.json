@@ -77,27 +77,6 @@
     "author": "Adriano Barbieri <adrianobarb@yahoo.it>"
   },
   {
-    "file": "navSounds.nvda-addon",
-    "name": "navSounds",
-    "summary": "Navigation Sound Effects",
-    "version": "2.3.0",
-    "author": "Ahmed Samy"
-  },
-  {
-    "file": "phoneticPunctuation.nvda-addon",
-    "name": "phoneticPunctuation",
-    "summary": "Earcons and speech rules",
-    "version": "3.0.8",
-    "author": "Tony Malykh <anton.malykh@gmail.com>"
-  },
-  {
-    "file": "clock.nvda-addon",
-    "name": "clock",
-    "summary": "Clock",
-    "version": "20260906.0.0",
-    "author": "Hrvoje Katic <hrvojekatic@gmail.com>, Abdel <abdelkrim.bensaid@gmail.com>"
-  },
-  {
     "file": "wordCount.nvda-addon",
     "name": "wordCount",
     "summary": "Count elements of the selected text",

@@ -63,6 +63,8 @@ class SettingsDialog(wx.Dialog):
 		method always closes the dialog."""
 		self.DestroyLater()
 		self.SetReturnCode(wx.ID_OK)
+		# Add-on dialogs save their settings in onOk; write them to the phone now (7.5).
+		_saveConfigNow()
 
 	def onCancel(self, evt):
 		self.DestroyLater()
@@ -190,19 +192,79 @@ class AddOnSettingsHost(SettingsDialog):
 			pass
 		return getattr(self._panelCls, "panelDescription", "") or ""
 
-	def onOk(self, evt):
+	def _savePanel(self):
+		"""NVDA's order (MultiCategorySettingsDialog._doSave): isValid, onSave, postSave. Then
+		the settings are written to the phone at once (7.5): on Android the app can be closed
+		at any time, so waiting for the timer or for exit could lose the change."""
+		valid = getattr(self._panel, "isValid", None)
+		if callable(valid):
+			try:
+				if valid() is False:
+					return False
+			except Exception:
+				import logHandler
+				logHandler.log.error("Add-on panel isValid failed", exc_info=True)
 		save = getattr(self._panel, "onSave", None)
 		if callable(save):
 			try:
 				save()
 			except Exception as e:
+				import logHandler
+				logHandler.log.error("Add-on panel onSave failed", exc_info=True)
 				try:
 					import ui
 					ui.message("Could not save: %s" % e)
 				except Exception:
 					pass
-				return  # keep the dialog open, as NVDA does when saving fails
+				return False  # keep the dialog open, as NVDA does when saving fails
+		post = getattr(self._panel, "postSave", None)
+		if callable(post):
+			try:
+				post()
+			except Exception:
+				import logHandler
+				logHandler.log.error("Add-on panel postSave failed", exc_info=True)
+		_saveConfigNow()
+		return True
+
+	def onOk(self, evt):
+		if not self._savePanel():
+			return
+		self._closePanel()
 		super().onOk(evt)
+
+	def onApply(self, evt):
+		self._savePanel()
+
+	def onCancel(self, evt):
+		self._closePanel()
+		super().onCancel(evt)
+
+	def _closePanel(self):
+		# NVDA destroys the panel with its dialog; the next open builds a fresh one from the
+		# saved settings, so it always shows what was saved.
+		try:
+			from nvidiator import bridge
+			for k, v in list(bridge._openPanelHosts.items()):
+				if v is self:
+					bridge._openPanelHosts.pop(k, None)
+		except Exception:
+			pass
+		self._destroyed = True
+
+
+def _saveConfigNow():
+	"""Writes NVDA's configuration to disk right away (pre_configSave and post_configSave
+	run, as when NVDA saves its configuration)."""
+	try:
+		import config
+		config.conf.save()
+	except Exception:
+		try:
+			import logHandler
+			logHandler.log.error("Settings could not be saved", exc_info=True)
+		except Exception:
+			pass
 
 
 class PanelList(list):

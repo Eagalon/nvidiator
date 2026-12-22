@@ -198,8 +198,9 @@ jobs:
       # rather than being run and ignored.
       - name: Python tests
         run: |
-          for t in test_addon_library test_addons test_bridge test_console test_displaystring test_gestures test_health \
-                   test_inbox_gate test_menu test_package_name test_store test_v26_speech test_wx; do
+          for t in test_addon_api_version test_addon_library test_addons test_bridge test_console test_displaystring \
+                   test_gestures test_health test_inbox_gate test_menu test_package_name test_settings_panel \
+                   test_store test_v26_speech test_wx; do
             echo "== $t"
             python3 "tests/$t.py"
           done

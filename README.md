@@ -5,11 +5,12 @@
 **An unofficial port of NVDA's sound and soul to Android. This build is a fork of the original
 author's Nvidiator, kept in step with him and carrying fixes of its own.**
 
-> **Credit where it belongs.** Nvidiator is the work of the original author,
-> **[ORIGINAL AUTHOR NAME TO BE CONFIRMED]**, who built the screen reader, the NVDA compatibility
-> layer and everything below that makes it sound like NVDA. This repository is a fork of his work.
-> The credit line is a placeholder until he confirms the name he wants used.
->
+<!-- ORIGINAL AUTHOR: the name below is the only place it appears. Replace the handle with his
+     display name when he gives it, and nothing else in this file needs to change. -->
+**Nvidiator is the work of [@muttakimmemon-hash](https://github.com/muttakimmemon-hash)**, who built
+the screen reader, the NVDA compatibility layer and everything below that makes it sound like NVDA.
+This repository is a fork of his work, and the credit is his.
+
 > **Unofficial.** Nvidiator is not made, endorsed or supported by NV Access, and it is not NVDA for
 > Android. It is a hobby project that takes NVDA's own Python modules, sounds, wording and
 > translations and runs them inside an Android screen reader. There can be rough edges, and

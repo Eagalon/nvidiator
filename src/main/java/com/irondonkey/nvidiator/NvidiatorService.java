@@ -2746,32 +2746,27 @@ public class NvidiatorService extends AccessibilityService {
         return false;
     }
 
-    private final long[] fourFingerUpTimes = new long[4];
-    private int fourFingerUpCount = 0;
+    private final RestartGesture restartGesture = new RestartGesture();
 
     @Override
     protected boolean onGesture(int gestureId) {
-        if (Build.VERSION.SDK_INT >= 30 && gestureId == GESTURE_4_FINGER_SWIPE_UP) {
-            long now = SystemClock.uptimeMillis();
-            fourFingerUpTimes[fourFingerUpCount % 4] = now;
-            fourFingerUpCount++;
-            if (fourFingerUpCount >= 4) {
-                long oldest = fourFingerUpTimes[(fourFingerUpCount - 4) % 4];
-                if (now - oldest <= 3000L) {
-                    fourFingerUpCount = 0;
-                    Sounds.play("exit");
-                    speakDirect("Hard rebooting Nvidiator", true);
-                    main.postDelayed(() -> {
-                        try { restartNvda(); } catch (Throwable ignored) { }
-                    }, 350);
-                    return true;
-                }
-            }
-        }
+        // Android 10 and older deliver gestures here; 11 and newer deliver the event above.
+        // Both end in handleGesture, so the four-swipe restart works on either.
         return handleGesture(gestureId);
     }
 
     private boolean handleGesture(int id) {
+        // Four swipes up within three seconds hard reboot the Python core. This used to live in
+        // onGesture(int), which Android 11 and newer never call, so on those versions the swipe
+        // did nothing while 4fingerSwipeUp was also bound to "top".
+        if (id == GESTURE_4_FINGER_SWIPE_UP && restartGesture.swipe(SystemClock.uptimeMillis())) {
+            Sounds.play("exit");
+            speakDirect("Hard rebooting Nvidiator", true);
+            main.postDelayed(() -> {
+                try { restartNvda(); } catch (Throwable ignored) { }
+            }, 350);
+            return true;
+        }
         String key = gestureKey(id);
         if (key == null) return false;
         if (sayAllActive && !"swipeDownRight".equals(key)) stopSayAll();

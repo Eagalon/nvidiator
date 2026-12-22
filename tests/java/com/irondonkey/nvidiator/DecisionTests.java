@@ -38,6 +38,7 @@ public class DecisionTests {
 		brailleKeyboard();
 		brailleCells();
 		brailleLayout();
+		restartGesture();
 		System.out.println(fails + " failed");
 		System.exit(fails == 0 ? 0 : 1);
 	}
@@ -388,5 +389,32 @@ public class DecisionTests {
 		check("key 0 is dot 1", BrailleLayout.dotOf(0), 1);
 		check("key 5 is dot 6", BrailleLayout.dotOf(5), 6);
 		check("an action key is no dot", BrailleLayout.dotOf(BrailleLayout.KEY_SPACE), 0);
+	}
+
+	static void restartGesture() {
+		// Four swipes inside three seconds restart the core; three do not.
+		RestartGesture g = new RestartGesture();
+		check("three swipes do not restart", g.swipe(0) || g.swipe(500) || g.swipe(1000), false);
+		check("the fourth inside the window restarts", g.swipe(1500), true);
+		check("the counter starts again after a restart", g.count(), 0);
+
+		// Spread over more than three seconds, four swipes are not a restart.
+		RestartGesture slow = new RestartGesture();
+		check("slow swipes do not restart",
+			slow.swipe(0) || slow.swipe(1200) || slow.swipe(2400) || slow.swipe(3600), false);
+
+		// A steady stream of swipes, slower than the window, never triggers it: the oldest has
+		// already fallen out by the time the fourth arrives, so nobody reboots the reader by
+		// swiping through a list. (At exactly 1 s apart the fourth lands on the edge of the
+		// window and does count; the edge case below pins that down.)
+		RestartGesture stream = new RestartGesture();
+		boolean fired = false;
+		for (int i = 0; i < 20; i++) fired |= stream.swipe(i * 1100L);
+		check("a steady stream never restarts", fired, false);
+
+		// Exactly at the edge of the window it still counts.
+		RestartGesture edge = new RestartGesture();
+		check("the window includes its edge",
+			edge.swipe(0) || edge.swipe(1000) || edge.swipe(2000) || edge.swipe(3000), true);
 	}
 }

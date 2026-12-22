@@ -1,3 +1,10 @@
+// Nvidiator Android: the confirmation an add-on package gets before it is installed.
+// Part of Nvidiator Android, an unofficial port of NVDA to Android.
+// Not affiliated with NV Access. Covered by the GNU General Public License, version 2.
+//
+// This is the screen both routes open, the "open with" one and the NVDA folder one, so an
+// add-on never runs inside this process without the user seeing its summary, version and
+// permissions first.
 package com.irondonkey.nvidiator;
 
 import android.app.Activity;

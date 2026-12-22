@@ -1,3 +1,10 @@
+// Nvidiator Android: the Java side of NVDA add-ons.
+// Part of Nvidiator Android, an unofficial port of NVDA to Android.
+// Not affiliated with NV Access. Covered by the GNU General Public License, version 2.
+//
+// Add-on code itself runs in Python (addonHandler.py); this class only carries the calls
+// across. Scripts run on their own thread, never on the UI thread, so a script that loops
+// cannot freeze the reader.
 package com.irondonkey.nvidiator;
 
 import android.content.Context;

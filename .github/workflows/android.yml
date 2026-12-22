@@ -198,7 +198,7 @@ jobs:
       # rather than being run and ignored.
       - name: Python tests
         run: |
-          for t in test_addons test_bridge test_console test_displaystring test_health \
+          for t in test_addon_library test_addons test_bridge test_console test_displaystring test_health \
                    test_inbox_gate test_menu test_package_name test_store test_v26_speech test_wx; do
             echo "== $t"
             python3 "tests/$t.py"
@@ -213,7 +213,9 @@ jobs:
           LABEL=$(grep -oP '<string name="app_version_label">\K[^<]+' src/main/res/values/strings.xml)
           test -n "$VERSION" || { echo "::error::no versionName in build.gradle"; exit 1; }
           test -n "$LABEL" || { echo "::error::no app_version_label in strings.xml"; exit 1; }
-          NUM=${VERSION%%-*}
+          # 0.2.1+build.2 is semver build metadata: the number a reader should see is everything
+          # before the first "+" or "-", so both are stripped here.
+          NUM=${VERSION%%[+-]*}
           case "$LABEL" in
             "$NUM"*) echo "versionName $VERSION, shown to the user as \"$LABEL\"" ;;
             *) echo "::error::build.gradle says versionName $VERSION but strings.xml app_version_label says \"$LABEL\": the app would announce a version it is not."; exit 1 ;;

@@ -543,4 +543,22 @@
     <string name="health_action_battery">Turn off battery optimisation</string>
     <string name="health_action_notifications">Open notification settings</string>
     <string name="health_action_missing">That settings screen is not available on this phone.</string>
+    <string name="online_filter_channel">Channel</string>
+    <string name="online_filter_category">Category</string>
+    <string name="online_filter_sort">Sort by</string>
+    <string name="online_channel_button">Channel: %1$s</string>
+    <string name="online_category_button">Category: %1$s</string>
+    <string name="online_sort_button">Sort by: %1$s</string>
+    <string name="online_channel_stable">Stable</string>
+    <string name="online_channel_beta">Beta</string>
+    <string name="online_channel_dev">Dev</string>
+    <string name="online_channel_all">All</string>
+    <string name="online_sort_name">Name</string>
+    <string name="online_sort_newest">Newest first</string>
+    <string name="online_sort_oldest">Oldest first</string>
+    <string name="online_sort_publisher">Publisher</string>
+    <string name="online_all_categories">All categories</string>
+    <string name="online_include_incompatible">Include incompatible add-ons</string>
+    <string name="online_published">Published %1$s</string>
+    <string name="online_incompatible">Incompatible: made for NVDA %1$s or newer, last tested with %2$s. It may still work.</string>
 </resources>

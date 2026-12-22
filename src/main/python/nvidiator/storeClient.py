@@ -102,6 +102,9 @@ def _normalise(raw, lang: str) -> list:
 			"sha256": str(item.get("sha256", "")).lower(),
 			"homepage": str(item.get("homepage") or ""),
 			"license": str(item.get("license") or ""),
+			"submitted": _int(item.get("submissionTime")),
+			"minNVDA": _verText(item.get("minNVDAVersion")),
+			"lastTested": _verText(item.get("lastTestedVersion")),
 			"_v": _versionTuple(item),
 		}
 		key = (entry["id"], channel)
@@ -112,6 +115,72 @@ def _normalise(raw, lang: str) -> list:
 		del e["_v"]
 	out.sort(key=lambda e: (e["name"].casefold(), e["channel"]))
 	return out
+
+
+def _int(v) -> int:
+	try:
+		return int(v or 0)
+	except (TypeError, ValueError):
+		return 0
+
+
+def _verText(v) -> str:
+	if isinstance(v, dict):
+		return "%s.%s.%s" % (v.get("major", 0), v.get("minor", 0), v.get("patch", 0))
+	return str(v or "")
+
+
+def _verTuple(text: str):
+	try:
+		return tuple(int(x) for x in (text or "0.0.0").split(".")[:3])
+	except ValueError:
+		return (0, 0, 0)
+
+
+def isCompatible(e: dict) -> bool:
+	"""NVDA's rule (addonHandler.addonVersionCheck): the add-on needs no newer NVDA than this
+	one, and was tested with an API version this one still accepts."""
+	try:
+		import addonAPIVersion
+		cur, back = addonAPIVersion.CURRENT, addonAPIVersion.BACK_COMPAT_TO
+	except Exception:
+		cur = back = (2025, 1, 0)
+	minV = _verTuple(e.get("minNVDA"))
+	last = _verTuple(e.get("lastTested"))
+	return minV <= tuple(cur) and (last == (0, 0, 0) or last >= tuple(back))
+
+
+#: Categories for the store's filter. NV Access's catalogue has no category field, so each
+#: add-on is placed by words in its name and description (an add-on can be in several).
+CATEGORIES = [
+	("sounds", "Sounds and audio", ("sound", "audio", "chime", "beep", "tone", "music", "volume", "earcon", "play")),
+	("speech", "Speech and voices", ("speech", "voice", "synth", "tts", "speak", "pronunc", "dictionar", "punctuation", "symbol")),
+	("braille", "Braille", ("braille",)),
+	("weather", "Weather, time and date", ("weather", "clock", "time", "date", "calendar", "alarm", "timer")),
+	("translate", "Translation and language", ("translat", "language", "ocr")),
+	("web", "Web and browsers", ("web", "browser", "chrome", "firefox", "edge", "html", "youtube", "wiki")),
+	("office", "Office and text", ("word", "excel", "office", "text", "document", "clipboard", "spell", "editor")),
+	("navigation", "Navigation and objects", ("navigat", "object", "focus", "review", "cursor", "mouse")),
+	("system", "System and utilities", ("battery", "system", "resource", "monitor", "update", "tool", "utility", "window", "process")),
+	("games", "Games and fun", ("game", "fun", "joke", "emoji", "emoticon")),
+	("development", "Add-on development", ("develop", "debug", "python", "console", "programm", "code")),
+]
+
+
+def categoriesOf(e: dict) -> list:
+	hay = (e.get("name", "") + " " + e.get("id", "") + " " + e.get("description", "")).casefold()
+	return [key for key, _label, words in CATEGORIES if any(w in hay for w in words)] or ["other"]
+
+
+def categoriesJson() -> str:
+	"""The category list for the filter, with how many add-ons are in each."""
+	counts = {}
+	for e in _catalogue:
+		for c in categoriesOf(e):
+			counts[c] = counts.get(c, 0) + 1
+	out = [{"key": k, "label": label, "count": counts.get(k, 0)} for k, label, _w in CATEGORIES]
+	out.append({"key": "other", "label": "Other", "count": counts.get("other", 0)})
+	return json.dumps(out)
 
 
 def _cacheFile(cacheDir: str, lang: str) -> str:
@@ -180,24 +249,46 @@ def loadCatalogue(cacheDir: str, lang: str = "en", force: bool = False) -> str:
 	raise lastError or StoreError("Could not load the add-on list.")
 
 
-def search(query: str = "", includePrerelease: bool = False, offset: int = 0, limit: int = 40) -> str:
+def search(query: str = "", includePrerelease: bool = False, offset: int = 0, limit: int = 40,
+		channel: str = "", category: str = "", sort: str = "name", includeIncompatible: bool = True) -> str:
 	"""Finds add-ons whose name, id, description or publisher contain every word of the query.
-	Stable ones only unless includePrerelease. Every add-on in the catalogue is returned:
-	add-ons whose modules are missing run with stand-ins, so they are marked "partial".
-	Returns JSON {"total": n, "items": [...]}."""
+	channel: "stable", "beta", "dev" or "all" (NVDA's channel filter); when empty, stable only
+	unless includePrerelease (the older call). category: a key of CATEGORIES, or empty for all.
+	sort: "name", "newest" (last submitted first), "oldest", "publisher". includeIncompatible:
+	NVDA's "Include incompatible add-ons". Every add-on whose modules are missing still runs with
+	stand-ins, so it is marked "partial". Returns JSON {"total": n, "items": [...]}."""
 	words = [w for w in re.split(r"\s+", (query or "").casefold().strip()) if w]
+	ch = (channel or "").lower()
+	if not ch:
+		ch = "all" if includePrerelease else "stable"
 	hits = []
 	for e in _catalogue:
-		if not includePrerelease and e["channel"] != "stable":
+		if ch != "all" and e["channel"] != ch:
 			continue
-		support = addonSupport.status(e["id"], e["channel"]) or "partial"
+		compatible = isCompatible(e)
+		if not includeIncompatible and not compatible:
+			continue
+		if category and category not in categoriesOf(e):
+			continue
 		hay = " ".join((e["name"], e["id"], e["description"], e["publisher"])).casefold()
 		if all(w in hay for w in words):
-			hits.append((e, support))
+			hits.append((e, compatible))
+	if sort == "newest":
+		hits.sort(key=lambda h: -h[0].get("submitted", 0))
+	elif sort == "oldest":
+		hits.sort(key=lambda h: h[0].get("submitted", 0))
+	elif sort == "publisher":
+		hits.sort(key=lambda h: (h[0]["publisher"].casefold(), h[0]["name"].casefold()))
+	else:
+		hits.sort(key=lambda h: (h[0]["name"].casefold(), h[0]["channel"]))
 	items = []
-	for e, support in hits[max(offset, 0): max(offset, 0) + limit]:
+	for e, compatible in hits[max(offset, 0): max(offset, 0) + limit]:
 		item = {k: e[k] for k in ("id", "name", "version", "channel", "publisher", "description")}
-		item["support"] = support
+		item["support"] = addonSupport.status(e["id"], e["channel"]) or "partial"
+		item["compatible"] = compatible
+		item["minNVDA"] = e.get("minNVDA", "")
+		item["lastTested"] = e.get("lastTested", "")
+		item["submitted"] = e.get("submitted", 0)
 		items.append(item)
 	return json.dumps({"total": len(hits), "items": items})
 

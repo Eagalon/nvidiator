@@ -37,6 +37,8 @@ good = open(pkg, "rb").read()
 CATALOGUE = [
     {"addonId": "goodAddon", "displayName": "Good Add-on", "description": "Says good things", "publisher": "Ann",
      "channel": "stable", "addonVersionName": "1.0", "addonVersionNumber": {"major": 1, "minor": 0, "patch": 0},
+     "submissionTime": 1700000000000, "minNVDAVersion": {"major": 2024, "minor": 1, "patch": 0},
+     "lastTestedVersion": {"major": 2025, "minor": 1, "patch": 0},
      "URL": "http://127.0.0.1:%d/good.nvda-addon", "sha256": hashlib.sha256(good).hexdigest()},
     {"addonId": "goodAddon", "displayName": "Good Add-on", "description": "Says good things", "publisher": "Ann",
      "channel": "stable", "addonVersionName": "0.9", "addonVersionNumber": {"major": 0, "minor": 9, "patch": 0},
@@ -45,12 +47,13 @@ CATALOGUE = [
      "channel": "beta", "addonVersionName": "1.1b", "addonVersionNumber": {"major": 1, "minor": 1, "patch": 0},
      "URL": "http://127.0.0.1:%d/good.nvda-addon", "sha256": hashlib.sha256(good).hexdigest()},
     {"addonId": "tampered", "displayName": {"en": "Tampered", "de": "Manipuliert"}, "description": "Wrong checksum",
-     "publisher": "Bob", "channel": "stable", "addonVersionName": "2.0",
+     "publisher": "Bob", "channel": "stable", "addonVersionName": "2.0", "submissionTime": 1600000000000,
      "URL": "http://127.0.0.1:%d/good.nvda-addon", "sha256": "ab" * 32},
     {"addonId": "nochecksum", "displayName": "No checksum", "description": "x", "publisher": "Cy", "channel": "stable",
      "addonVersionName": "1", "URL": "http://127.0.0.1:%d/good.nvda-addon"},
     {"addonId": "winOnly", "displayName": "Windows Only Thing", "description": "Needs Windows components",
      "publisher": "Win", "channel": "stable", "addonVersionName": "1.0",
+     "minNVDAVersion": {"major": 2030, "minor": 1, "patch": 0},
      "URL": "http://127.0.0.1:%d/good.nvda-addon", "sha256": hashlib.sha256(good).hexdigest()},
     {"addonId": "broken-entry"},
 ]
@@ -98,6 +101,32 @@ try:
     check("search by publisher, any case", [i["id"] for i in json.loads(storeClient.search("BOB"))["items"]], ["tampered"])
     check("search with no match", json.loads(storeClient.search("zzz"))["total"], 0)
     check("paging", [i["name"] for i in json.loads(storeClient.search("", False, 1, 1))["items"]], ["No checksum"])
+
+    # NVDA's store filters: channel, category, sort order, and its compatibility rule.
+    check("channel filter: beta only", [i["channel"] for i in json.loads(storeClient.search("", channel="beta"))["items"]], ["beta"])
+    check("channel filter: all", json.loads(storeClient.search("", channel="all"))["total"], 5)
+    check("newest first", [i["id"] for i in json.loads(storeClient.search("", sort="newest"))["items"]][0], "goodAddon")
+    oldest = [i["submitted"] for i in json.loads(storeClient.search("", sort="oldest"))["items"]]
+    check("oldest first: dates ascend", oldest == sorted(oldest), True)
+    check("oldest first ends with the newest", [i["id"] for i in json.loads(storeClient.search("", sort="oldest"))["items"]][-1], "goodAddon")
+    check("sorted by publisher", [i["publisher"] for i in json.loads(storeClient.search("", sort="publisher"))["items"]],
+          ["Ann", "Bob", "Cy", "Win"])
+    check("category filter", [i["id"] for i in json.loads(storeClient.search("", category="system"))["items"]], ["winOnly"])
+    check("add-ons that fit no category are still listed", sorted(i["id"] for i in json.loads(storeClient.search("", category="other"))["items"]),
+          ["goodAddon", "nochecksum", "tampered"])
+    check("the category list has counts", json.loads(storeClient.categoriesJson())[0]["key"], "sounds")
+    # NVDA's rule, both ends: no newer NVDA than this build, and not tested only with an API
+    # version this build has dropped.
+    check("needs a newer NVDA: incompatible", storeClient.isCompatible({"minNVDA": "2030.1.0", "lastTested": "2030.1.0"}), False)
+    check("tested only with a dropped API: incompatible", storeClient.isCompatible({"minNVDA": "2024.1.0", "lastTested": "2024.4.0"}), False)
+    check("a current add-on: compatible", storeClient.isCompatible({"minNVDA": "2024.1.0", "lastTested": "2025.2.0"}), True)
+    check("no versions recorded: compatible", storeClient.isCompatible({}), True)
+    check("incompatible hidden when the box is unticked",
+          [i["id"] for i in json.loads(storeClient.search("", includeIncompatible=False))["items"]],
+          ["goodAddon", "nochecksum", "tampered"])
+    check("each item says whether it is compatible",
+          [i["compatible"] for i in json.loads(storeClient.search("", includeIncompatible=True))["items"]],
+          [True, True, True, False])
 
     # cache: a second load inside six hours makes no request
     state["hits"].clear()

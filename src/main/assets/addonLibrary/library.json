@@ -4,139 +4,229 @@
     "name": "wikiFusion",
     "summary": "Wiki Fusion",
     "version": "1.6.0",
-    "author": "Andre Louis"
+    "author": "Andre Louis",
+    "license": "GPL v2",
+    "source": "https://github.com/OnjLouis/wikiFusion",
+    "sha256": "073c3e6cccca65e7a88705d70ef67b6dc90bd6ae2ae346ca1bd4f470e80f8217"
   },
   {
     "file": "emoticons.nvda-addon",
     "name": "emoticons",
     "summary": "Emoticons",
     "version": "39.0.0",
-    "author": "Chris Leo <llajta2012@gmail.com>, Noelia Ruiz Martínez <nrm1977@gmail.com>, Mesar Hameed <mesar.hameed@gmail.com>, Francisco Javier Estrada Martínez <Fjestrad@hotmail.com>"
+    "author": "Chris Leo <llajta2012@gmail.com>, Noelia Ruiz Martínez <nrm1977@gmail.com>, Mesar Hameed <mesar.hameed@gmail.com>, Francisco Javier Estrada Martínez <Fjestrad@hotmail.com>",
+    "license": "GPL v2",
+    "source": "https://github.com/nvdaes/emoticons/releases/tag/39.0.0",
+    "sha256": "f3f2c067693800d23fdc51fb25c2d592aff9bef7594f4a6c9bfb50e5aeaf1008"
   },
   {
     "file": "dayOfTheWeek.nvda-addon",
     "name": "dayOfTheWeek",
     "summary": "Day of the week",
     "version": "20260727.0.0",
-    "author": "Abdel <abdelkrim.bensaid@gmail.com>, Noelia <nrm1977@gmail.com>"
+    "author": "Abdel <abdelkrim.bensaid@gmail.com>, Noelia <nrm1977@gmail.com>",
+    "license": "GPL v2",
+    "source": "https://github.com/abdel792/dayOfTheWeek/",
+    "sha256": "7178267f1d33b69112dc30e74e42d8d44f0a9f21c7adf6199eee4ac5b6ee2a9d"
   },
   {
     "file": "reportSymbols.nvda-addon",
     "name": "reportSymbols",
     "summary": "Report Symbols",
     "version": "33.0.0",
-    "author": "Noelia Ruiz Martínez <nrm1977@gmail.com>"
+    "author": "Noelia Ruiz Martínez <nrm1977@gmail.com>",
+    "license": "GPL v2",
+    "source": "https://github.com/nvdaes/reportSymbols/releases/tag/33.0.0",
+    "sha256": "75a4c473975a80b11b34f2c54a0e99a0f05108efdb8677ed4b1f2f1b9889fee0"
   },
   {
     "file": "resourceMonitor.nvda-addon",
     "name": "resourceMonitor",
     "summary": "Resource Monitor",
     "version": "26.12",
-    "author": "Alex Hall <mehgcap@gmail.com>, Joseph Lee <joseph.lee22590@gmail.com>, Kefas Lungu <jameskefaslungu@gmail.com>, beqa gozalishvili <beqaprogger@gmail.com>, Tuukka Ojala <tuukka.ojala@gmail.com>, Ethin Probst <harlydavidsen@gmail.com>, Kevin Derome, Wencong, Jonathan Rodriguez <jonathantrodriguez6@gmail.com> and other NVDA contributors"
+    "author": "Alex Hall <mehgcap@gmail.com>, Joseph Lee <joseph.lee22590@gmail.com>, Kefas Lungu <jameskefaslungu@gmail.com>, beqa gozalishvili <beqaprogger@gmail.com>, Tuukka Ojala <tuukka.ojala@gmail.com>, Ethin Probst <harlydavidsen@gmail.com>, Kevin Derome, Wencong, Jonathan Rodriguez <jonathantrodriguez6@gmail.com> and other NVDA contributors",
+    "license": "GPL v2",
+    "source": "https://github.com/kefaslungu/resourceMonitor",
+    "sha256": "884b6ba35e689bb49463bacf41af15e820e91d6a5683369ac06fe035bd2109ca"
   },
   {
     "file": "speechHistory.nvda-addon",
     "name": "speechHistory",
     "summary": "Speech history review and copying",
     "version": "2026.1",
-    "author": "Tyler Spivey, James Scholes"
+    "author": "Tyler Spivey, James Scholes",
+    "license": "GPL v2",
+    "source": "https://github.com/jscholes/nvda-speech-history",
+    "sha256": "60b04e5ca1b1ea390425dc0cc23cfde08383b99662337d5a7db6ab26de5d88a5"
   },
   {
     "file": "objPad.nvda-addon",
     "name": "objPad",
     "summary": "ObjPad",
     "version": "26.12",
-    "author": "Christopher Duffley <nvda@chrisduffley.com>, originally by Joseph Lee <joseph.lee22590@gmail.com>"
+    "author": "Christopher Duffley <nvda@chrisduffley.com>, originally by Joseph Lee <joseph.lee22590@gmail.com>",
+    "license": "GPL v2",
+    "source": "https://github.com/ChrisDuffley/objPad",
+    "sha256": "9db8b53ba5b622650baad99fcc3cad9c094edf313076cbb5c7cdad5a8eb9c417"
   },
   {
     "file": "weatherReport.nvda-addon",
     "name": "weatherReport",
     "summary": "Weather Report",
     "version": "1.2.0",
-    "author": "Abdulaziz"
+    "author": "Abdulaziz",
+    "license": "GPL v2",
+    "source": "https://github.com/Abdulaziz-Faqihi/weatherReport",
+    "sha256": "8acda61fee8a3799b3bc592ca635a4343ee110326f369b530a0fb5f2744b9de4"
   },
   {
     "file": "weatherChecker.nvda-addon",
     "name": "weatherChecker",
     "summary": "Weather Checker",
     "version": "4.4.1",
-    "author": "Swarup Baral"
+    "author": "Swarup Baral",
+    "license": "GPL v2",
+    "source": "https://github.com/swarup-developer/weatherChecker-addon",
+    "sha256": "0e1a37979f18ca08622104a1bdfb370440bfe298e1f5350a493056c85bd3e20f"
   },
   {
     "file": "accessWeather.nvda-addon",
     "name": "accessWeather",
     "summary": "AccessWeather - Previsão do Tempo",
     "version": "0.1.0",
-    "author": "Tadeu Junior <tadeu.junior.tecladista@gmail.com>"
+    "author": "Tadeu Junior <tadeu.junior.tecladista@gmail.com>",
+    "license": "GPL v2",
+    "source": "https://github.com/tadeujrtec/AccessWeather",
+    "sha256": "7a8be784889faefcba7b490a6a96cd4449149287efe418638493aabce924c182"
   },
   {
     "file": "Weather_Plus.nvda-addon",
     "name": "Weather_Plus",
     "summary": "Weather_Plus",
     "version": "11.1",
-    "author": "Adriano Barbieri <adrianobarb@yahoo.it>"
+    "author": "Adriano Barbieri <adrianobarb@yahoo.it>",
+    "license": "GPL v2",
+    "source": "https://www.nvda.it/weather-plus",
+    "sha256": "5fe416391b7eb54b6d569028430fc52434ca7f464f495f3f9b9156aecc0fe80f"
+  },
+  {
+    "file": "navSounds.nvda-addon",
+    "name": "navSounds",
+    "summary": "Navigation Sound Effects",
+    "version": "2.3.0",
+    "author": "Ahmed Samy",
+    "license": "GPL v2",
+    "source": "https://github.com/ahmedthebest31/navsounds",
+    "sha256": "961900f1015393229cf50cf9fa5bb59f607ccb4f19ad2249bf9143d6a502406c"
+  },
+  {
+    "file": "phoneticPunctuation.nvda-addon",
+    "name": "phoneticPunctuation",
+    "summary": "Earcons and speech rules",
+    "version": "3.0.8",
+    "author": "Tony Malykh <anton.malykh@gmail.com>",
+    "license": "GPL v2",
+    "source": "https://github.com/mltony/nvda-phonetic-punctuation/",
+    "sha256": "b818fcd2604b34a5efb5fb656b45ffdb8e405f94b399ea60aa3bf1f55512d5f9"
+  },
+  {
+    "file": "clock.nvda-addon",
+    "name": "clock",
+    "summary": "Clock",
+    "version": "20260906.0.0",
+    "author": "Hrvoje Katic <hrvojekatic@gmail.com>, Abdel <abdelkrim.bensaid@gmail.com>",
+    "license": "GPL v2",
+    "source": "https://github.com/hkatic/clock.git",
+    "sha256": "3eb1ef19ca78eeed4f77ccab187b3eea40a33e3a8b956bbd546e33a80209f4c0"
   },
   {
     "file": "wordCount.nvda-addon",
     "name": "wordCount",
     "summary": "Count elements of the selected text",
     "version": "2026.05.15",
-    "author": "Rui Fontes <rui.fontes@tiflotecnia.com>, Ângelo Abrantes <ampa4374@gmail.com> and Abel Passos Jr. <abel.passos@gmail.com>"
+    "author": "Rui Fontes <rui.fontes@tiflotecnia.com>, Ângelo Abrantes <ampa4374@gmail.com> and Abel Passos Jr. <abel.passos@gmail.com>",
+    "license": "GPL v2",
+    "source": "https://github.com/ruifontes/wordCount",
+    "sha256": "b3b5cdf20cb85bbd35fba33c93efedb211b800785da28795218e8c79ea49fb5f"
   },
   {
     "file": "batteryChime.nvda-addon",
     "name": "batteryChime",
     "summary": "BatteryChime",
     "version": "1.1.1",
-    "author": "Leo"
+    "author": "Leo",
+    "license": "GPL v2",
+    "source": "https://github.com/belgarath534/BatteryChime",
+    "sha256": "ef62fb736caa802278e58a4aaf423be5e5ae2ac46283fa5004d7488ee43852de"
   },
   {
     "file": "lockChime.nvda-addon",
     "name": "lockChime",
     "summary": "LockChime",
     "version": "1.1.1",
-    "author": "Leo"
+    "author": "Leo",
+    "license": "GPL v2",
+    "source": "https://github.com/belgarath534/lockchime",
+    "sha256": "32194a425a357f26cefd99d86223bb7ade97e15628a0eef003cb787b5dd587ba"
   },
   {
     "file": "nvChime.nvda-addon",
     "name": "nvChime",
     "summary": "NVChime",
     "version": "2.1.1",
-    "author": "Leo"
+    "author": "Leo",
+    "license": "GPL v2",
+    "source": "https://github.com/belgarath534/NVchime",
+    "sha256": "0b5b0be1509716eeac5bea4b7a21f2a7f9a2f28d3454b822e2d7366f15eba9ce"
   },
   {
     "file": "NVDABatteryReport.nvda-addon",
     "name": "NVDABatteryReport",
     "summary": "NVDA BatteryReport",
     "version": "1.01",
-    "author": "Leo Guima"
+    "author": "Leo Guima",
+    "license": "GPL v3",
+    "source": "https://github.com/leoguimaoficial/NVDA-BatteryReport",
+    "sha256": "00088924275adeb8f567a74c0a4353ec91cbf6952d4f1bc2cc4e18638cfa3863"
   },
   {
     "file": "Battery_Check.nvda-addon",
     "name": "Battery_Check",
     "summary": "Monitoreo de batería",
     "version": "1.2.1",
-    "author": "Ángel Reyes <angeldelosreyesfaz@gmail.com>"
+    "author": "Ángel Reyes <angeldelosreyesfaz@gmail.com>",
+    "license": "GPL v2",
+    "source": "https://github.com/Reyes2005/Battery_Check/",
+    "sha256": "a9f60ebd08094fc94765bd1731d0a574f4b6897e6948995d23731a931583edf6"
   },
   {
     "file": "instantTranslate.nvda-addon",
     "name": "instantTranslate",
     "summary": "Instant Translate  ",
     "version": "5.1.1",
-    "author": "addonFactory"
+    "author": "addonFactory",
+    "license": "GPL v2",
+    "source": "https://github.com/addonFactory/instantTranslate",
+    "sha256": "38f2709f0542cbb867fd891c5bfeec20bee53bbdfd34ad1387585f2b8b9a995f"
   },
   {
     "file": "clipspeak.nvda-addon",
     "name": "clipspeak",
     "summary": "Clipspeak",
     "version": "2026.08.24",
-    "author": "Rui Batista"
+    "author": "Rui Batista",
+    "license": "GPL v2",
+    "source": "https://github.com/ragb/clipspeak",
+    "sha256": "13c441d755d0794011a3b5cff57459671f02e8a2cf66f5edeae58be3dd33c1e9"
   },
   {
     "file": "toneMaster.nvda-addon",
     "name": "toneMaster",
     "summary": "Tone Master",
     "version": "1.5",
-    "author": "Hrvoje Katić"
+    "author": "Hrvoje Katić",
+    "license": "GPL v2",
+    "source": "https://github.com/hkatic/tonemaster",
+    "sha256": "057881bf8f6237db3661a87135c55f0d1db52851f7c2d77885200df63581338b"
   }
 ]

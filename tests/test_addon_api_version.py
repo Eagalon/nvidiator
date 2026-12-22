@@ -47,12 +47,21 @@ check("an add-on at the floor runs",
       addonAPIVersion.isVersionSupported(addonAPIVersion.BACK_COMPAT_TO), True)
 check("an add-on newer than this NVDA does not",
       addonAPIVersion.isVersionSupported((core[0] + 1, 1, 0)), False)
-# Deliberately not asserted: isVersionSupported() today only checks "not newer than CURRENT",
-# so an add-on below BACK_COMPAT_TO still reports as supported. NVDA's own implementation
-# enforces the floor as well. Tightening it changes what an add-on decides about itself, so it is
-# a decision to take deliberately rather than a side effect of this test.
-check("a version below the floor is currently still reported as supported",
-      addonAPIVersion.isVersionSupported((addonAPIVersion.BACK_COMPAT_TO[0] - 1, 4, 0)), True)
+# The floor counts too, as in NVDA's addonVersionCheck. Both ends are pinned here so a
+# one-ended implementation fails: before this, everything at or below CURRENT was "supported",
+# which blessed add-ons written for an API version this build had already dropped.
+check("an add-on below the floor does not run",
+      addonAPIVersion.isVersionSupported((addonAPIVersion.BACK_COMPAT_TO[0] - 1, 4, 0)), False)
+BELOW_FLOOR = (addonAPIVersion.BACK_COMPAT_TO[0], max(addonAPIVersion.BACK_COMPAT_TO[1] - 1, 0), 0)
+check("one release below the floor does not run",
+      addonAPIVersion.isVersionSupported(BELOW_FLOOR), False)
+check("just inside the floor runs",
+      addonAPIVersion.isVersionSupported(addonAPIVersion.BACK_COMPAT_TO), True)
+INSIDE = (addonAPIVersion.BACK_COMPAT_TO[0], addonAPIVersion.BACK_COMPAT_TO[1] + 1, 0)
+check("one release above the floor runs", addonAPIVersion.isVersionSupported(INSIDE), True)
+check("the string form is checked at both ends too",
+      addonAPIVersion.isVersionSupported("%d.1" % (addonAPIVersion.BACK_COMPAT_TO[0] - 1)), False)
+check("nonsense is not supported", addonAPIVersion.isVersionSupported("not a version"), False)
 check("the same check works from the string form",
       addonAPIVersion.isVersionSupported(buildVersion.version), True)
 

@@ -44,12 +44,20 @@ def getAPIVersionText():
 
 
 def isVersionSupported(testedVersion):
-	"""True when an add-on asking for this API version can run here."""
+	"""True when an add-on asking for this API version can run here.
+
+	Both ends count, as in NVDA's addonVersionCheck: the version may not be newer than
+	CURRENT (the add-on expects features this build does not have) and may not be older than
+	BACK_COMPAT_TO (this build has dropped the API the add-on was written against). A
+	one-ended check blessed add-ons that the store's compatibility rule then refused, so the
+	two now agree."""
 	try:
 		if isinstance(testedVersion, str):
 			testedVersion = getAPIVersionTupleFromString(testedVersion)
+		if testedVersion is None:
+			return False
 		v = tuple(testedVersion)
 		v = v + (0,) * (3 - len(v))
-		return v <= CURRENT
+		return BACK_COMPAT_TO <= v <= CURRENT
 	except Exception:
 		return False

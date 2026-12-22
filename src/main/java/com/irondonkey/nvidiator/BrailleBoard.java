@@ -21,8 +21,10 @@ public class BrailleBoard extends View {
         void enter();
     }
 
-    /** Keys 0 to 5 are the dots; the rest are the action keys. */
-    private static final int KEY_SPACE = 6, KEY_DELETE = 7, KEY_ENTER = 8, KEYS = 9;
+    /** Keys 0 to 5 are the dots; the rest are the action keys. Where they sit is BrailleLayout's
+     *  job, so the geometry can be tested without a screen. */
+    private static final int KEY_SPACE = BrailleLayout.KEY_SPACE, KEY_DELETE = BrailleLayout.KEY_DELETE,
+            KEY_ENTER = BrailleLayout.KEY_ENTER, KEYS = BrailleLayout.KEYS;
 
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -47,17 +49,11 @@ public class BrailleBoard extends View {
 
     @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
         super.onSizeChanged(w, h, ow, oh);
-        float pad = Math.min(w, h) * 0.02f;
-        float cw = (w - pad * 4) / 3f;
-        float ch = (h - pad * 4) / 3f;
-        for (int row = 0; row < 3; row++) {
-            for (int col = 0; col < 3; col++) {
-                float left = pad + col * (cw + pad);
-                float top = pad + row * (ch + pad);
-                rects[row * 3 + col].set(left, top, left + cw, top + ch);
-            }
+        float[][] laid = BrailleLayout.rects(w, h);
+        for (int i = 0; i < KEYS; i++) {
+            rects[i].set(laid[i][0], laid[i][1], laid[i][2], laid[i][3]);
         }
-        text.setTextSize(ch * 0.34f);
+        text.setTextSize((h - Math.min(w, h) * 0.08f) / 3f * 0.34f);
     }
 
     @Override protected void onDraw(Canvas c) {
@@ -78,8 +74,11 @@ public class BrailleBoard extends View {
     private String getString(int id) { return getContext().getString(id); }
 
     private int keyAt(float x, float y) {
-        for (int i = 0; i < KEYS; i++) if (rects[i].contains(x, y)) return i;
-        return -1;
+        float[][] laid = new float[KEYS][];
+        for (int i = 0; i < KEYS; i++) {
+            laid[i] = new float[]{rects[i].left, rects[i].top, rects[i].right, rects[i].bottom};
+        }
+        return BrailleLayout.keyAt(laid, x, y);
     }
 
     private void press(int key) {

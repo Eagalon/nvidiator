@@ -21,6 +21,7 @@ java "$HERE/Compile.java" "$OUT" \
 	"$SRC/InboxPolicy.java" \
 	"$SRC/BrailleKeyboard.java" \
 	"$SRC/BrailleCells.java" \
+	"$SRC/BrailleLayout.java" \
 	"$HERE/com/irondonkey/nvidiator/DecisionTests.java"
 
 java -cp "$OUT" com.irondonkey.nvidiator.DecisionTests

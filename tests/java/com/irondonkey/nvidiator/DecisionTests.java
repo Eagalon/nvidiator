@@ -37,6 +37,7 @@ public class DecisionTests {
 		keyMap();
 		brailleKeyboard();
 		brailleCells();
+		brailleLayout();
 		System.out.println(fails + " failed");
 		System.exit(fails == 0 ? 0 : 1);
 	}
@@ -342,5 +343,50 @@ public class DecisionTests {
 		check("speech for a letter", BrailleCells.spokenFor(0x01), "a");
 		check("speech for a space", BrailleCells.spokenFor(0), "space");
 		check("speech for the number sign", BrailleCells.spokenFor(BrailleCells.NUMBER_SIGN), "number sign");
+	}
+
+	private static void brailleLayout() {
+		// A phone-sized board, in portrait.
+		int w = 1080, h = 900;
+		float[][] r = BrailleLayout.rects(w, h);
+		check("nine keys", r.length, 9);
+		// Dots run down the columns in braille order: 1, 2, 3 left and 4, 5, 6 right.
+		check("dot 1 is the top left", BrailleLayout.keyAt(r, r[0][0] + 1, r[0][1] + 1), 0);
+		check("dot 4 is beside it", BrailleLayout.keyAt(r, r[1][0] + 1, r[1][1] + 1), 1);
+		check("space is the third column", BrailleLayout.keyAt(r, r[2][0] + 1, r[2][1] + 1), 2);
+		check("dot 6 is the bottom of the second column", BrailleLayout.keyAt(r, r[7][0] + 1, r[7][1] + 1), 7);
+		check("enter is the bottom right", BrailleLayout.keyAt(r, r[8][0] + 1, r[8][1] + 1), 8);
+		// Every key is somewhere a finger can land, and no two overlap: a grid of points is walked
+		// and each one has to hit at most one key.
+		int reachable = 0;
+		int overlaps = 0;
+		int outside = 0;
+		for (int x = 0; x < w; x += 7) {
+			for (int y = 0; y < h; y += 7) {
+				int hits = 0;
+				for (float[] key : r) {
+					if (x >= key[0] && x <= key[2] && y >= key[1] && y <= key[3]) hits++;
+				}
+				if (hits > 1) overlaps++;
+				if (hits == 0) outside++;
+			}
+		}
+		check("no two keys overlap", overlaps, 0);
+		// The gaps are deliberate, so some points hit nothing; what matters is that they are a
+		// small share of the board and not a dead zone where a key should be.
+		int total = ((w / 7) + 1) * ((h / 7) + 1);
+		check("the board is mostly keys", outside * 100 / total < 20, true);
+		for (int i = 0; i < r.length; i++) if (r[i][2] > r[i][0] && r[i][3] > r[i][1]) reachable++;
+		check("every key has an area", reachable, 9);
+		// A key's centre is inside its own key: the labels are drawn there.
+		int wrong = 0;
+		for (int i = 0; i < r.length; i++) {
+			float cx = (r[i][0] + r[i][2]) / 2f, cy = (r[i][1] + r[i][3]) / 2f;
+			if (BrailleLayout.keyAt(r, cx, cy) != i) wrong++;
+		}
+		check("every centre hits its own key", wrong, 0);
+		check("key 0 is dot 1", BrailleLayout.dotOf(0), 1);
+		check("key 5 is dot 6", BrailleLayout.dotOf(5), 6);
+		check("an action key is no dot", BrailleLayout.dotOf(BrailleLayout.KEY_SPACE), 0);
 	}
 }

@@ -22,7 +22,7 @@ public class BrailleImeService extends InputMethodService implements BrailleBoar
 
     @Override public void onCreate() {
         super.onCreate();
-        keyboard = new BrailleKeyboard(BrailleCells::toText);
+        keyboard = new BrailleKeyboard(this::translate);
         try {
             tts = new TextToSpeech(this, status -> {
                 if (status == TextToSpeech.SUCCESS) {
@@ -32,6 +32,32 @@ public class BrailleImeService extends InputMethodService implements BrailleBoar
         } catch (Throwable t) {
             tts = null;
         }
+    }
+
+    /** The keyboard's translator: computer braille unless the user asked for contracted input, in
+     *  which case liblouis does the work through the Python bridge. Null means "no translation on
+     *  this phone", which the keyboard reports instead of inserting nothing. */
+    private String translate(int[] cells) {
+        if (!Prefs.brailleContracted(this)) return BrailleCells.toText(cells);
+        StringBuilder csv = new StringBuilder();
+        for (int i = 0; i < cells.length; i++) {
+            if (i > 0) csv.append(',');
+            csv.append(cells[i]);
+        }
+        return NvdaPy.brailleBackTranslate(csv.toString());
+    }
+
+    /** Starting the Python side takes seconds, so it happens while the user is still reaching for
+     *  the keys rather than on the first word they type. */
+    private void warmUpTranslation() {
+        if (!Prefs.brailleContracted(this) || NvdaPy.ready()) return;
+        final android.content.Context ctx = getApplicationContext();
+        new Thread(() -> { try { NvdaPy.ensure(ctx); } catch (Throwable ignored) { } }).start();
+    }
+
+    @Override public void onStartInput(android.view.inputmethod.EditorInfo info, boolean restarting) {
+        warmUpTranslation();
+        super.onStartInput(info, restarting);
     }
 
     @Override public void onDestroy() {

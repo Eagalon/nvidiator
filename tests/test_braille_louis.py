@@ -73,6 +73,15 @@ try:
 	check("computer braille maps digits and letters", louis.translate("a1", "en-us-comp8.ctb"), [1, 2])
 
 	check("empty text is no cells", louis.translate(""), [])
+
+	# The keyboard sends its cells to Python as text ("19,17,7"), because that is what crosses the
+	# bridge; this is the parser on the other side, and the word it gives back.
+	check("cells parse from the keyboard", louis.cellsFromCsv("19,17,7,7,21,0,56,58"),
+		[19, 17, 7, 7, 21, 0, 56, 58])
+	check("and make the word again",
+		louis.backTranslate(louis.cellsFromCsv("19,17,7,7,21,0,56,58")), "hello world")
+	check("nonsense cells are dropped, not guessed", louis.cellsFromCsv("19, x, ,17"), [19, 17])
+	check("nothing is no cells", louis.cellsFromCsv(""), [])
 	try:
 		louis.translate("hello", "no-such-table.ctb")
 		got = "translated"

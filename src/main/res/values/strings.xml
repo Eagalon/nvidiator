@@ -572,4 +572,6 @@
     <string name="braille_enable">Turn the braille keyboard on in the phone\'s keyboard settings</string>
     <string name="braille_switch">Choose which keyboard to type with</string>
     <string name="braille_settings_missing">That settings screen is not available on this phone.</string>
+    <string name="braille_contracted">Contracted braille input</string>
+    <string name="braille_contracted_note">Off, the keyboard types computer braille: a cell is the character it is. On, a word\'s cells are translated by the braille library, so a few cells can stand for a whole word. Contracted input needs the braille library and starts it the first time.</string>
 </resources>

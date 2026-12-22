@@ -217,6 +217,21 @@ def backTranslate(cells, table: str = DEFAULT_TABLE) -> str:
 	return data.decode("utf-16-le", "replace")
 
 
+def cellsFromCsv(text: str) -> list:
+	"""The braille keyboard sends its cells as "19,17,7": parse that into a list of dot patterns.
+	A cell that is not a number is dropped rather than guessed at."""
+	out = []
+	for part in str(text or "").split(","):
+		part = part.strip()
+		if not part:
+			continue
+		try:
+			out.append(int(part) & 0xFF)
+		except ValueError:
+			continue
+	return out
+
+
 def tables() -> list:
 	"""The table names shipped with this build, sorted. Empty when the tables are missing."""
 	root = tablesDir()

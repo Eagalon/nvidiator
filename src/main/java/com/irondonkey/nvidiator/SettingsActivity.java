@@ -190,6 +190,8 @@ public class SettingsActivity extends Activity {
                 say(getString(R.string.braille_settings_missing));
             }
         });
+        check(col, getString(R.string.braille_contracted), Prefs.BRAILLE_CONTRACTED, false);
+        Ui.text(this, col, getString(R.string.braille_contracted_note));
         Ui.button(this, col, getString(R.string.braille_switch), v -> {
             try {
                 android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager)

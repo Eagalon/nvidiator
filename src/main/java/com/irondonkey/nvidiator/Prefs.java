@@ -59,11 +59,15 @@ public final class Prefs {
     public static final String AUTO_UPDATE_ADDONS = "autoUpdateAddons"; // add-on updates install themselves at start
     public static final String GAMING_MODE = "gamingMode";              // go quiet in the apps marked as games
     public static final String GAMES = "gamesList";                     // package names of the user's games
+    public static final String BRAILLE_CONTRACTED = "brailleContracted"; // braille keyboard: contracted input, not computer braille
 
     private Prefs() {}
 
     public static boolean autoUpdateAddons(Context c) { return b(c, AUTO_UPDATE_ADDONS, true); }
     public static boolean gamingMode(Context c) { return b(c, GAMING_MODE, false); }
+    /** True when the braille keyboard translates words with liblouis instead of typing computer
+     *  braille, where a cell is the character it is. */
+    public static boolean brailleContracted(Context c) { return b(c, BRAILLE_CONTRACTED, false); }
 
     /** The apps marked as games, as a copy the caller may edit and save back. */
     public static java.util.Set<String> games(Context c) {

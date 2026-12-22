@@ -1,0 +1,76 @@
+# Rules for working in this repository
+
+These are the house rules. They apply to anyone working here, human or agent. Each one is a single
+rule under its own heading, so a rule can be changed without rewriting the file. They are not
+history and not suggestions; where a rule and a habit disagree, the rule wins.
+
+## Work happens on dev
+
+Do the work on `dev`. Pull requests target `dev`, because CI builds `dev`. `main` carries only what
+has been deliberately put there, and nothing lands on it by accident or by default.
+
+## Nothing is published without an explicit word
+
+Publishing a release requires the owner's explicit approval, every time. Approval for one release
+is not approval for the next. Every release is a pre-release candidate.
+
+## Publishing is manual only
+
+The publish job runs only from `workflow_dispatch` with the publish box ticked. It must be
+incapable of firing on a push, on a tag, on a schedule or on a pull request. If a change would give
+publishing another route, the change is wrong.
+
+## No version bumps for rebuilds
+
+A rebuild of the same version is not a new version. Use semver build metadata: `versionName`
+`0.2.1+build.2`, and increment `versionCode` so the build still installs as an upgrade. A new
+number is the owner's decision, not a side effect of a rebuild.
+
+## Release notes say what breaks
+
+Release notes must state plainly when the previous build cannot be installed over and has to be
+uninstalled first, and why. They must say what was not verified, and never claim a fix that was not
+verified.
+
+## Read the open issues before a release
+
+Before a release, read the open issues and fix what is real. An issue that is real and left open
+must be answered in the notes, not ignored.
+
+## Commits carry the owner's name only
+
+Commits are authored by the repository owner. No agent, tool or co-author trailers, no
+`Co-authored-by`, no `Generated-by`, no tool attribution in the message or the author field.
+
+## Documentation lives in the repo
+
+Documentation lives in the repo and moves in the same commit as the change it describes.
+`docs/production-plan.md` is the record of what is planned and what is done. Nothing important is
+left in a conversation, a chat log or a task description.
+
+## A fix needs a test that fails before it
+
+A fix is not reported as done without a test that fails on the old code and passes on the new. If a
+behaviour genuinely cannot be tested without a device, say so where the test would have gone, and
+say what the test would have checked.
+
+## Verified means verified on the thing that matters
+
+Nothing is described as verified unless it was verified on the thing that matters: a device for
+device behaviour, CI for CI behaviour, the real tool for a tool's behaviour. State what was not
+verified rather than implying it was.
+
+## Accessibility features stay in
+
+Accessibility features are not clutter. The YouTube auto-clicker stays, because it helps blind
+users, not by accident. Removing one needs a reason about the people who use it, not about tidiness.
+
+## GitHub Releases is the channel
+
+The Play Store is deferred. GitHub Releases is the distribution channel for now, and the build must
+not be shaped around a store that is not in scope.
+
+## Third-party code is a submodule, never vendored
+
+Reference trees and other people's source live as submodules under `references/`. Do not vendor
+them into the tree, and do not add a fourth without asking.

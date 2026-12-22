@@ -100,6 +100,51 @@ Touch gestures were rebindable and keyboard commands were not; a gesture that al
 **Status:** done on `dev`. `tests/test_gestures.py` checks the shape and `tests/java` checks the rules on a plain JVM (reset in both directions, conflict arithmetic, the menu check at each API level). Not run on a device.
 **Size:** S.
 
+### 0.10 Install beside the original author's build
+Both builds used `com.irondonkey.nvidiator`, so installing one replaced the other: with the same
+applicationId and, at 0.2.1, the same versionCode, they collided outright. The original author
+reported it, and it is his first piece of feedback.
+
+**Done when:** this fork has its own applicationId, the namespace is untouched so every Java package
+line and the Python side's import keep working, nothing else assumes the package name (task
+affinities, provider authorities, the accessibility service label, user-visible strings), and the
+APK, artifact and release names say which build they are.
+**Status:** done on `dev`. A `sidebyside` product flavour with applicationId
+`com.irondonkey.nvidiator.sidebyside`; affinities use `${applicationId}`; the TalkBack switch text
+takes the package as an argument so the adb line always names the installed one; the artifact is
+`nvidiator-apks-sidebyside`. `tests/test_package_name.py` fails 11 checks on the old tree.
+**Size:** S.
+
+### 0.11 One menu, and a menu gesture that works
+The original author's second piece of feedback: on some phones the menu does not open, and a second
+menu was added instead of fixing it. Both were true here. The root causes and the fix are written
+up in `nvidiator-75-comparison.md`; in short, the menu was an activity started from a service, which
+Android 10 and several phone makers block without an error, the fallback was a different and shorter
+menu, and two of the three default menu gestures do not exist below Android 11.
+
+**Done when:** there is one menu definition with two hosts, the service draws it over other apps
+without starting an activity, the fallback list is gone, gestures the phone cannot send are not
+offered, counted or accepted, and every feature that lived only in the fallback list is reachable
+somewhere else.
+**Status:** done on `dev`, taking the original author's `NvdaMenu` from 7.5. Scan for problems,
+which lived only in the fallback list, is now an entry on the menu's Tools page and a bindable
+`healthScan` command. `tests/test_menu.py` fails 19 checks on the old tree, and `tests/java` covers
+the API levels.
+**Size:** M.
+
+### 0.12 Build metadata instead of a version bump
+A rebuild is not a new version. `versionName` carries semver build metadata (`0.2.1+build.2`) and
+`versionCode` increments, so the build installs as an upgrade without pretending to be a new
+release. Anything that parses the version has to cope with the `+`.
+
+**Done when:** the app's own version label follows `versionName`, the CI check that compares them
+still passes, and the release notes say plainly that the previous build must be uninstalled first
+because the package name changed.
+**Status:** done on `dev`. `versionName` "0.2.1+build.2", `versionCode` 76, label "0.2.1 build 2
+pre-release"; the CI check strips at the first `+` or `-` before comparing, which it did not before.
+The notes are `docs/release-notes/v0.2.1+build.2.md`. Nothing is published.
+**Size:** S.
+
 ## Phase 1: make the tests a test suite
 
 Phase 0 makes the suite honest. This phase makes it capable, because speech correctness and reliability both need machinery that does not exist: a way to capture what the app says, a way to drive the Java half, and a way to run the whole thing in CI.

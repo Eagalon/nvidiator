@@ -57,6 +57,10 @@ public final class Speech {
         TextToSpeech.OnInitListener l = status -> main.post(() -> {
             if (status == TextToSpeech.SUCCESS) {
                 ready = true;
+                // A start that answered is not a failure. A start that failed before the first
+                // unlock left this set, and onSpeechReady then skipped the greeting, the ducking
+                // and the touch exploration for the rest of the session.
+                failed = false;
                 restarting = false;
                 watch.healthy();
                 applyAudioRoute();

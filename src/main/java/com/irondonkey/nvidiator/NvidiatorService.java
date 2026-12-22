@@ -281,8 +281,11 @@ public class NvidiatorService extends AccessibilityService {
             });
         });
         // Safety net: if no speech engine ever starts, turn ourselves off so touch works normally again.
+        // Not before the first unlock: the phone's engine cannot start while the user data is
+        // still encrypted, so a silent reader at the boot screen is one waiting for the unlock,
+        // and turning it off there would leave the user with no reader at all.
         main.postDelayed(() -> {
-            if (speech != null && !speech.ready()) {
+            if (speech != null && !speech.ready() && !lockedNow()) {
                 Log.e(TAG, "No speech after 15 s, turning off so the phone stays usable");
                 Sounds.play("error");
                 main.postDelayed(this::disableSelfSafely, 1500);
@@ -350,6 +353,7 @@ public class NvidiatorService extends AccessibilityService {
             instance = null;
             try { NvdaPy.module("nvidiator.androidApi").callAttr("setService", (Object) null); } catch (Throwable ignored) {}
         }
+        coreSpeech.execute(this::releaseBootEngine);
         if (speech != null) {
             speech.shutdown();
             speech = null;
@@ -373,7 +377,9 @@ public class NvidiatorService extends AccessibilityService {
         // Core mode (watchdog recovery or pre-unlock): eSpeak speaks first, the phone's
         // synthesizer second - the bundled voice does not depend on the wedged core, and
         // no add-on hook may queue behind it either.
-        if (coreMode || NvdaPy.frozen()) {
+        // Before the first unlock the phone's engine cannot start, so the bundled voice speaks
+        // even when the Python core is up and core mode has been left.
+        if (coreMode || NvdaPy.frozen() || (lockedNow() && phoneVoiceUnavailable())) {
             if (interrupt && speech != null) speech.cancel();
             if (text == null || text.trim().isEmpty()) return;
             // eSpeak first, on its own thread so a stuck core can never hold the screen;
@@ -402,6 +408,12 @@ public class NvidiatorService extends AccessibilityService {
     /** Speaks without add-on speech hooks: for speech that already went through them. */
     void speakDirect(String text, boolean interrupt) {
         if (speech != null) speech.speak(text, interrupt);
+    }
+
+    /** True while the phone's own engine has no voice yet. Before the first unlock it cannot
+     *  start at all, so the reader speaks with the bundled voice until the unlock restarts it. */
+    private boolean phoneVoiceUnavailable() {
+        return speech == null || !speech.ready();
     }
 
     /** One real tap at the centre of a node, as the user's own finger would land. The
@@ -519,10 +531,11 @@ public class NvidiatorService extends AccessibilityService {
             text = text + ", actions available";
         }
         if ("focus".equals(reason) || "top".equals(reason) || "bottom".equals(reason) || "quicknav".equals(reason)) addonFocusEvents(n);
-        if (coreMode && lockedNow()) {
-            if (!speakDirectBoot(text)) {
-                Tones.beep(2600, 40, 60, 60);
-            }
+        // Before the first unlock the phone's engine cannot start, so the phrase goes to the
+        // direct-boot voices, off this thread. Core mode after the unlock is speak()'s business.
+        if (lockedNow() && phoneVoiceUnavailable()) {
+            final String phrase = text;
+            coreSpeech.execute(() -> speakDirectBoot(phrase));
         } else {
             speak(text, interrupt);
         }
@@ -4804,6 +4817,13 @@ public class NvidiatorService extends AccessibilityService {
             coreMode = false;
             main.post(() -> {
                 try {
+                    // The direct-boot voices are finished: the full reader has its own
+                    // synthesizer again, and the engine that only existed for the lock screen
+                    // is dropped rather than left running.
+                    coreSpeech.execute(() -> {
+                        releaseBootEngine();
+                        bootVoice.reset();
+                    });
                     // The synthesizer can start now that /data is decrypted; rebuild speech
                     // so it answers immediately, not only on the next settings change.
                     speech.start(this::onSpeechReady);
@@ -4837,38 +4857,136 @@ public class NvidiatorService extends AccessibilityService {
         if (!lockedNow()) onUserUnlocked();
     }
 
-    private android.speech.tts.TextToSpeech bootTts = null;
-    private boolean bootTtsFailed = false;
-    private Object espeakLock = new Object();
-    private boolean espeakTried = false;
-    private boolean espeakOk = false;
-    private com.chaquo.python.PyObject espeakPy = null;
+    // ---- direct-boot speech: the phone's engine first, the bundled voice second --------------
+    //
+    // Before the first unlock the phone's engine cannot start: its data is still encrypted. The
+    // reader is meant to be talking at the boot screen anyway, so phrases are routed to the
+    // bundled voice while the phone's engine comes up, and all of it runs on coreSpeech:
+    // building an engine, unpacking eSpeak's data and the ctypes call behind it all block, and
+    // the thread that draws the screen and reads touch is not the one that should wait for them.
 
-    /** Direct-boot speech: TTS engine first, bundled eSpeak second, nothing else. */
+    /** Which voice a phrase goes to, and whether the phone's engine has been ruled out.
+     *  DirectBootVoice holds the rules and the bugs they came from. */
+    private final DirectBootVoice bootVoice = new DirectBootVoice();
+    private volatile android.speech.tts.TextToSpeech bootTts = null;
+    /** The engine is being built, or is expected to answer: false once it is answered or dropped. */
+    private volatile boolean bootEngineStarting = false;
+    /** Its init callback has arrived, or its time ran out: a late answer changes nothing. */
+    private boolean bootEngineAnswered = false;
+    /** How long the engine gets to answer before the bundled voice takes over. At the lock
+     *  screen it cannot start at all, so this only has to outlast a quick refusal, and a
+     *  phrase held for longer than this would be a phrase nobody hears. */
+    private static final long BOOT_ENGINE_TIMEOUT_MS = 3000;
+
+    /** Direct-boot speech. Runs on coreSpeech, never on the main thread. False only when no
+     *  voice could speak the phrase at all. */
     private boolean speakDirectBoot(String text) {
-        if (!bootTtsFailed) {
-            if (bootTts == null) {
-                bootTts = new android.speech.tts.TextToSpeech(this, status -> {
-                    if (status != android.speech.tts.TextToSpeech.SUCCESS) {
-                        bootTts = null;
-                        bootTtsFailed = true;
-                    }
-                });
-                if (bootTts == null) bootTtsFailed = true;
-            }
-            if (bootTts != null) {
-                try {
-                    int r = bootTts.speak(text, android.speech.tts.TextToSpeech.QUEUE_ADD, null, "boot");
-                    if (r == android.speech.tts.TextToSpeech.SUCCESS) return true;
-                    bootTts = null;
-                    bootTtsFailed = true;
-                } catch (Throwable t) {
-                    bootTts = null;
-                    bootTtsFailed = true;
-                }
-            }
+        DirectBootVoice.Voice v = bootVoice.phrase(text);
+        if (v == DirectBootVoice.Voice.HOLD) {
+            startBootEngine();
+            return true;
         }
-        return espeakSpeak(text);
+        if (v == DirectBootVoice.Voice.PHONE) {
+            if (speakOnBootEngine(text)) return true;
+            // It answered its init callback and then refused a phrase: that is a dead engine.
+            bootVoice.phoneRefused();
+        }
+        return speakBundled(java.util.Collections.singletonList(text));
+    }
+
+    /** Speaks phrases with the bundled voice, in order. When no voice can speak them the user
+     *  gets the tone that means "focus moved, but there is no speech" rather than silence. */
+    private boolean speakBundled(java.util.List<String> phrases) {
+        boolean spoke = false;
+        for (String p : phrases) spoke |= espeakSpeak(p);
+        if (!spoke && !phrases.isEmpty()) Tones.beep(2600, 40, 60, 60);
+        return spoke;
+    }
+
+    /** Starts the phone's engine once. Its init callback decides where the held phrases go. */
+    private void startBootEngine() {
+        if (bootEngineStarting || bootTts != null) return;
+        bootEngineStarting = true;
+        bootEngineAnswered = false;
+        // An engine that never answers must not leave every phrase held for ever.
+        main.postDelayed(() -> {
+            if (!bootEngineStarting) return;
+            coreSpeech.execute(() -> {
+                if (!bootEngineStarting) return;
+                Log.i(TAG, "boot engine did not answer; the bundled voice speaks instead");
+                onBootEngineInit(android.speech.tts.TextToSpeech.ERROR);
+            });
+        }, BOOT_ENGINE_TIMEOUT_MS);
+        // Built on the main thread, which is where the engine's own handler lives; the answer is
+        // handled on coreSpeech, so no phrase and no unpacking happens where the screen is drawn.
+        main.post(() -> {
+            if (!bootEngineStarting) return;
+            android.speech.tts.TextToSpeech t;
+            try {
+                t = new android.speech.tts.TextToSpeech(this,
+                        status -> coreSpeech.execute(() -> onBootEngineInit(status)));
+            } catch (Throwable x) {
+                Log.w(TAG, "boot engine", x);
+                coreSpeech.execute(() -> onBootEngineInit(android.speech.tts.TextToSpeech.ERROR));
+                return;
+            }
+            if (!bootEngineStarting) {
+                // Dropped while it was being built: the full reader is back.
+                try { t.shutdown(); } catch (Throwable ignored) { }
+                return;
+            }
+            bootTts = t;
+        });
+    }
+
+    /** The phone's engine answered its init callback. Runs on coreSpeech: the held phrases are
+     *  spoken here, so nothing that blocks lands on the thread that drew them. */
+    private void onBootEngineInit(int status) {
+        if (bootEngineAnswered) return;
+        bootEngineAnswered = true;
+        boolean ok = status == android.speech.tts.TextToSpeech.SUCCESS;
+        bootEngineStarting = false;
+        if (!ok) {
+            Log.i(TAG, "boot engine did not start; the bundled voice speaks instead");
+            releaseBootEngine();
+        }
+        DirectBootVoice.Voice v = bootVoice.phoneInit(ok);
+        java.util.List<String> held = bootVoice.takeHeld();
+        if (held.isEmpty()) return;
+        if (v == DirectBootVoice.Voice.PHONE) {
+            for (int i = 0; i < held.size(); i++) {
+                if (speakOnBootEngine(held.get(i))) continue;
+                bootVoice.phoneRefused();
+                speakBundled(held.subList(i + 1, held.size()));
+                return;
+            }
+            return;
+        }
+        speakBundled(held);
+    }
+
+    /** One phrase on the phone's engine. False means it refused, which means it is dead: an
+     *  engine that has answered its init callback does not refuse a phrase. */
+    private boolean speakOnBootEngine(String text) {
+        android.speech.tts.TextToSpeech t = bootTts;
+        if (t == null) return false;
+        try {
+            return t.speak(text, android.speech.tts.TextToSpeech.QUEUE_ADD, null, "boot")
+                    == android.speech.tts.TextToSpeech.SUCCESS;
+        } catch (Throwable x) {
+            return false;
+        }
+    }
+
+    /** Drops the direct-boot engine: the full reader has its own one again, or this one never
+     *  started. Runs on coreSpeech. */
+    private void releaseBootEngine() {
+        bootEngineStarting = false;
+        bootEngineAnswered = true;
+        android.speech.tts.TextToSpeech t = bootTts;
+        bootTts = null;
+        if (t == null) return;
+        try { t.stop(); t.shutdown(); } catch (Throwable ignored) { }
     }
 
     /** Bundled eSpeak NG, driven through ctypes from Python. Its voice data lives in
@@ -4888,28 +5006,38 @@ public class NvidiatorService extends AccessibilityService {
         }
     }
 
+    private Object espeakLock = new Object();
+    private com.chaquo.python.PyObject espeakPy = null;
+    /** The bundled voice's start failed for good: only a failure the Python core could have
+     *  answered is a verdict on the voice, so a failure before the core is up is retried. */
+    private boolean espeakDead = false;
+
     private boolean espeakSpeak(String text) {
         ensureEspeakNativeLoaded();
         synchronized (espeakLock) {
-            if (espeakTried && !espeakOk) return false;
-            if (!espeakTried) {
-                espeakTried = true;
+            if (espeakDead) return false;
+            if (espeakPy == null) {
+                boolean ok = false;
                 try {
                     android.content.Context dp = android.os.Build.VERSION.SDK_INT >= 24
                             ? createDeviceProtectedStorageContext() : this;
                     java.io.File data = ensureEspeakData(dp);
-                    if (data == null) { espeakOk = false; espeakTried = false; }
-                    else {
+                    if (data != null) {
                         espeakPy = NvdaPy.module("nvidiator.espeakBridge");
-                        espeakOk = espeakPy != null;
-                        espeakDataDir = data.getAbsolutePath();
+                        ok = espeakPy != null;
+                        if (ok) espeakDataDir = data.getAbsolutePath();
                     }
                 } catch (Throwable t) {
-                    espeakOk = false;
                     Log.w(TAG, "espeak init", t);
                 }
+                if (!ok) {
+                    // Before the unlock the core may not have started, so the module cannot be
+                    // imported yet; that says nothing about the voice and it is tried again.
+                    if (DirectBootVoice.bundledVoiceRuledOut(NvdaPy.ready())) espeakDead = true;
+                    return false;
+                }
             }
-            if (!espeakOk || espeakPy == null || espeakDataDir == null) return false;
+            if (espeakPy == null || espeakDataDir == null) return false;
             try {
                 // The reader's own settings ride along: rate, pitch, volume, symbol level
                 // (punctuation) and language, so eSpeak sounds like the reader is set to.

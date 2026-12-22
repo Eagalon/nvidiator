@@ -19,6 +19,7 @@ java "$HERE/Compile.java" "$OUT" \
 	"$SRC/SpeechWatch.java" \
 	"$SRC/ScriptGate.java" \
 	"$SRC/RestartGesture.java" \
+	"$SRC/ShutdownPolicy.java" \
 	"$SRC/InboxPolicy.java" \
 	"$SRC/BrailleKeyboard.java" \
 	"$SRC/BrailleCells.java" \

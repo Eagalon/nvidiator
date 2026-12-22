@@ -340,15 +340,37 @@ public class NvidiatorService extends AccessibilityService {
         super.onDestroy();
     }
 
+    private volatile boolean shutdownDone = false;
+
     private void shutdown() {
+        if (shutdownDone) return;  // onUnbind and onDestroy both land here
+        shutdownDone = true;
         unregisterV02Receivers();
         if (coreReceiverRegistered) { try { unregisterReceiver(coreReceiver); } catch (Throwable ignored) {} coreReceiverRegistered = false; }
         main.removeCallbacks(holdCheck);
-        try { NvdaPy.saveConfig(); } catch (Throwable ignored) {}
-        try { Addons.stop(); } catch (Throwable ignored) {}
-        if (instance == this) {
-            instance = null;
-            try { NvdaPy.module("nvidiator.androidApi").callAttr("setService", (Object) null); } catch (Throwable ignored) {}
+        boolean wasInstance = instance == this;
+        if (wasInstance) instance = null;
+        // The Python work goes to the Python thread, and the main thread waits for it only when
+        // Python is idle: doing it inline here is how onDestroy ends up never returning when
+        // Python is wedged, which leaves touch exploration on with no speech.
+        ShutdownPolicy.Action action = ShutdownPolicy.decide(NvdaPy.frozen(), NvdaPy.oldestInflight() != null);
+        if (action != ShutdownPolicy.Action.SKIP) {
+            final java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
+            try {
+                pyThread.execute(() -> {
+                    try { NvdaPy.saveConfig(); } catch (Throwable ignored) {}
+                    try { Addons.stop(); } catch (Throwable ignored) {}
+                    try {
+                        if (wasInstance) NvdaPy.module("nvidiator.androidApi").callAttr("setService", (Object) null);
+                    } catch (Throwable ignored) {}
+                    finally { done.countDown(); }
+                });
+                if (action == ShutdownPolicy.Action.WAIT) {
+                    done.await(ShutdownPolicy.WAIT_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
+                }
+            } catch (Throwable ignored) {
+                // The executor is gone, or the wait was interrupted: either way, leave now.
+            }
         }
         if (speech != null) {
             speech.shutdown();

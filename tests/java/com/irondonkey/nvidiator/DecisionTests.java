@@ -39,6 +39,7 @@ public class DecisionTests {
 		brailleCells();
 		brailleLayout();
 		restartGesture();
+		shutdownPolicy();
 		System.out.println(fails + " failed");
 		System.exit(fails == 0 ? 0 : 1);
 	}
@@ -416,5 +417,16 @@ public class DecisionTests {
 		RestartGesture edge = new RestartGesture();
 		check("the window includes its edge",
 			edge.swipe(0) || edge.swipe(1000) || edge.swipe(2000) || edge.swipe(3000), true);
+	}
+
+	static void shutdownPolicy() {
+		// Python frozen: nothing to ask it, and asking would never return.
+		check("frozen Python is not asked", ShutdownPolicy.decide(true, false), ShutdownPolicy.Action.SKIP);
+		check("frozen Python is not asked even mid-call", ShutdownPolicy.decide(true, true), ShutdownPolicy.Action.SKIP);
+		// A call already running: queue the save and leave, do not wait behind it.
+		check("a running call means post and go", ShutdownPolicy.decide(false, true), ShutdownPolicy.Action.POST);
+		// Idle Python: post and wait a short, bounded time so a normal exit saves cleanly.
+		check("idle Python is given a bounded wait", ShutdownPolicy.decide(false, false), ShutdownPolicy.Action.WAIT);
+		check("the wait is short", ShutdownPolicy.WAIT_MS <= 500L, true);
 	}
 }

@@ -16,3 +16,7 @@ signing.properties
 # the build if they are missing.
 src/main/jniLibs/
 src/main/assets/espeak-ng-data.zip
+
+# Built by tools/build_liblouis_android.sh, for the same reason: the braille library and the
+# tables it needs are rebuilt, never committed.
+src/main/assets/liblouis-tables.zip

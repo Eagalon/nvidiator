@@ -336,6 +336,14 @@ def espeakDirs() -> str:
 		return ""
 
 
+def louisDirs() -> str:
+	"""JSON {tablesDir, libDir} for the bundled liblouis, or "" when the phone has none."""
+	try:
+		return str(_svc().pyLouisDirs() or "")
+	except Exception:
+		return ""
+
+
 def pcmOpen(channels: int, samplesPerSec: int) -> int:
 	"""Opens one 16-bit PCM player on the phone (its own AudioTrack). -1 means it could not."""
 	try:

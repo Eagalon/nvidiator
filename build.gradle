@@ -184,3 +184,31 @@ tasks.register('verifyEspeak') {
 if (requireEspeak) {
     afterEvaluate { tasks.named('preBuild') { dependsOn 'verifyEspeak' } }
 }
+
+// liblouis, the braille translation library, and its tables come from
+// tools/build_liblouis_android.sh and are not in the repo either. Braille is optional, so an APK
+// without them still reads aloud; CI builds with -PrequireBraille so a release cannot quietly
+// ship a build that has no braille at all.
+def requireBraille = project.hasProperty('requireBraille')
+tasks.register('verifyBraille') {
+    doLast {
+        def missing = []
+        def tables = file('src/main/assets/liblouis-tables.zip')
+        if (!tables.isFile()) missing << 'src/main/assets/liblouis-tables.zip'
+        ['arm64-v8a', 'x86_64'].each { abi ->
+            if (!file("src/main/jniLibs/${abi}/liblouis.so").isFile()) {
+                missing << "src/main/jniLibs/${abi}/liblouis.so"
+            }
+        }
+        if (!missing.isEmpty()) {
+            throw new GradleException(
+                "liblouis is missing: ${missing.join(', ')}.\n" +
+                "Build it with tools/build_liblouis_android.sh (ANDROID_NDK_HOME must point at an " +
+                "Android NDK), or build without -PrequireBraille for an APK with no braille.")
+        }
+        println "Braille assets present: liblouis-tables.zip ${tables.length()} bytes, and a library for arm64-v8a and x86_64"
+    }
+}
+if (requireBraille) {
+    afterEvaluate { tasks.named('preBuild') { dependsOn 'verifyBraille' } }
+}

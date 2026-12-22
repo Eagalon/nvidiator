@@ -49,6 +49,7 @@ concurrency:
 env:
   # Pinned so a build is reproducible: change these deliberately, not by drift.
   ESPEAK_TAG: "1.52.0"
+  LOUIS_TAG: "3.40.0"
   NDK_VERSION: "27.2.12479018"
   ANDROID_API: "24"
   JAVA_VERSION: "21"
@@ -183,6 +184,45 @@ jobs:
             || { echo "::error::the eSpeak voice data has no phontab at its root"; exit 1; }
           echo "eSpeak: $(du -k src/main/assets/espeak-ng-data.zip | cut -f1) KB of voice data, libraries for 2 ABIs"
 
+      # liblouis, like eSpeak, is built rather than committed, and its inputs change rarely, so
+      # its outputs are cached against the release, the NDK and the build script.
+      - name: Restore the liblouis build
+        id: louis-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            src/main/jniLibs
+            src/main/assets/liblouis-tables.zip
+            build/liblouis/host/liblouis.so
+          key: liblouis-${{ env.LOUIS_TAG }}-ndk-${{ env.NDK_VERSION }}-${{ hashFiles('tools/build_liblouis_android.sh') }}
+
+      - name: Build liblouis for arm64-v8a and x86_64
+        if: steps.louis-cache.outputs.cache-hit != 'true'
+        run: |
+          sh tools/build_liblouis_android.sh
+          test -f src/main/assets/liblouis-tables.zip \
+            || { echo "::error::no braille tables: the APK would have no braille at all"; exit 1; }
+          for abi in arm64-v8a x86_64; do
+            test -f "src/main/jniLibs/$abi/liblouis.so" \
+              || { echo "::error::no $abi liblouis library"; exit 1; }
+          done
+
+      # Checked on every run, cached or not: a stale or partial cache must not become an APK.
+      - name: Check the liblouis pieces are really there
+        run: |
+          missing=""
+          [ -f src/main/assets/liblouis-tables.zip ] || missing="$missing liblouis-tables.zip"
+          for abi in arm64-v8a x86_64; do
+            [ -f "src/main/jniLibs/$abi/liblouis.so" ] || missing="$missing $abi/liblouis.so"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::liblouis is missing:$missing. The app would have no braille. Run tools/build_liblouis_android.sh."
+            exit 1
+          fi
+          unzip -l src/main/assets/liblouis-tables.zip | grep -q ' en-us-g2.ctb$' \
+            || { echo "::error::the braille tables have no en-us-g2.ctb at their root"; exit 1; }
+          echo "liblouis: $(unzip -l src/main/assets/liblouis-tables.zip | grep -cE '\.(ctb|utb)$') tables, libraries for 2 ABIs"
+
       - name: Restore the Gradle caches
         uses: actions/cache@v4
         with:
@@ -198,9 +238,9 @@ jobs:
       # rather than being run and ignored.
       - name: Python tests
         run: |
-          for t in test_addon_api_version test_addon_library test_addons test_bridge test_console test_displaystring \
-                   test_gestures test_health test_inbox_gate test_menu test_package_name test_settings_panel \
-                   test_store test_v26_speech test_wx; do
+          for t in test_addon_api_version test_addon_library test_addons test_braille_louis test_bridge \
+                   test_console test_displaystring test_gestures test_health test_inbox_gate test_menu \
+                   test_package_name test_settings_panel test_store test_v26_speech test_wx; do
             echo "== $t"
             python3 "tests/$t.py"
           done
@@ -239,13 +279,13 @@ jobs:
 
       - name: Build a signed release
         if: env.signed == 'true'
-        run: ./gradlew --no-daemon assembleRelease -PrequireEspeak
+        run: ./gradlew --no-daemon assembleRelease -PrequireEspeak -PrequireBraille
 
       - name: Build a debug-signed APK (no keystore in this repository)
         if: env.signed != 'true'
         run: |
           echo "::notice::No ANDROID_KEYSTORE_BASE64 secret, so this APK is debug-signed and must not be published as a release."
-          ./gradlew --no-daemon assembleDebug -PrequireEspeak
+          ./gradlew --no-daemon assembleDebug -PrequireEspeak -PrequireBraille
 
       - name: Collect the APKs
         id: apks

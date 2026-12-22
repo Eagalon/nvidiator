@@ -4972,6 +4972,58 @@ public class NvidiatorService extends AccessibilityService {
         }
     }
 
+    /** The braille tables, unpacked from the asset on first use. Null when they cannot be read:
+     *  braille is optional, so a phone that cannot unpack them still reads aloud. */
+    private java.io.File ensureLouisTables(android.content.Context dp) {
+        try {
+            java.io.File dir = new java.io.File(dp.getFilesDir(), "liblouis-tables");
+            java.io.File marker = new java.io.File(dir, "version");
+            if (marker.isFile()) return dir;
+            java.io.File zip = new java.io.File(dp.getFilesDir(), "liblouis-tables.zip");
+            try (java.io.InputStream in = getAssets().open("liblouis-tables.zip");
+                 java.io.FileOutputStream fo = new java.io.FileOutputStream(zip)) {
+                byte[] buf = new byte[65536];
+                int r;
+                while ((r = in.read(buf)) > 0) fo.write(buf, 0, r);
+            }
+            dir.mkdirs();
+            java.util.zip.ZipInputStream z = new java.util.zip.ZipInputStream(new java.io.BufferedInputStream(new java.io.FileInputStream(zip)));
+            byte[] buf = new byte[65536];
+            java.util.zip.ZipEntry e;
+            while ((e = z.getNextEntry()) != null) {
+                java.io.File out = new java.io.File(dir, e.getName());
+                if (e.isDirectory()) { out.mkdirs(); continue; }
+                out.getParentFile().mkdirs();
+                try (java.io.FileOutputStream fo = new java.io.FileOutputStream(out)) {
+                    int r;
+                    while ((r = z.read(buf)) > 0) fo.write(buf, 0, r);
+                }
+            }
+            z.close();
+            zip.delete();
+            try (java.io.FileOutputStream fo = new java.io.FileOutputStream(marker)) {
+                fo.write((byte) '1');
+            }
+            return dir;
+        } catch (Throwable t) {
+            Log.w(TAG, "braille tables", t);
+            return null;
+        }
+    }
+
+    /** Where liblouis and its tables are, for nvidiator.louis. "" when this build has no braille. */
+    public String pyLouisDirs() {
+        try {
+            java.io.File dir = ensureLouisTables(getApplicationContext());
+            if (dir == null) return "";
+            return "{\"tablesDir\":" + org.json.JSONObject.quote(dir.getAbsolutePath())
+                    + ",\"libDir\":" + org.json.JSONObject.quote(getApplicationInfo().nativeLibraryDir) + "}";
+        } catch (Throwable t) {
+            Log.w(TAG, "pyLouisDirs", t);
+            return "";
+        }
+    }
+
     /** True while the user data partition is still encrypted (before the first unlock). */
     private boolean lockedNow() {
         try {

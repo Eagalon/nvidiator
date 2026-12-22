@@ -7,7 +7,7 @@ import re
 from typing import Tuple
 
 #: NVDA's add-on API version as a tuple of three numbers (year, release, patch), as real NVDA has it.
-CURRENT: Tuple[int, int, int] = (2025, 1, 0)
+CURRENT: Tuple[int, int, int] = (2025, 3, 0)  # matches buildVersion (NVDA 2025.3), as in NVDA
 BACK_COMPAT_TO: Tuple[int, int, int] = (2025, 1, 0)
 
 _versionPattern = re.compile(r"^(\d{1,4})\.(\d{1,2})(?:\.(\d{1,2}))?$")

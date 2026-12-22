@@ -223,11 +223,11 @@ def _scanInstalled():
 def _plainReason(exc: BaseException) -> str:
 	"""A short reason a person can read, instead of a traceback."""
 	if isinstance(exc, ModuleNotFoundError):
-		return "It needs the %s module, which NVDA for Android does not have." % exc.name
+		return "It needs the %s module, which Nvidiator does not have yet." % exc.name
 	if isinstance(exc, ImportError):
-		return "It uses a part of NVDA that NVDA for Android does not have: %s" % exc
+		return "It uses a part of NVDA that Nvidiator does not have yet: %s" % exc
 	if isinstance(exc, (AttributeError, NameError)):
-		return "It uses a part of NVDA that NVDA for Android does not have: %s" % exc
+		return "It uses a part of NVDA that Nvidiator does not have yet: %s" % exc
 	return "It stopped with an error: %s: %s" % (type(exc).__name__, exc)
 
 

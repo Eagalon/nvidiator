@@ -2,7 +2,7 @@
 # looks for the problems it has actually run into - add-ons turned off by an error, settings
 # files that will not read, a corrupt store cache, add-ons the state file forgot - and fixes
 # what it safely can, then reports everything in plain words. Runs by itself when the screen
-# reader starts, and from the NVDA menu, Tools, "Scan for problems".
+# reader starts, and with the "Scan for problems" command (Input gestures).
 # Part of Nvidiator Android, an unofficial port of NVDA to Android.
 # Not affiliated with NV Access. Covered by the GNU General Public License, version 2.
 
@@ -95,7 +95,7 @@ def _checkStateSync(problems):
 
 
 def _checkFailedAddons(problems):
-	"""Add-ons an error turned off get another chance: a newer NVDA for Android may have the part they
+	"""Add-ons an error turned off get another chance: a newer Nvidiator may have the part they
 	needed. One that loads now is fixed; one that still fails stays off with its reason."""
 	import addonHandler
 

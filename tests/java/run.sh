@@ -1,5 +1,6 @@
 #!/bin/sh
-# Runs the JVM tests for the pure decision classes (SpeechWatch, ScriptGate, InboxPolicy, GestureMap, KeyMap, BrailleKeyboard).
+# Runs the JVM tests for the pure decision classes (SpeechWatch, ScriptGate, InboxPolicy, GestureMap,
+# KeyMap, BrailleKeyboard, RestartGesture, DirectBootVoice).
 #
 # These carry no Android types, so they need no device, no emulator and no Android SDK: just a
 # Java runtime. Compilation goes through tests/java/Compile.java, which drives the JDK's own
@@ -19,7 +20,7 @@ java "$HERE/Compile.java" "$OUT" \
 	"$SRC/SpeechWatch.java" \
 	"$SRC/ScriptGate.java" \
 	"$SRC/RestartGesture.java" \
-	"$SRC/ShutdownPolicy.java" \
+	"$SRC/DirectBootVoice.java" \
 	"$SRC/InboxPolicy.java" \
 	"$SRC/BrailleKeyboard.java" \
 	"$SRC/BrailleCells.java" \

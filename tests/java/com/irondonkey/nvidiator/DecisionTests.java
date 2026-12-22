@@ -1,8 +1,18 @@
-// Tests for the decision logic behind three of the fixes: a speech engine that stops answering,
-// an add-on script that never returns, and an add-on package that lands in the NVDA folder.
+// Tests for the decision logic that can be checked without a phone.
 //
-// These classes carry no Android types on purpose, so the rules can be run and checked on a
-// plain JVM with no device and no emulator. Run them with tests/java/run.sh.
+// These classes carry no Android types on purpose, so the rules can be run on a plain JVM with no
+// device and no emulator. Run them with tests/java/run.sh.
+//
+// Two kinds of test live here, and the difference matters when reading a failure:
+//
+// - Regression tests, for fixes that came from bugs: speechWatch (an engine that stops answering),
+//   scriptGate (an add-on script that never returns) and inboxPolicy (an add-on package that lands
+//   in the NVDA folder). Each of these fails on the code before its fix.
+// - New-code tests, for rules that did not exist before they were written: gestureAvailability
+//   (which gestures a phone can send), gestureGroups, gestureReset, keyMap and the menu check
+//   inside it (grouping, per-command reset, conflicts, rebindable keys). These cannot fail on an
+//   older tree, because the code they test is not there; they are not regression tests and should
+//   not be read as evidence that something used to be broken.
 package com.irondonkey.nvidiator;
 
 import java.util.LinkedHashMap;

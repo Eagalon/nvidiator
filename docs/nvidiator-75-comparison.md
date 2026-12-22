@@ -101,22 +101,31 @@ settings panels and version strings. His nearest neighbour to this port's work i
 settings persistence fix, which is the same family (Android can kill the app whenever it likes) but
 a different bug.
 
-## What 7.5 fixes that this port never touched
+## What 7.5 had that this port lacked, and where each now stands
 
-In the order worth taking:
+Every item below is landed on `dev`; the commit is named so the claim can be checked.
 
-1. **The menu.** One menu, and it opens over other apps. See the next section.
-2. **Add-on settings panels do not persist.** This port calls `onSave` and hopes; 7.5 runs
-   `isValid`, `onSave`, `postSave` in NVDA's order, writes config to disk immediately, and rebuilds
-   the panel next time. This is silent data loss, not a missing feature.
-3. **The health scan.** Five new checks and a report screen with buttons to the fix. This port
-   speaks a count and nothing else, so most of what it cannot fix is invisible.
-4. **Add-on Store filters and compatibility rules.** This port lists everything with no way to
-   narrow it and does not apply the `minNVDA`/`lastTested` rule, so it offers add-ons that cannot
-   work here.
-5. **`addonAPIVersion` 2025.1 against `buildVersion` 2025.3.** One line, and it removes an
-   inconsistency.
-6. **Wording.** "NVDA for Android" still appears in this port's error messages and battery report.
+1. **The menu.** One menu, and it opens over other apps. Landed (`6dc309f`); see the next section.
+2. **Add-on settings panels did not persist.** Landed (`6af6beb`). The panel now runs `isValid`,
+   `onSave`, `postSave` in NVDA's order, the configuration is written to disk immediately, and the
+   panel is rebuilt from what was saved instead of what was on screen. This was silent data loss,
+   not a missing feature.
+3. **The health scan.** Landed (`2e052b0`). Five new checks (NVDA's own settings file, whether
+   settings can be saved at all, add-ons blocked on a missing module, leftover downloads and
+   temporary packages, a log past 5 MB), each run inside its own guard so one that trips no longer
+   ends the scan; the phone-side checks (speech ready, an engine installed, storage, battery
+   optimisation, notifications) merged into the same report; and `HealthReportActivity` listing
+   what was fixed and what still needs the user, each with a button to the phone screen that fixes
+   it.
+4. **Add-on Store filters and compatibility rules.** Landed (`92b16fe`). Channel, category and sort
+   filters, the include-incompatible switch, and NVDA's rule at both ends (`isCompatible`). Against
+   today's catalogue 558 of 859 add-ons are compatible under this build's `CURRENT` and
+   `BACK_COMPAT_TO`; the rest are listed, marked and counted rather than dropped, because most of
+   them still run with stand-ins.
+5. **`addonAPIVersion` 2025.1 against `buildVersion` 2025.3.** Landed (`c415357`), with a test that
+   fails on the old value.
+6. **Wording.** Landed (`c415357`): "NVDA for Android" is gone from the error messages and the
+   battery report.
 
 ## The menu, and why it failed
 

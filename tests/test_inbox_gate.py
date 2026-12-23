@@ -53,9 +53,19 @@ check("scanInbox never installs", "Addons.install(" in scan, False)
 check("scanInbox asks instead", "askToInstall(" in scan, True)
 check("scanInbox still honours an installed package", "alreadyInstalled(" in scan, True)
 
+# Seen is recorded only once the confirmation actually opened. It is a background activity
+# start, which a service is sometimes not allowed to make; marking the file seen first meant
+# that package was never mentioned again, by anything.
+check("a package is marked seen only after the confirmation opened",
+	"if (askToInstall(f)) nvdaInboxSeen.add(key);" in scan, True)
+marks = [l.strip() for l in scan.splitlines() if "nvdaInboxSeen.add(key)" in l]
+check("every 'seen' mark is guarded by the confirmation or an installed package",
+	len(marks) == 2 and all(("askToInstall(f))" in l or "alreadyInstalled(f)" in l) for l in marks), True)
+
 # The confirmation it opens is the same one the "open with" route uses.
-ask = method_body(src, "private void askToInstall(") or ""
+ask = method_body(src, "private boolean askToInstall(") or ""
 check("askToInstall exists", ask != "", True)
+check("askToInstall says whether the confirmation opened", "return true;" in ask, True)
 check("the confirmation is InstallAddonActivity", "InstallAddonActivity.class" in ask, True)
 check("the file is handed over as data", "setData(" in ask, True)
 

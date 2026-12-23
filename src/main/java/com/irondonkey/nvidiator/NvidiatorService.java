@@ -103,6 +103,8 @@ public class NvidiatorService extends AccessibilityService {
     };
     // v0.2: customizable gestures
     private Map<String, String> gestureOverrides;
+    /** The user's keyboard changes, in the same shape as the gesture ones. */
+    private Map<String, String> keyOverrides;
     // v0.2: screen lock announcements and the PIN fix
     private BroadcastReceiver screenReceiver;
     private long lastPasswordEvent = 0;
@@ -115,6 +117,11 @@ public class NvidiatorService extends AccessibilityService {
     // Say all.
     private List<AccessibilityNodeInfo> sayAllList;
     private boolean sayAllActive = false;
+    /** Bumped by every new reading and by every stop, so a description that is still running on
+     *  the Python thread knows its reading is over and says nothing. */
+    private volatile int sayAllGen = 0;
+    /** How many stops are described before the first word is spoken. */
+    private static final int SAY_ALL_HEAD_STOPS = 3;
 
     // Misc.
     private int lastProgress = -1;
@@ -139,6 +146,18 @@ public class NvidiatorService extends AccessibilityService {
         instance = this;
         Sounds.init(this);
         SpeechHistory.init(this);
+        // Add-on commands can pause when a script will not return, and they come back on their
+        // own when it does. Both used to be a log line; the user hears them now.
+        Addons.setListener(new Addons.Listener() {
+            @Override public void onAddonsPaused() {
+                main.post(() -> speakDirect(getString(R.string.addons_paused), true));
+            }
+            @Override public void onAddonsResumed() {
+                main.post(() -> speakDirect(getString(R.string.addons_resumed), true));
+            }
+        });
+        // Sleep mode is a preference now, not a memory: load it before anything can speak.
+        loadSleepingApps();
         syncFormatting();
         AccessibilityServiceInfo info = getServiceInfo();
         if (info != null && Build.VERSION.SDK_INT >= 34) {
@@ -161,6 +180,9 @@ public class NvidiatorService extends AccessibilityService {
             @Override public void onStart(String id) { onUtteranceStart(id); }
             @Override public void onDone(String id) { onUtteranceDone(id); }
         });
+        // A phone speech engine that dies mid-session used to leave the reader mute and silent
+        // about it. Speech restarts it once; this is what the user hears when that fails.
+        speech.setFailureHandler(this::onSpeechEngineLost);
         Sounds.play("start");
         speech.start(this::onSpeechReady);
         registerV02Receivers();
@@ -271,7 +293,8 @@ public class NvidiatorService extends AccessibilityService {
                     Sounds.play("error");
                     String why = NvdaPy.error();
                     Log.e(TAG, "NVDA core did not start: " + why);
-                    speak("Nvidiator could not start its Python part. Reason: " + (why == null ? "unknown" : why), false);
+                    speak(getString(R.string.core_start_failed_fmt,
+                            why == null ? getString(R.string.core_start_unknown) : why), false);
                 }
             });
         });
@@ -287,10 +310,11 @@ public class NvidiatorService extends AccessibilityService {
 
     private void onSpeechReady() {
         if (speech.failed()) {
-            if (!Prefs.s(this, Prefs.ENGINE, "").isEmpty()) {
-                // The chosen engine failed: fall back to the phone's default engine.
-                Prefs.get(this).edit().putString(Prefs.ENGINE, "").apply();
-                speech.restart();
+            if (!Prefs.s(this, Prefs.ENGINE, "").isEmpty() && !speech.usingFallback()) {
+                // The chosen engine never started. Fall back to the phone's engine for this
+                // session, keep the user's choice, and say so once: the preference used to be
+                // cleared here, which threw their voice away for good and told them nothing.
+                speech.fallBackFromChosen();
                 main.postDelayed(() -> { if (speech.ready()) onSpeechReady(); }, 3000);
             }
             return;
@@ -335,15 +359,37 @@ public class NvidiatorService extends AccessibilityService {
         super.onDestroy();
     }
 
+    private volatile boolean shutdownDone = false;
+
     private void shutdown() {
+        if (shutdownDone) return;  // onUnbind and onDestroy both land here
+        shutdownDone = true;
         unregisterV02Receivers();
         if (coreReceiverRegistered) { try { unregisterReceiver(coreReceiver); } catch (Throwable ignored) {} coreReceiverRegistered = false; }
         main.removeCallbacks(holdCheck);
-        try { NvdaPy.saveConfig(); } catch (Throwable ignored) {}
-        try { Addons.stop(); } catch (Throwable ignored) {}
-        if (instance == this) {
-            instance = null;
-            try { NvdaPy.module("nvidiator.androidApi").callAttr("setService", (Object) null); } catch (Throwable ignored) {}
+        boolean wasInstance = instance == this;
+        if (wasInstance) instance = null;
+        // The Python work goes to the Python thread, and the main thread waits for it only when
+        // Python is idle: doing it inline here is how onDestroy ends up never returning when
+        // Python is wedged, which leaves touch exploration on with no speech.
+        ShutdownPolicy.Action action = ShutdownPolicy.decide(NvdaPy.frozen(), NvdaPy.oldestInflight() != null);
+        if (action != ShutdownPolicy.Action.SKIP) {
+            final java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
+            try {
+                pyThread.execute(() -> {
+                    try { NvdaPy.saveConfig(); } catch (Throwable ignored) {}
+                    try { Addons.stop(); } catch (Throwable ignored) {}
+                    try {
+                        if (wasInstance) NvdaPy.module("nvidiator.androidApi").callAttr("setService", (Object) null);
+                    } catch (Throwable ignored) {}
+                    finally { done.countDown(); }
+                });
+                if (action == ShutdownPolicy.Action.WAIT) {
+                    done.await(ShutdownPolicy.WAIT_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
+                }
+            } catch (Throwable ignored) {
+                // The executor is gone, or the wait was interrupted: either way, leave now.
+            }
         }
         if (speech != null) {
             speech.shutdown();
@@ -564,10 +610,10 @@ public class NvidiatorService extends AccessibilityService {
             nodeActionIdx = (nodeActionIdx - 1 < -1) ? n - 1 : nodeActionIdx - 1;
         }
         if (nodeActionIdx < 0) {
-            speak("Default", true);
+            speak(getString(R.string.actions_default), true);
         } else {
             CharSequence lbl = nodeActions.get(nodeActionIdx).getLabel();
-            speak(lbl != null ? lbl.toString() : "Action", true);
+            speak(lbl != null ? lbl.toString() : getString(R.string.actions_action), true);
         }
         return true;
     }
@@ -1516,21 +1562,52 @@ public class NvidiatorService extends AccessibilityService {
         if (root == null) return;
         List<AccessibilityNodeInfo> stops = Nodes.stops(root);
         int idx = navigator == null ? 0 : Math.max(0, stops.indexOf(navigator));
-        sayAllList = new ArrayList<>(stops.subList(idx, Math.min(stops.size(), idx + 300)));
-        if (sayAllList.isEmpty()) return;
+        final List<AccessibilityNodeInfo> list =
+                new ArrayList<>(stops.subList(idx, Math.min(stops.size(), idx + 300)));
+        if (list.isEmpty()) return;
+        sayAllList = list;
         sayAllActive = true;
+        final int gen = ++sayAllGen;
         speech.cancel();
-        for (int i = 0; i < sayAllList.size(); i++) {
-            String d = describe(sayAllList.get(i), "sayall");
-            if (d.isEmpty()) d = " ";
-            speech.speak(d, false, "sayall-" + i, true);
+        // Describing a stop is a synchronous call into Python, and there can be three hundred of
+        // them: done up front, the reader said nothing at all until the last one was described,
+        // so a long document was a long silence before the first word. The first few stops are
+        // described now and the rest while the reading is going, which is what the user hears.
+        int first = Math.min(SAY_ALL_HEAD_STOPS, list.size());
+        for (int i = 0; i < first; i++) {
+            speech.speak(describeStop(list, i), false, "sayall-" + i, true);
         }
+        if (list.size() <= first) return;
+        pyThread.execute(() -> {
+            for (int i = first; i < list.size(); i++) {
+                if (gen != sayAllGen || !sayAllActive) return;
+                final String text = describeStop(list, i);
+                final int at = i;
+                main.post(() -> {
+                    if (gen != sayAllGen || !sayAllActive) return;
+                    speech.speak(text, false, "sayall-" + at, true);
+                });
+            }
+        });
+    }
+
+    /** One stop's words, with a blank for the stops that say nothing, so the reading keeps its
+     *  place in the list and the utterance ids still line up with it. */
+    private String describeStop(List<AccessibilityNodeInfo> list, int i) {
+        String d = "";
+        try {
+            d = describe(list.get(i), "sayall");
+        } catch (Throwable t) {
+            Log.w(TAG, "say all describe", t);
+        }
+        return d.isEmpty() ? " " : d;
     }
 
     private void stopSayAll() {
         if (!sayAllActive) return;
         sayAllActive = false;
         sayAllList = null;
+        sayAllGen++;
         if (speech != null) speech.cancel();
     }
 
@@ -1616,8 +1693,8 @@ public class NvidiatorService extends AccessibilityService {
         commands.put("console", new Cmd(getString(R.string.cmd_console), this::openConsole));
         commands.put("speechViewer", new Cmd(getString(R.string.cmd_speech_viewer), () -> openActivity(SpeechViewerActivity.class)));
         commands.put("settings", new Cmd(getString(R.string.cmd_settings), () -> openActivity(SettingsActivity.class)));
-        commands.put("back", new Cmd(getString(R.string.cmd_back), () -> performGlobalAction(GLOBAL_ACTION_BACK)));
-        commands.put("home", new Cmd(getString(R.string.cmd_home), () -> performGlobalAction(GLOBAL_ACTION_HOME)));
+        commands.put("back", new Cmd(getString(R.string.cmd_back), () -> { if (menuOverlay != null) overlayMenuBack(); else performGlobalAction(GLOBAL_ACTION_BACK); }));
+        commands.put("home", new Cmd(getString(R.string.cmd_home), () -> { dismissOverlayMenu(); performGlobalAction(GLOBAL_ACTION_HOME); }));
         commands.put("recents", new Cmd(getString(R.string.cmd_recents), () -> performGlobalAction(GLOBAL_ACTION_RECENTS)));
         commands.put("notifications", new Cmd(getString(R.string.cmd_notifications), () -> performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS)));
         commands.put("ringNext", new Cmd(getString(R.string.cmd_ring_next), () -> moveRing(1)));
@@ -1689,7 +1766,7 @@ public class NvidiatorService extends AccessibilityService {
     }
 
     /** Input gestures saved a change: read the gesture map again on the next gesture. */
-    public void reloadGestures() { main.post(() -> gestureOverrides = null); }
+    public void reloadGestures() { main.post(() -> { gestureOverrides = null; keyOverrides = null; }); }
 
     private void reportFocus() {
         AccessibilityNodeInfo root = getRootInActiveWindow();
@@ -1702,13 +1779,36 @@ public class NvidiatorService extends AccessibilityService {
     private void readWindow() {
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root == null) return;
+        final List<AccessibilityNodeInfo> stops = Nodes.stops(root);
+        final int gen = ++sayAllGen;
+        // Same stall as Say All: every stop was described before anything was said. The start of
+        // the window is described now and spoken, the rest while it is being read.
         StringBuilder sb = new StringBuilder(windowTitle());
-        for (AccessibilityNodeInfo n : Nodes.stops(root)) {
-            String d = describe(n, "sayall");
+        int i = 0;
+        for (; i < stops.size() && sb.length() < 600; i++) {
+            String d = describe(stops.get(i), "sayall");
             if (!d.isEmpty()) sb.append(", ").append(d);
-            if (sb.length() > 4000) break;
         }
         speak(sb.toString());
+        if (i >= stops.size()) return;
+        final int from = i;
+        pyThread.execute(() -> {
+            StringBuilder more = new StringBuilder();
+            for (int j = from; j < stops.size(); j++) {
+                if (gen != sayAllGen) return;
+                String d = describe(stops.get(j), "sayall");
+                if (!d.isEmpty()) more.append(more.length() == 0 ? "" : ", ").append(d);
+                if (more.length() >= 1500) {
+                    final String chunk = more.toString();
+                    more.setLength(0);
+                    main.post(() -> { if (gen == sayAllGen) speech.speak(chunk, false, null, true); });
+                }
+            }
+            final String chunk = more.toString();
+            if (chunk.length() > 0) {
+                main.post(() -> { if (gen == sayAllGen) speech.speak(chunk, false, null, true); });
+            }
+        });
     }
 
 
@@ -1716,10 +1816,10 @@ public class NvidiatorService extends AccessibilityService {
      *  run Uninstall, Add to Home screen, Reply, Forward, etc. with normal working double-tap. */
     private void openNodeActionsMenu() {
         AccessibilityNodeInfo target = Nodes.live(navigator);
-        if (target == null) { speak("No item focused", true); return; }
+        if (target == null) { speak(getString(R.string.actions_none_focused), true); return; }
         refreshNodeActions(target);
         if (nodeActions.isEmpty()) {
-            speak("No actions available for this item", true);
+            speak(getString(R.string.actions_none_available), true);
             return;
         }
         final AccessibilityNodeInfo nodeRef = target;
@@ -1733,7 +1833,7 @@ public class NvidiatorService extends AccessibilityService {
             try {
                 android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(
                         new android.view.ContextThemeWrapper(this, android.R.style.Theme_DeviceDefault_Dialog_Alert))
-                        .setTitle("Actions")
+                        .setTitle(R.string.actions_title)
                         .setItems(labels, (d, which) -> {
                             int aid = acts.get(which).getId();
                             main.postDelayed(() -> {
@@ -1755,7 +1855,7 @@ public class NvidiatorService extends AccessibilityService {
                 dlg.show();
             } catch (Throwable t) {
                 Log.w(TAG, "openNodeActionsMenu", t);
-                speak("Could not open actions menu", true);
+                speak(getString(R.string.actions_open_failed), true);
             }
         });
     }
@@ -1948,6 +2048,17 @@ public class NvidiatorService extends AccessibilityService {
     }
 
     private final java.util.Set<String> sleepingApps = new java.util.HashSet<>();
+
+    /** Reads the apps the user put to sleep out of the preferences. Called at start and again
+     *  when the device is unlocked, because before the first unlock /data is still encrypted
+     *  and the real preferences cannot be read. */
+    private void loadSleepingApps() {
+        try {
+            java.util.Set<String> saved = Prefs.sleepingApps(this);
+            sleepingApps.clear();
+            sleepingApps.addAll(saved);
+        } catch (Throwable t) { Log.w(TAG, "sleeping apps", t); }
+    }
     private String activePkg = "";
     private String lastAnnouncedWinTitle = "";
     private String lastAnnouncedWinPkg = "";
@@ -1969,15 +2080,20 @@ public class NvidiatorService extends AccessibilityService {
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root != null && root.getPackageName() != null) pkg = root.getPackageName().toString();
         if (pkg == null || pkg.isEmpty() || pkg.equals(getPackageName())) return;
-        boolean on = !sleepingApps.contains(pkg);
-        if (on) sleepingApps.add(pkg); else sleepingApps.remove(pkg);
+        boolean on = !SleepList.sleepsIn(sleepingApps, pkg);
+        java.util.Set<String> next = SleepList.withToggled(sleepingApps, pkg);
+        sleepingApps.clear();
+        sleepingApps.addAll(next);
+        // Written now, not at exit: the process can be killed at any moment, and a sleep list
+        // that comes back empty at the next start is the bug this replaces.
+        Prefs.get(this).edit().putStringSet(Prefs.SLEEPING_APPS, new java.util.HashSet<>(next)).apply();
         activePkg = pkg;
         applyTouchExploration();
         speakDirect(m(on ? "sleepOn" : "sleepOff", on ? "Sleep mode on" : "Sleep mode off"), true);
     }
 
     private boolean sleeping() {
-        if (!sleepingApps.isEmpty() && sleepingApps.contains(activePkg)) return true;
+        if (SleepList.sleepsIn(sleepingApps, activePkg)) return true;
         // Gaming mode never silences speech feedback; it only suspends touch exploration and gestures.
         return false;
     }
@@ -2002,7 +2118,7 @@ public class NvidiatorService extends AccessibilityService {
             AccessibilityServiceInfo info = getServiceInfo();
             if (info == null) return;
             boolean inGame = gameQuiet && !inEditField && !inAlertDialog;
-            boolean inSleep = !sleepingApps.isEmpty() && sleepingApps.contains(activePkg);
+            boolean inSleep = SleepList.sleepsIn(sleepingApps, activePkg);
             boolean explore = !inGame && !inSleep;
             int flags = info.flags;
             if (Build.VERSION.SDK_INT >= 30) {
@@ -2741,32 +2857,27 @@ public class NvidiatorService extends AccessibilityService {
         return false;
     }
 
-    private final long[] fourFingerUpTimes = new long[4];
-    private int fourFingerUpCount = 0;
+    private final RestartGesture restartGesture = new RestartGesture();
 
     @Override
     protected boolean onGesture(int gestureId) {
-        if (Build.VERSION.SDK_INT >= 30 && gestureId == GESTURE_4_FINGER_SWIPE_UP) {
-            long now = SystemClock.uptimeMillis();
-            fourFingerUpTimes[fourFingerUpCount % 4] = now;
-            fourFingerUpCount++;
-            if (fourFingerUpCount >= 4) {
-                long oldest = fourFingerUpTimes[(fourFingerUpCount - 4) % 4];
-                if (now - oldest <= 3000L) {
-                    fourFingerUpCount = 0;
-                    Sounds.play("exit");
-                    speakDirect("Hard rebooting Nvidiator", true);
-                    main.postDelayed(() -> {
-                        try { restartNvda(); } catch (Throwable ignored) { }
-                    }, 350);
-                    return true;
-                }
-            }
-        }
+        // Android 10 and older deliver gestures here; 11 and newer deliver the event above.
+        // Both end in handleGesture, so the four-swipe restart works on either.
         return handleGesture(gestureId);
     }
 
     private boolean handleGesture(int id) {
+        // Four swipes up within three seconds hard reboot the Python core. This used to live in
+        // onGesture(int), which Android 11 and newer never call, so on those versions the swipe
+        // did nothing while 4fingerSwipeUp was also bound to "top".
+        if (id == GESTURE_4_FINGER_SWIPE_UP && restartGesture.swipe(SystemClock.uptimeMillis())) {
+            Sounds.play("exit");
+            speakDirect("Hard rebooting Nvidiator", true);
+            main.postDelayed(() -> {
+                try { restartNvda(); } catch (Throwable ignored) { }
+            }, 350);
+            return true;
+        }
         String key = gestureKey(id);
         if (key == null) return false;
         if (sayAllActive && !"swipeDownRight".equals(key)) stopSayAll();
@@ -2787,6 +2898,7 @@ public class NvidiatorService extends AccessibilityService {
             passthrough(key);
             return true;
         }
+        GestureMap.apiLevel = Build.VERSION.SDK_INT;
         if (gestureOverrides == null) gestureOverrides = GestureMap.parse(Prefs.s(this, Prefs.GESTURE_MAP, ""));
         String cmd = GestureMap.resolve(key, gestureOverrides);
         // Safety: if the saved bindings somehow leave no NVDA menu gesture, the TalkBack menu gesture opens it.
@@ -2983,7 +3095,12 @@ public class NvidiatorService extends AccessibilityService {
             if (ar.handled) return true;
         }
         if (nvdaKeyDown) {
-            String cmd = nvdaKeyCommand(code, ev.isShiftPressed(), ev.isCtrlPressed());
+            // NVDA's layout supplies the default; the user's own changes, from Input gestures,
+            // are applied on top. A key the user unbound resolves to null and falls through to
+            // the app, which is what "unbound" has to mean.
+            String id = keyGestureId(code, ev.isShiftPressed(), ev.isCtrlPressed());
+            String cmd = KeyMap.resolve(id, nvdaKeyCommand(code, ev.isShiftPressed(), ev.isCtrlPressed()),
+                    keyOverrides());
             if (cmd != null) {
                 if (down && ev.getRepeatCount() == 0) {
                     nvdaKeyUsed = true;
@@ -3035,33 +3152,76 @@ public class NvidiatorService extends AccessibilityService {
         }
     }
 
-    private static java.util.Map<String, String> commandToKeys;
+    private static java.util.Map<String, String> keyboardDefaults;
 
-    /** The keyboard gesture NVDA gives a built-in command ("speechMode" -> "kb:NVDA+s"), or null. */
-    private String keyboardEquivalent(String cmd) {
-        if (commandToKeys == null) {
-            java.util.Map<String, String> m = new java.util.HashMap<>();
-            int[] codes = new int[80];
-            int n = 0;
-            for (int c = KeyEvent.KEYCODE_A; c <= KeyEvent.KEYCODE_Z; c++) codes[n++] = c;
-            for (int c = KeyEvent.KEYCODE_0; c <= KeyEvent.KEYCODE_9; c++) codes[n++] = c;
-            int[] more = {KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
-                KeyEvent.KEYCODE_TAB, KeyEvent.KEYCODE_SPACE, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_F1, KeyEvent.KEYCODE_F12,
-                KeyEvent.KEYCODE_COMMA, KeyEvent.KEYCODE_PERIOD, KeyEvent.KEYCODE_NUMPAD_2, KeyEvent.KEYCODE_NUMPAD_4, KeyEvent.KEYCODE_NUMPAD_5,
-                KeyEvent.KEYCODE_NUMPAD_6, KeyEvent.KEYCODE_NUMPAD_8, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_NUMPAD_MULTIPLY};
-            for (int c : more) codes[n++] = c;
-            for (int i = 0; i < n; i++) {
-                int c = codes[i];
+    /** The keys this build offers: every NVDA combination that runs a command. */
+    private static int[] keyboardCodes() {
+        int[] codes = new int[80];
+        int n = 0;
+        for (int c = KeyEvent.KEYCODE_A; c <= KeyEvent.KEYCODE_Z; c++) codes[n++] = c;
+        for (int c = KeyEvent.KEYCODE_0; c <= KeyEvent.KEYCODE_9; c++) codes[n++] = c;
+        int[] more = {KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
+            KeyEvent.KEYCODE_TAB, KeyEvent.KEYCODE_SPACE, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_F1, KeyEvent.KEYCODE_F12,
+            KeyEvent.KEYCODE_COMMA, KeyEvent.KEYCODE_PERIOD, KeyEvent.KEYCODE_NUMPAD_2, KeyEvent.KEYCODE_NUMPAD_4, KeyEvent.KEYCODE_NUMPAD_5,
+            KeyEvent.KEYCODE_NUMPAD_6, KeyEvent.KEYCODE_NUMPAD_8, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_NUMPAD_MULTIPLY};
+        for (int c : more) codes[n++] = c;
+        return java.util.Arrays.copyOf(codes, n);
+    }
+
+    /** Our name for a key combination, the same shape add-ons use: "NVDA+control+z". */
+    static String keyGestureId(int code, boolean shift, boolean ctrl) {
+        return "NVDA+" + (ctrl ? "control+" : "") + (shift ? "shift+" : "") + nvdaKeyName(code);
+    }
+
+    /**
+     * NVDA's own keyboard layout, as key gesture to command. Derived from nvdaKeyCommand, so the
+     * table and the behaviour cannot drift apart, and handed to KeyMap which applies the user's
+     * changes on top.
+     */
+    java.util.Map<String, String> keyboardDefaults() {
+        if (keyboardDefaults == null) {
+            java.util.Map<String, String> m = new java.util.LinkedHashMap<>();
+            for (int c : keyboardCodes()) {
                 for (int mod = 0; mod < 3; mod++) {
                     boolean shift = mod == 1, ctrl = mod == 2;
-                    String cm = nvdaKeyCommand(c, shift, ctrl);
-                    if (cm != null && !m.containsKey(cm))
-                        m.put(cm, "kb:NVDA+" + (ctrl ? "control+" : "") + (shift ? "shift+" : "") + nvdaKeyName(c));
+                    String cmd = nvdaKeyCommand(c, shift, ctrl);
+                    if (cmd == null) continue;
+                    String id = keyGestureId(c, shift, ctrl);
+                    if (!m.containsKey(id)) m.put(id, cmd);
                 }
             }
-            commandToKeys = m;
+            keyboardDefaults = m;
         }
-        return commandToKeys.get(cmd);
+        return keyboardDefaults;
+    }
+
+    /** The keyboard command NVDA gives a command, after the user's changes, or null. */
+    private String keyboardEquivalent(String cmd) {
+        java.util.List<String> keys = KeyMap.keysRunning(cmd, keyboardDefaults(), keyOverrides());
+        return keys.isEmpty() ? null : keys.get(0);
+    }
+
+    /** The user's keyboard changes, loaded on first use. */
+    Map<String, String> keyOverrides() {
+        if (keyOverrides == null) keyOverrides = KeyMap.parse(Prefs.s(this, Prefs.KEY_MAP, ""));
+        return keyOverrides;
+    }
+
+    /** The keys Input gestures lists, with the command each runs now. */
+    String keyboardGesturesJson() {
+        org.json.JSONArray out = new org.json.JSONArray();
+        java.util.Map<String, String> defs = keyboardDefaults();
+        for (String id : KeyMap.keys(defs, keyOverrides())) {
+            try {
+                org.json.JSONObject o = new org.json.JSONObject();
+                o.put("id", id);
+                o.put("command", KeyMap.resolve(id, defs.get(id), keyOverrides()));
+                o.put("isDefault", defs.containsKey(id));
+                out.put(o);
+            } catch (Throwable ignored) {
+            }
+        }
+        return out.toString();
     }
 
     private String nvdaKeyCommand(int code, boolean shift, boolean ctrl) {
@@ -3217,90 +3377,139 @@ public class NvidiatorService extends AccessibilityService {
 
     void openMenu() {
         takeSnapshot();
-        openActivity(NvdaMenuActivity.class);
-        // Android can quietly refuse to start an activity while another app is on screen. On
-        // Xiaomi (MIUI) phones this is the rule rather than the exception: activities started
-        // in the background are blocked until MIUI's own "Display pop-up windows while running
-        // in the background" permission is given, which the overlay switch below does not
-        // cover. So when the menu did not appear, it is drawn here as an accessibility
-        // overlay, which those rules cannot block, and the user still gets a menu.
-        main.postDelayed(() -> {
-            if (NvdaMenuActivity.live.get() != null) return;
-            speak(getString(R.string.menu_overlay_fallback), true);
+        // Inside Nvidiator's own screens the menu opens as its own screen, as before. Over any
+        // other app (home screen, other apps, the lock screen) the screen reader draws the same
+        // Nvidiator menu itself, as an accessibility overlay. Android and phone makers (Xiaomi,
+        // Oppo, Vivo...) can refuse to start a screen from the background, but cannot block this.
+        if (menuOverlay != null) { menuShowPage(); return; }
+        if (nvidiatorInFront()) {
+            openActivity(NvdaMenuActivity.class);
+            // If the screen still did not open, draw the same menu over the app instead.
+            main.postDelayed(() -> { if (!NvdaMenuActivity.showing()) showOverlayMenu(); }, 900);
+        } else {
             showOverlayMenu();
-            if (!Settings.canDrawOverlays(this)) {
-                try {
-                    startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                            android.net.Uri.parse("package:" + getPackageName())));
-                } catch (Throwable ignored) {
-                }
-            }
-        }, 700);
+        }
     }
 
-    // ---- the fallback menu, drawn by the service itself ---------------------------------------
+    private boolean nvidiatorInFront() {
+        try {
+            AccessibilityNodeInfo r = getRootInActiveWindow();
+            return r != null && getPackageName().contentEquals(r.getPackageName() == null ? "" : r.getPackageName());
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    // ---- the Nvidiator menu drawn over other apps --------------------------------------------
 
     private android.view.WindowManager menuWm;
-    private android.view.View menuOverlay;
+    private android.widget.ScrollView menuOverlay;
+    /** The pages of the overlay menu, deepest last: {section, title, rows}. */
+    private final java.util.ArrayList<String[]> menuStack = new java.util.ArrayList<>();
+    private int menuGen;
+
+    boolean overlayMenuShowing() { return menuOverlay != null; }
+
+    private final NvdaMenu.Host overlayHost = new NvdaMenu.Host() {
+        @Override public Context ctx() { return NvidiatorService.this; }
+        @Override public android.widget.LinearLayout page(String title) {
+            return Ui.pageInto(NvidiatorService.this, menuOverlay, title);
+        }
+        @Override public void sub(String section, String title, String rows) {
+            menuStack.add(new String[]{section, title, rows});
+            menuShowPage();
+        }
+        @Override public void back() { overlayMenuBack(); }
+        @Override public void closeAll() { dismissOverlayMenu(); }
+        @Override public void openAndClose(Intent i) {
+            dismissOverlayMenu();
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            try { startActivity(i); } catch (Throwable t) { Log.w(TAG, "menu open", t); Sounds.play("error"); }
+        }
+        @Override public boolean gone() { return menuOverlay == null; }
+        @Override public void ui(Runnable r) { main.post(r); }
+    };
 
     private void showOverlayMenu() {
         main.post(() -> {
             if (menuOverlay != null) return;
             try {
-                float d = getResources().getDisplayMetrics().density;
-                android.widget.ScrollView scroll = new android.widget.ScrollView(this);
-                android.widget.LinearLayout col = new android.widget.LinearLayout(this);
-                col.setOrientation(android.widget.LinearLayout.VERTICAL);
-                col.setBackgroundColor(0xEE1C1B19);
-                int pad = Math.round(16 * d);
-                col.setPadding(pad, pad, pad, pad);
-                android.widget.TextView title = new android.widget.TextView(this);
-                title.setText(getString(R.string.notif_title));
-                title.setTextColor(Ui.FG);
-                title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 20);
-                title.setPadding(0, 0, 0, Math.round(8 * d));
-                col.addView(title);
-                ovlRow(col, getString(R.string.ovl_settings), "settings");
-                ovlRow(col, getString(R.string.ovl_gestures), "inputGestures");
-                ovlRow(col, getString(R.string.ovl_store), "addonStore");
-                ovlRow(col, getString(R.string.menu_health_scan), "healthScan");
-                ovlRow(col, getString(R.string.ovl_viewer), "speechViewer");
-                ovlRow(col, getString(R.string.ovl_console), "console");
-                ovlRow(col, getString(R.string.ovl_time), "time");
-                ovlRow(col, getString(R.string.ovl_battery), "battery");
-                ovlRow(col, getString(R.string.ovl_exit), "quit");
-                ovlRow(col, getString(R.string.ovl_close), null);
-                scroll.addView(col);
+                android.widget.ScrollView scroll = new android.widget.ScrollView(this) {
+                    @Override public boolean dispatchKeyEvent(android.view.KeyEvent e) {
+                        int k = e.getKeyCode();
+                        if (k == android.view.KeyEvent.KEYCODE_BACK || k == android.view.KeyEvent.KEYCODE_ESCAPE) {
+                            if (e.getAction() == android.view.KeyEvent.ACTION_UP) overlayMenuBack();
+                            return true;
+                        }
+                        return super.dispatchKeyEvent(e);
+                    }
+                };
+                scroll.setFocusable(true);
                 android.view.WindowManager.LayoutParams lp = new android.view.WindowManager.LayoutParams();
                 lp.type = android.view.WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY;
-                lp.flags |= android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL;
-                lp.format = android.graphics.PixelFormat.TRANSLUCENT;
+                lp.format = android.graphics.PixelFormat.OPAQUE;
                 lp.width = android.view.WindowManager.LayoutParams.MATCH_PARENT;
-                lp.height = android.view.WindowManager.LayoutParams.WRAP_CONTENT;
-                lp.gravity = android.view.Gravity.CENTER;
+                lp.height = android.view.WindowManager.LayoutParams.MATCH_PARENT;
+                lp.setTitle(getString(R.string.menu_title));
                 menuWm = getSystemService(android.view.WindowManager.class);
-                menuWm.addView(scroll, lp);
                 menuOverlay = scroll;
+                menuStack.clear();
+                menuStack.add(new String[]{"", null, null});
+                menuWm.addView(scroll, lp);
+                menuShowPage();
             } catch (Throwable t) {
                 Log.w(TAG, "overlay menu", t);
                 menuOverlay = null;
+                menuStack.clear();
+                Sounds.play("error");
             }
         });
     }
 
-    /** One row of the fallback menu: runs a service command and closes the menu. */
-    private void ovlRow(android.widget.LinearLayout col, String label, String cmd) {
-        android.widget.Button b = new android.widget.Button(this);
-        b.setText(label);
-        b.setContentDescription(label);
-        b.setTextColor(Ui.FG);
-        b.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 17);
-        b.setMinimumHeight(Math.round(48 * getResources().getDisplayMetrics().density));
-        b.setOnClickListener(v -> {
-            dismissOverlayMenu();
-            if (cmd != null) run(cmd);
+    /** Draws the deepest page of the overlay menu and puts the navigator on its first entry. */
+    private void menuShowPage() {
+        main.post(() -> {
+            if (menuOverlay == null || menuStack.isEmpty()) return;
+            String[] p = menuStack.get(menuStack.size() - 1);
+            try {
+                new NvdaMenu(overlayHost).build(p[0], p[1], p[2]);
+            } catch (Throwable t) {
+                Log.w(TAG, "overlay menu page", t);
+            }
+            final int gen = ++menuGen;
+            main.postDelayed(() -> { if (gen == menuGen) focusOverlayMenu(p[1] != null ? p[1] : ""); }, 250);
         });
-        col.addView(b);
+    }
+
+    /** Moves the navigator into the overlay menu: its title, then the entries below it. */
+    private void focusOverlayMenu(String unused) {
+        if (menuOverlay == null) return;
+        try {
+            for (AccessibilityWindowInfo w : getWindows()) {
+                if (w.getType() != AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY) continue;
+                AccessibilityNodeInfo root = w.getRoot();
+                if (root == null || !getPackageName().contentEquals(root.getPackageName() == null ? "" : root.getPackageName())) continue;
+                List<AccessibilityNodeInfo> stops = Nodes.stops(root);
+                if (stops.isEmpty()) continue;
+                setNavigator(stops.get(0), true, true);
+                return;
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "overlay focus", t);
+        }
+    }
+
+    /** Back, Escape or Cancel in the overlay menu: one page up, or close it from the top page. */
+    void overlayMenuBack() {
+        main.post(() -> {
+            if (menuOverlay == null) return;
+            if (menuStack.size() > 1) {
+                menuStack.remove(menuStack.size() - 1);
+                menuShowPage();
+            } else {
+                dismissOverlayMenu();
+            }
+        });
     }
 
     private void dismissOverlayMenu() {
@@ -3312,10 +3521,15 @@ public class NvidiatorService extends AccessibilityService {
                 }
             }
             menuOverlay = null;
+            menuStack.clear();
+            navigator = null;
         });
     }
 
     /** Tools: the self-repair scan, spoken from wherever the user ran it. */
+    /** "Scan for problems" from the menu: the same work as the healthScan command. */
+    void scanForProblems() { runHealthScanService(); }
+
     private void runHealthScanService() {
         speak(getString(R.string.health_scan_running), true);
         new Thread(() -> {
@@ -3325,20 +3539,113 @@ public class NvidiatorService extends AccessibilityService {
                 rep = NvdaPy.healthScan(getApplicationContext().getCacheDir().getAbsolutePath(), false);
             } catch (Throwable ignored) {
             }
-            int found = 0, fixed = 0, left = 0;
-            try {
-                JSONObject j = new JSONObject(rep == null ? "{}" : rep);
-                found = j.optJSONArray("problems") == null ? 0 : j.optJSONArray("problems").length();
-                fixed = j.optInt("fixedCount", 0);
-                left = j.optInt("unfixed", 0);
-            } catch (Throwable ignored) {
+            JSONObject j;
+            try { j = new JSONObject(rep == null || rep.isEmpty() ? "{}" : rep); }
+            catch (Throwable e) { j = new JSONObject(); }
+            JSONArray ps = j.optJSONArray("problems");
+            if (ps == null) ps = new JSONArray();
+            // The add-on half of the scan runs in Python; when it cannot answer at all the report
+            // says so rather than reporting a healthy phone it never checked.
+            if (rep == null || rep.isEmpty()) {
+                addProblem(ps, "python", getString(R.string.health_python_down),
+                        getString(R.string.health_python_down_detail), false, "", "");
             }
+            phoneChecks(ps);
+            int fixed = 0, left = 0;
+            for (int i = 0; i < ps.length(); i++) {
+                JSONObject p = ps.optJSONObject(i);
+                if (p == null) continue;
+                if (p.optBoolean("fixed")) fixed++; else left++;
+            }
+            try { j.put("problems", ps).put("fixedCount", fixed).put("unfixed", left); }
+            catch (Throwable ignored) { }
+            final int found = ps.length();
             final String msg = found == 0
                     ? getString(R.string.health_none)
                     : getString(R.string.health_done, found, fixed)
                             + (left > 0 ? " " + getString(R.string.health_left, left) : "");
-            main.post(() -> speak(msg, true));
+            final String report = j.toString();
+            main.post(() -> {
+                speak(msg, true);
+                if (found > 0) {
+                    Intent i = new Intent(this, HealthReportActivity.class);
+                    i.putExtra("report", report);
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    try { startActivity(i); } catch (Throwable ignored) { }
+                }
+            });
         }).start();
+    }
+
+    private static void addProblem(JSONArray ps, String id, String summary, String detail, boolean fixed,
+                                   String action, String actionLabel) {
+        try {
+            ps.put(new JSONObject().put("id", id).put("summary", summary).put("detail", detail)
+                    .put("fixed", fixed).put("action", action).put("actionLabel", actionLabel));
+        } catch (Throwable ignored) { }
+    }
+
+    /** The phone-side checks of "Scan for problems": speech, storage, battery, notifications. */
+    private void phoneChecks(JSONArray ps) {
+        // Speech: the voice must be ready. If it is not, it is started again.
+        try {
+            if (speech == null || !speech.ready()) {
+                if (speech != null) restartSpeech();
+                for (int w = 0; w < 10 && (speech == null || !speech.ready()); w++) Thread.sleep(500);
+                boolean ok = speech != null && speech.ready();
+                addProblem(ps, "tts", ok ? getString(R.string.health_tts_restarted) : getString(R.string.health_tts_dead),
+                        ok ? "" : getString(R.string.health_tts_dead_detail),
+                        ok, ok ? "" : "tts", getString(R.string.health_action_tts));
+            } else if (speech.engines().isEmpty()) {
+                addProblem(ps, "tts_none", getString(R.string.health_tts_none),
+                        getString(R.string.health_tts_none_detail), false, "tts", getString(R.string.health_action_tts));
+            }
+        } catch (Throwable ignored) { }
+        // Storage: low space stops settings and add-ons from saving. The app's caches are cleared.
+        try {
+            java.io.File data = getFilesDir();
+            long free = data.getUsableSpace();
+            if (free < 200L * 1024 * 1024) {
+                long freed = deleteTree(getCacheDir(), true);
+                long after = data.getUsableSpace();
+                boolean ok = after >= 200L * 1024 * 1024;
+                addProblem(ps, "storage", ok ? getString(R.string.health_storage_cleared, (int) (freed / (1024 * 1024)))
+                                : getString(R.string.health_storage_full, (int) (after / (1024 * 1024))),
+                        ok ? "" : getString(R.string.health_storage_full_detail), ok,
+                        ok ? "" : "storage", getString(R.string.health_action_storage));
+            }
+        } catch (Throwable ignored) { }
+        // Battery optimisation can stop the screen reader in the background.
+        try {
+            android.os.PowerManager pm = getSystemService(android.os.PowerManager.class);
+            if (pm != null && !pm.isIgnoringBatteryOptimizations(getPackageName())) {
+                addProblem(ps, "battery", getString(R.string.health_battery),
+                        getString(R.string.health_battery_detail), false, "battery", getString(R.string.health_action_battery));
+            }
+        } catch (Throwable ignored) { }
+        // Notifications: add-ons and updates tell you things through them.
+        try {
+            android.app.NotificationManager nm = getSystemService(android.app.NotificationManager.class);
+            if (nm != null && !nm.areNotificationsEnabled()) {
+                addProblem(ps, "notifications", getString(R.string.health_notifications),
+                        getString(R.string.health_notifications_detail), false, "notifications",
+                        getString(R.string.health_action_notifications));
+            }
+        } catch (Throwable ignored) { }
+    }
+
+    /** Deletes a folder's contents and returns the bytes removed. The root itself is kept when
+     *  keepRoot is set, because the cache folder must still exist afterwards. */
+    private static long deleteTree(java.io.File f, boolean keepRoot) {
+        long n = 0;
+        if (f == null || !f.exists()) return 0;
+        java.io.File[] kids = f.listFiles();
+        if (kids != null) for (java.io.File k : kids) n += deleteTree(k, false);
+        if (!keepRoot) {
+            long len = f.isFile() ? f.length() : 0;
+            if (f.delete()) n += len;
+        }
+        return n;
     }
 
 
@@ -4218,11 +4525,15 @@ public class NvidiatorService extends AccessibilityService {
         if (Addons.started()) scanInbox(base);
     }
 
-    /** Installs every .nvda-addon found in NVDA/addons or the NVDA folder itself. A file is
-     *  installed once; when its name, size or date changes it is installed again (so an
-     *  updated package can simply replace the old one). */
+    /** Asks about every .nvda-addon found in NVDA/addons or the NVDA folder itself. A file is
+     *  asked about once per session; when its name, size or date changes it is asked about again,
+     *  so an updated package can simply replace the old one.
+     *
+     *  Nothing here installs. An add-on is arbitrary Python, and it would run inside this
+     *  process, which holds an accessibility service, all files access, the clipboard and the
+     *  microphone. So the user says yes first: this opens the same confirmation "open with"
+     *  uses, with the same summary, version and permission list. */
     private void scanInbox(java.io.File base) {
-        int installed = 0;
         java.io.File[] dirs = {new java.io.File(base, "addons"), base};
         for (java.io.File dir : dirs) {
             java.io.File[] files = dir.listFiles((d, n) -> n.toLowerCase(java.util.Locale.ROOT).endsWith(".nvda-addon"));
@@ -4230,22 +4541,46 @@ public class NvidiatorService extends AccessibilityService {
             for (java.io.File f : files) {
                 String key = f.getName() + ":" + f.length() + ":" + f.lastModified();
                 if (nvdaInboxSeen.contains(key)) continue;
-                nvdaInboxSeen.add(key);
-                String result;
-                try {
-                    result = Addons.install(f.getAbsolutePath());
-                    installed++;
-                } catch (Throwable t) {
-                    result = "error: " + t;
-                    Log.w(TAG, "nvdaFolderInstall", t);
-                }
-                final String ok = m("nvdaFolderInstalled", "Add-on installed: ") + f.getName();
-                final String bad = m("nvdaFolderFailed", "Add-on install failed: ") + f.getName();
-                final boolean good = result != null && !result.startsWith("error");
-                main.post(() -> speakRaw(good ? ok : bad, true));
+                if (alreadyInstalled(f)) { nvdaInboxSeen.add(key); continue; }
+                // Seen only once the confirmation actually opened. It is a background activity
+                // start, which a service is sometimes not allowed to make; marking the file seen
+                // first meant that package was never mentioned again, by anything.
+                if (askToInstall(f)) nvdaInboxSeen.add(key);
             }
         }
-        if (installed > 0) main.postDelayed(() -> restartAddons(), 800);
+    }
+
+    /** True when this package is already installed at exactly this version, which is what is left
+     *  in the folder after the user installed it from there. Asking again would be noise. */
+    private boolean alreadyInstalled(java.io.File f) {
+        try {
+            org.json.JSONObject info = Addons.bundleInfo(f.getAbsolutePath());
+            String version = info.optString("version", "");
+            String installed = info.isNull("installedVersion") ? null : info.optString("installedVersion", "");
+            return InboxPolicy.decide(version, installed) == InboxPolicy.Decision.ALREADY_INSTALLED;
+        } catch (Throwable t) {
+            // Not a package we can read: let the confirmation say so rather than guess here.
+            return false;
+        }
+    }
+
+    /** Opens the install confirmation for a package found in the NVDA folder. Returns true when
+     *  the confirmation opened, so the caller knows the file was actually brought to the user. */
+    private boolean askToInstall(java.io.File f) {
+        try {
+            android.content.Intent i = new android.content.Intent(this, InstallAddonActivity.class);
+            i.setData(android.net.Uri.fromFile(f));
+            i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+            return true;
+        } catch (Throwable t) {
+            Log.w(TAG, "add-on confirmation", t);
+            // No dialog possible: say where the file is, but still do not install it.
+            final String text = m("nvdaFolderNeedsConfirm",
+                    "An add-on is waiting in the NVDA folder. Open it from the file manager to install it.");
+            main.post(() -> speak(text, true));
+            return false;
+        }
     }
 
     /** Copies NVDA's own sounds into NVDA/sounds, so the folder is not empty and the
@@ -4266,16 +4601,40 @@ public class NvidiatorService extends AccessibilityService {
         } catch (Throwable t) { Log.w(TAG, "copyWaves", t); }
     }
 
+    private static final String README_TEXT = "Nvidiator's NVDA folder - everything you manage, in one place.\n\n"
+            + "NVDA/addons : copy .nvda-addon files here. Nvidiator asks you to install each one\n"
+            + "  the next time it starts; nothing installs unless you say yes.\n"
+            + "  It asks again when the file's name, size or date changes, so an updated\n"
+            + "  package can simply replace the old one.\n"
+            + "NVDA/sounds : Nvidiator's sounds, for reference.\n";
+
     private void writeReadme(java.io.File base) {
         java.io.File f = new java.io.File(base, "README.txt");
-        if (f.isFile()) return;
-        try (java.io.FileOutputStream fo = new java.io.FileOutputStream(f)) {
-            fo.write(("Nvidiator's NVDA folder - everything you manage, in one place.\n\n"
-                    + "NVDA/addons : copy .nvda-addon files here. They install on their own.\n"
-                    + "  Installing again happens when the file's name, size or date changes,\n"
-                    + "  so an updated package can simply replace the old one.\n"
-                    + "NVDA/sounds : Nvidiator's sounds, for reference.\n")
-                    .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        try {
+            if (f.isFile()) {
+                // A README written by an older build says add-ons install on their own, which was
+                // never true. Replace exactly that wording, and leave anything the user added alone.
+                String old = new String(java.nio.file.Files.readAllBytes(f.toPath()),
+                        java.nio.charset.StandardCharsets.UTF_8);
+                if (old.contains("They install on their own.")) {
+                    String fixed = old.replace("NVDA/addons : copy .nvda-addon files here. They install on their own.\n"
+                            + "  Installing again happens when the file's name, size or date changes,\n"
+                            + "  so an updated package can simply replace the old one.\n",
+                            "NVDA/addons : copy .nvda-addon files here. Nvidiator asks you to install each one\n"
+                            + "  the next time it starts; nothing installs unless you say yes.\n"
+                            + "  It asks again when the file's name, size or date changes, so an updated\n"
+                            + "  package can simply replace the old one.\n");
+                    if (!fixed.equals(old)) {
+                        try (java.io.FileOutputStream fo = new java.io.FileOutputStream(f)) {
+                            fo.write(fixed.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                        }
+                    }
+                }
+                return;
+            }
+            try (java.io.FileOutputStream fo = new java.io.FileOutputStream(f)) {
+                fo.write(README_TEXT.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            }
         } catch (Throwable t) { Log.w(TAG, "writeReadme", t); }
     }
 
@@ -4489,6 +4848,17 @@ public class NvidiatorService extends AccessibilityService {
         if (speech != null) speech.speak(text, true);
     }
 
+    /** The phone's speech engine died and the restart did not bring it back. Say so with the
+     *  voice that does not depend on it: a mute reader must never be silent about being mute. */
+    private void onSpeechEngineLost(String why) {
+        Log.e(TAG, "speech engine lost: " + why);
+        final String text = getString(R.string.tts_lost);
+        coreSpeech.execute(() -> {
+            if (espeakSpeak(text)) return;
+            main.post(() -> { try { Sounds.play("error"); } catch (Throwable ignored) {} });
+        });
+    }
+
     /** Leaves core mode: the Recovery screen's reboot. The core is probed first, so the
      *  reboot really happens only when the interpreter can answer; the frozen gate lifts
      *  and the full reader - add-ons, real synthesizer - starts again. */
@@ -4578,6 +4948,9 @@ public class NvidiatorService extends AccessibilityService {
                     // so it answers immediately, not only on the next settings change.
                     speech.start(this::onSpeechReady);
                     reloadSettings();
+                    // The real preferences are readable now: the sleep list loaded at start was
+                    // empty if the phone was still locked then.
+                    loadSleepingApps();
                     pyThread.execute(() -> {
                         // Add-ons that were skipped at the lock screen load now. They were
                         // not turned off, so they come back with their saved settings.
@@ -4734,6 +5107,58 @@ public class NvidiatorService extends AccessibilityService {
         } catch (Throwable t) {
             Log.w(TAG, "espeak data", t);
             return null;
+        }
+    }
+
+    /** The braille tables, unpacked from the asset on first use. Null when they cannot be read:
+     *  braille is optional, so a phone that cannot unpack them still reads aloud. */
+    private java.io.File ensureLouisTables(android.content.Context dp) {
+        try {
+            java.io.File dir = new java.io.File(dp.getFilesDir(), "liblouis-tables");
+            java.io.File marker = new java.io.File(dir, "version");
+            if (marker.isFile()) return dir;
+            java.io.File zip = new java.io.File(dp.getFilesDir(), "liblouis-tables.zip");
+            try (java.io.InputStream in = getAssets().open("liblouis-tables.zip");
+                 java.io.FileOutputStream fo = new java.io.FileOutputStream(zip)) {
+                byte[] buf = new byte[65536];
+                int r;
+                while ((r = in.read(buf)) > 0) fo.write(buf, 0, r);
+            }
+            dir.mkdirs();
+            java.util.zip.ZipInputStream z = new java.util.zip.ZipInputStream(new java.io.BufferedInputStream(new java.io.FileInputStream(zip)));
+            byte[] buf = new byte[65536];
+            java.util.zip.ZipEntry e;
+            while ((e = z.getNextEntry()) != null) {
+                java.io.File out = new java.io.File(dir, e.getName());
+                if (e.isDirectory()) { out.mkdirs(); continue; }
+                out.getParentFile().mkdirs();
+                try (java.io.FileOutputStream fo = new java.io.FileOutputStream(out)) {
+                    int r;
+                    while ((r = z.read(buf)) > 0) fo.write(buf, 0, r);
+                }
+            }
+            z.close();
+            zip.delete();
+            try (java.io.FileOutputStream fo = new java.io.FileOutputStream(marker)) {
+                fo.write((byte) '1');
+            }
+            return dir;
+        } catch (Throwable t) {
+            Log.w(TAG, "braille tables", t);
+            return null;
+        }
+    }
+
+    /** Where liblouis and its tables are, for nvidiator.louis. "" when this build has no braille. */
+    public String pyLouisDirs() {
+        try {
+            java.io.File dir = ensureLouisTables(getApplicationContext());
+            if (dir == null) return "";
+            return "{\"tablesDir\":" + org.json.JSONObject.quote(dir.getAbsolutePath())
+                    + ",\"libDir\":" + org.json.JSONObject.quote(getApplicationInfo().nativeLibraryDir) + "}";
+        } catch (Throwable t) {
+            Log.w(TAG, "pyLouisDirs", t);
+            return "";
         }
     }
 
@@ -4918,7 +5343,9 @@ public class NvidiatorService extends AccessibilityService {
                 android.os.Vibrator v = (android.os.Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
                 if (v != null) v.vibrate(40);
             } catch (Throwable ignored) { }
-            speak("Slider. Drag to choose, lift to set. Now " + (sdPct >= 0 ? sdPct + " percent" : ""), true);
+            speak(sdPct >= 0
+                    ? getString(R.string.slider_now_fmt, getString(R.string.slider_percent_fmt, sdPct))
+                    : getString(R.string.slider_hint), true);
         } catch (Throwable t) {
             Log.w(TAG, "sliderLongPress", t);
         }
@@ -4950,13 +5377,13 @@ public class NvidiatorService extends AccessibilityService {
         sliderDragging = false;
         final AccessibilityNodeInfo n = sdNode;
         sdNode = null;
-        if (!apply || n == null) { speak("Cancelled", true); return; }
+        if (!apply || n == null) { speak(getString(R.string.slider_cancelled), true); return; }
         try {
             int pct = sliderPercentAt(x, y);
             if (!n.refresh()) return;
             AccessibilityNodeInfo.RangeInfo ri = n.getRangeInfo();
             if (ri == null || !Nodes.hasAction(n, AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS)) {
-                speak("This slider cannot be set by dragging. Swipe up or down instead.", true);
+                speak(getString(R.string.slider_cannot_drag), true);
                 return;
             }
             double v = ri.getMin() + (ri.getMax() - ri.getMin()) * pct / 100.0;
@@ -4964,7 +5391,7 @@ public class NvidiatorService extends AccessibilityService {
             Bundle b = new Bundle();
             b.putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, (float) v);
             boolean ok = n.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.getId(), b);
-            if (!ok) { speak("The slider did not accept the value", true); return; }
+            if (!ok) { speak(getString(R.string.slider_rejected), true); return; }
             main.postDelayed(() -> speakRangeValue(n, true), 250);
         } catch (Throwable t) {
             Log.w(TAG, "sliderEnd", t);

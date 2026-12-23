@@ -103,23 +103,33 @@
             </intent-filter>
         </activity>
         <activity android:name=".NvdaMenuActivity" android:exported="false"
-            android:excludeFromRecents="true" android:taskAffinity="com.irondonkey.nvidiator.menu"
+            android:excludeFromRecents="true" android:taskAffinity="${applicationId}.menu"
             android:launchMode="standard" />
         <activity android:name=".SettingsActivity" android:exported="true" android:label="@string/settings_label"
             android:launchMode="singleTop"
             android:configChanges="orientation|screenSize|keyboardHidden|keyboard|uiMode|screenLayout|smallestScreenSize|fontScale|locale|layoutDirection" />
         <activity android:name=".PermissionsActivity" android:exported="false" android:label="@string/permissions_title" />
         <activity android:name=".SpeechViewerActivity" android:exported="false"
-            android:taskAffinity="com.irondonkey.nvidiator.viewer" />
+            android:taskAffinity="${applicationId}.viewer" />
         <activity android:name=".LogViewerActivity" android:exported="false" />
         <activity android:name=".PythonConsoleActivity" android:exported="false"
             android:windowSoftInputMode="adjustResize"
-            android:taskAffinity="com.irondonkey.nvidiator.console" />
+            android:taskAffinity="${applicationId}.console" />
         <activity android:name=".TutorialActivity" android:exported="false" />
         <activity android:name=".AboutActivity" android:exported="false" />
         <activity android:name=".InputGesturesActivity" android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity android:name=".AddonStoreActivity" android:exported="false" />
+        <service android:name=".BrailleImeService" android:exported="true"
+            android:label="@string/braille_ime_label"
+            android:permission="android.permission.BIND_INPUT_METHOD">
+            <intent-filter>
+                <action android:name="android.view.InputMethod" />
+            </intent-filter>
+            <meta-data android:name="android.view.im" android:resource="@xml/braille_method" />
+        </service>
+        <activity android:name=".HealthReportActivity" android:exported="false"
+            android:label="@string/menu_health_scan" />
         <activity android:name=".AddonScriptsActivity" android:exported="false" />
         <activity android:name=".OnlineAddonsActivity" android:exported="false"
             android:windowSoftInputMode="adjustResize" />
@@ -127,25 +137,25 @@
         <activity android:name=".RecoveryActivity" android:exported="false" />
                 <activity android:name=".MarkdownHelpActivity" android:exported="false"
             android:excludeFromRecents="true"
-            android:taskAffinity="com.irondonkey.nvidiator.form" />
+            android:taskAffinity="${applicationId}.form" />
         <activity android:name=".WxFormActivity" android:exported="false"
             android:launchMode="singleTop"
             android:configChanges="orientation|screenSize|keyboardHidden|keyboard|uiMode|screenLayout|smallestScreenSize|fontScale|locale|layoutDirection"
             android:windowSoftInputMode="adjustResize"
             android:excludeFromRecents="true"
-            android:taskAffinity="com.irondonkey.nvidiator.form" />
+            android:taskAffinity="${applicationId}.form" />
         <activity android:name=".FilePickerActivity" android:exported="false"
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:excludeFromRecents="true" android:noHistory="true"
-            android:taskAffinity="com.irondonkey.nvidiator.form" />
+            android:taskAffinity="${applicationId}.form" />
         <activity android:name=".DirPickerActivity" android:exported="false"
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:excludeFromRecents="true" android:noHistory="true"
-            android:taskAffinity="com.irondonkey.nvidiator.form" />
+            android:taskAffinity="${applicationId}.form" />
         <activity android:name=".ClipboardActivity" android:exported="false"
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:excludeFromRecents="true" android:noHistory="true"
-            android:taskAffinity="com.irondonkey.nvidiator.clipboard" />
+            android:taskAffinity="${applicationId}.clipboard" />
 
         <!-- Direct Boot events: LOCKED_BOOT_COMPLETED comes before the first unlock. -->
         <receiver android:name=".BootReceiver" android:exported="true" android:directBootAware="true">

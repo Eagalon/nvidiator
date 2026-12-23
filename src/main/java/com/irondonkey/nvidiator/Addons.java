@@ -1,3 +1,10 @@
+// Nvidiator Android: the Java side of NVDA add-ons.
+// Part of Nvidiator Android, an unofficial port of NVDA to Android.
+// Not affiliated with NV Access. Covered by the GNU General Public License, version 2.
+//
+// Add-on code itself runs in Python (addonHandler.py); this class only carries the calls
+// across. Scripts run on their own thread, never on the UI thread, so a script that loops
+// cannot freeze the reader.
 package com.irondonkey.nvidiator;
 
 import android.content.Context;
@@ -74,9 +81,77 @@ final class Addons {
         }
     }
 
-    /** Runs the add-on script bound to an NVDA gesture identifier such as "ts:2finger_double_tap". */
+    /** Add-on scripts run here, never on the main thread.
+     *
+     *  A script that loops in Python keeps answering the watchdog's ping (a pure Python loop does
+     *  not stop other threads running Python), so the watchdog cannot see it. On the main thread
+     *  it would hold the whole reader. Here it holds one thread, and the gate below stops a
+     *  stuck script from being dispatched again. */
+    private static final java.util.concurrent.ExecutorService scripts =
+            java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+                Thread t = new Thread(r, "addon-scripts");
+                t.setDaemon(true);
+                return t;
+            });
+    private static final ScriptGate gate = new ScriptGate();
+    /** How long the caller waits for a script's answer before treating the script as stuck. */
+    static final long SCRIPT_WAIT_MS = ScriptGate.FULL_WAIT_MS;
+
+    /** Told when add-on commands pause because a script is stuck, and when they come back, so
+     *  the reader can say so: the pause used to be a log line and nothing else. */
+    interface Listener {
+        void onAddonsPaused();
+        void onAddonsResumed();
+    }
+
+    private static volatile Listener listener;
+
+    static void setListener(Listener l) { listener = l; }
+
+    /** Runs the add-on script bound to an NVDA gesture identifier such as "ts:2finger_double_tap".
+     *
+     *  The script itself runs on the script thread. The caller waits a bounded time for the
+     *  answer, because "handled" decides whether the reader's own command runs afterwards and
+     *  the two must not both fire. Once a script is known to be stuck, later gestures skip the
+     *  add-ons entirely instead of queueing behind it, so a looping add-on costs the reader one
+     *  short wait and then nothing. */
     static GestureResult gesture(String identifier, String displayName) {
         if (!started) return new GestureResult(false, null, null);
+        ScriptGate.Dispatch dispatch = gate.begin(android.os.SystemClock.uptimeMillis());
+        if (dispatch != ScriptGate.Dispatch.RUN) return new GestureResult(false, null, null);
+        java.util.concurrent.Future<GestureResult> answer = scripts.submit(() -> {
+            try { return gestureNow(identifier, displayName); }
+            finally {
+                if (gate.finished(android.os.SystemClock.uptimeMillis())) {
+                    Listener l = listener;
+                    if (l != null) l.onAddonsResumed();
+                }
+            }
+        });
+        try {
+            return answer.get(gate.waitBudget(), java.util.concurrent.TimeUnit.MILLISECONDS);
+        } catch (java.util.concurrent.TimeoutException e) {
+            if (answer.isDone()) {
+                // It finished as the wait expired: take the answer rather than call it stuck.
+                try { return answer.get(); } catch (Throwable ignored) { return new GestureResult(false, null, null); }
+            }
+            if (gate.timedOut()) {
+                Listener l = listener;
+                if (l != null) l.onAddonsPaused();
+            }
+            Log.w(TAG, "add-on script for " + identifier + " did not return in time; add-on commands are paused until it does");
+            return new GestureResult(false, null, null);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return new GestureResult(false, null, null);
+        } catch (java.util.concurrent.ExecutionException e) {
+            Log.w(TAG, "add-on gesture", e.getCause());
+            return new GestureResult(false, null, null);
+        }
+    }
+
+    /** The script itself. Runs on the script thread, never on the main thread. */
+    private static GestureResult gestureNow(String identifier, String displayName) {
         try {
             org.json.JSONObject o = new org.json.JSONObject(handler().callAttr("runGesture", identifier, displayName).toString());
             return new GestureResult(o.optBoolean("handled"), o.has("failed") ? o.optString("failed") : null, o.optString("reason", ""));

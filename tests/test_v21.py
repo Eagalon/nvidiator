@@ -76,6 +76,7 @@ def main():
     print("VERIFIED_RUNNING=" + json.dumps(sorted(running)))
     print("VERIFIED_PANELS=" + json.dumps(openOk))
     print("FAILS", fails)
+    return fails
 
 
-main()
+sys.exit(main())

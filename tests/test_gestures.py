@@ -1,0 +1,98 @@
+"""Input gestures: grouped commands, per-command reset, visible conflicts, and rebindable keys.
+
+Run with Python 3:  python3 tests/test_gestures.py
+
+Four things were missing from the gestures screen: a command could not be reset on its own, a
+gesture that already ran something could be taken over without a word, the keyboard commands were
+fixed while touch gestures were rebindable, and sixty-odd commands came in one flat list.
+
+This checks the shape of all four, plus the two rules that must survive: a gesture the phone
+cannot send is never offered, and the NVDA menu always keeps a way in, now across touch gestures
+and keys together. The rules themselves (reset in both directions, conflict arithmetic, the menu
+check) are covered on a plain JVM by tests/java.
+"""
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.join(HERE, "..")
+JAVA = os.path.join(ROOT, "src", "main", "java", "com", "irondonkey", "nvidiator")
+STRINGS = os.path.join(ROOT, "src", "main", "res", "values", "strings.xml")
+
+fails = 0
+
+
+def check(label, got, want):
+	global fails
+	ok = got == want
+	if not ok:
+		fails += 1
+	print(("PASS " if ok else "FAIL ") + label + ": " + repr(got) + ("" if ok else "  wanted " + repr(want)))
+
+
+def read(name):
+	path = os.path.join(JAVA, name)
+	if not os.path.exists(path):
+		return ""
+	return open(path, encoding="utf-8").read()
+
+
+gestures = read("GestureMap.java")
+keymap = read("KeyMap.java")
+service = read("NvidiatorService.java")
+activity = read("InputGesturesActivity.java")
+prefs = read("Prefs.java")
+strings = open(STRINGS, encoding="utf-8").read()
+
+# 1. Reset: one command, and everything.
+check("a command can be reset on its own", "public static void resetCommand(Map<String, String> overrides, String command)" in gestures, True)
+check("the screen offers it per command", "GestureMap.resetCommand(overrides, command)" in activity, True)
+check("a key command can be reset on its own", "public static void resetCommand(Map<String, String> overrides, String command, Map<String, String> defaults)" in keymap, True)
+check("the screen resets a command's keys too", "KeyMap.resetCommand(keyOverrides, command, keyDefaults)" in activity, True)
+check("reset all clears touch gestures", "overrides.clear();" in activity, True)
+check("reset all clears keys as well", "keyOverrides.clear();" in activity, True)
+
+# 2. Conflicts: named before they take effect, and the loser stays visible.
+check("a conflict is described, not silent", "gest_cmd_conflict" in activity, True)
+check("the message names the gesture, the command it runs and the command taking it",
+      strings.count('%1$s already runs %2$s. Give it to %3$s instead?'), 1)
+check("the change only happens when the user takes it",
+      "setPositiveButton(getString(R.string.gest_cmd_assign), (d, w) -> take.run())" in activity, True)
+check("and cancelling changes nothing", activity.count('setNegativeButton(t("cancel"), null)') >= 4, True)
+check("an unbound command is shown, not hidden", "gest_cmd_unbound" in activity, True)
+check("and it is a real string", '<string name="gest_cmd_unbound">' in strings, True)
+
+# 3. Keyboard: rebindable through the same screen and the same rules.
+check("KeyMap exists", "public final class KeyMap" in keymap, True)
+check("the keyboard has its own stored changes", 'KEY_MAP = "keyMap"' in prefs, True)
+check("the service applies them when a key arrives",
+      "KeyMap.resolve(id, nvdaKeyCommand(" in service, True)
+check("the service offers its key layout to the screen", "keyboardGesturesJson()" in service, True)
+check("the screen offers adding a key", "gest_cmd_add_key" in activity, True)
+check("keys get the same conflict check", "assignKey(" in activity and "gest_cmd_conflict" in activity, True)
+check("the menu rule looks at keys and touch together",
+      "KeyMap.menuReachable(overrides, keyDefaults, keyOverrides)" in activity, True)
+check("and KeyMap implements it across both", "GestureMap.hasBinding(\"menu\", touchOverrides) || hasBinding(\"menu\", keyDefaults, keyOverrides)" in keymap, True)
+
+# 4. Grouping: by what a command does, for navigation only.
+check("GestureMap knows the groups", "public static final String[] GROUPS" in gestures, True)
+check("every command maps to one", "public static String groupOf(String command)" in gestures, True)
+check("the screen walks the groups", "for (String group : GestureMap.GROUPS)" in activity, True)
+check("each group gets a heading", "Ui.heading(this, list, groupLabel(group), 20)" in activity, True)
+# fill() builds the list from groups; GESTURES is only walked when picking one to give away.
+if "private void fill()" in activity:
+	fill_body = activity[activity.index("private void fill()"):]
+	if "private void addonSection()" in fill_body:
+		fill_body = fill_body[:fill_body.index("private void addonSection()")]
+else:
+	fill_body = activity
+check("the list is built from groups, not from one flat gesture list", "GestureMap.GESTURES" in fill_body, False)
+
+# The two rules that must survive.
+check("a gesture this phone cannot send is never offered", "if (!GestureMap.available(g[0])) continue;" in activity, True)
+check("the menu cannot be left with no way in", "sayMenuRequired()" in activity, True)
+check("and that check runs after every change", activity.count("if (!menuReachable())"), 4)
+
+print("%d failed" % fails)
+sys.exit(1 if fails else 0)

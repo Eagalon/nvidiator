@@ -118,6 +118,7 @@ def main():
 		print("service calls:", got[:6])
 		check("playing a nav sound reaches the service", bool(got), got)
 	print("FAILS", fails)
+	return fails
 
 
-main()
+sys.exit(main())

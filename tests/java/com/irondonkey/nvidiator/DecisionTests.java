@@ -1,0 +1,578 @@
+// Tests for the decision logic that can be checked without a phone.
+//
+// These classes carry no Android types on purpose, so the rules can be run on a plain JVM with no
+// device and no emulator. Run them with tests/java/run.sh.
+//
+// Two kinds of test live here, and the difference matters when reading a failure:
+//
+// - Regression tests, for fixes that came from bugs: speechWatch (an engine that stops answering),
+//   scriptGate (an add-on script that never returns) and inboxPolicy (an add-on package that lands
+//   in the NVDA folder). Each of these fails on the code before its fix.
+// - New-code tests, for rules that did not exist before they were written: gestureAvailability
+//   (which gestures a phone can send), gestureGroups, gestureReset, keyMap and the menu check
+//   inside it (grouping, per-command reset, conflicts, rebindable keys). These cannot fail on an
+//   older tree, because the code they test is not there; they are not regression tests and should
+//   not be read as evidence that something used to be broken.
+package com.irondonkey.nvidiator;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+public class DecisionTests {
+	private static int fails;
+
+	private static void check(String label, Object got, Object want) {
+		boolean ok = got == null ? want == null : got.equals(want);
+		if (!ok) fails++;
+		System.out.println((ok ? "PASS " : "FAIL ") + label + ": " + got + (ok ? "" : "  wanted " + want));
+	}
+
+	public static void main(String[] args) {
+		speechWatch();
+		scriptGate();
+		inboxPolicy();
+		gestureAvailability();
+		gestureGroups();
+		gestureReset();
+		keyMap();
+		brailleKeyboard();
+		brailleCells();
+		brailleLayout();
+		restartGesture();
+		shutdownPolicy();
+		sleepList();
+		voiceFallback();
+		tickWord();
+		historyTrim();
+		pendingSpeech();
+		System.out.println(fails + " failed");
+		System.exit(fails == 0 ? 0 : 1);
+	}
+
+	private static void gestureGroups() {
+		// Every command has a home, and no command is in two: the Input gestures list walks the
+		// groups, so a command with no group would simply not be listed.
+		int total = 0;
+		for (String g : GestureMap.GROUPS) {
+			int n = GestureMap.commandsInGroup(g).size();
+			// "addons" holds commands add-ons register at runtime, so it is empty in the static
+			// list by design; every other group must have something in it.
+			if (!"addons".equals(g)) check("group " + g + " is not empty", n > 0, true);
+			total += n;
+		}
+		check("every command but none is grouped", total, GestureMap.COMMANDS.length - 1);
+		java.util.Set<String> seen = new java.util.HashSet<>();
+		int dupes = 0;
+		for (String g : GestureMap.GROUPS)
+			for (String c : GestureMap.commandsInGroup(g)) if (!seen.add(c)) dupes++;
+		check("no command is in two groups", dupes, 0);
+		check("none has no group", GestureMap.groupOf(GestureMap.NONE), null);
+		check("the menu is under menus", GestureMap.groupOf("menu"), "menus");
+	}
+
+	private static void gestureReset() {
+		GestureMap.apiLevel = 30;
+		Map<String, String> ov = new LinkedHashMap<>();
+		check("the menu starts with three gestures", GestureMap.gesturesFor("menu", ov).size(), 3);
+
+		// A gesture moved away from the menu.
+		GestureMap.assign(ov, "2fingerDoubleTap", "next");
+		check("moving one leaves two", GestureMap.gesturesFor("menu", ov).size(), 2);
+		check("and next gained it", GestureMap.gesturesFor("next", ov).contains("2fingerDoubleTap"), true);
+
+		// Resetting the menu gives it back, without touching anything else.
+		GestureMap.resetCommand(ov, "menu");
+		check("resetting the menu restores its own gesture", GestureMap.gesturesFor("menu", ov).size(), 3);
+		check("and next keeps its own", GestureMap.gesturesFor("next", ov).size(), 1);
+
+		// The other direction: a gesture given to another command goes back when that is reset.
+		GestureMap.assign(ov, "swipeDownRight", "next");
+		check("next now has two", GestureMap.gesturesFor("next", ov).size(), 2);
+		GestureMap.resetCommand(ov, "next");
+		check("resetting next gives the menu its gesture back", GestureMap.gesturesFor("menu", ov).size(), 3);
+		check("next is back to one", GestureMap.gesturesFor("next", ov).size(), 1);
+		check("nothing is left over", ov.size(), 0);
+	}
+
+	private static void keyMap() {
+		Map<String, String> def = new LinkedHashMap<>();
+		def.put("NVDA+n", "menu");
+		def.put("NVDA+s", "speechMode");
+		Map<String, String> ov = new LinkedHashMap<>();
+
+		check("a default key runs its command", KeyMap.resolve("NVDA+s", def.get("NVDA+s"), ov), "speechMode");
+
+		// Rebind, and unbind.
+		KeyMap.assign(ov, "NVDA+t", "title", def.get("NVDA+t"));
+		check("a key with no default can be bound", KeyMap.resolve("NVDA+t", null, ov), "title");
+		KeyMap.assign(ov, "NVDA+s", "none", def.get("NVDA+s"));
+		check("unbinding a default key", KeyMap.resolve("NVDA+s", def.get("NVDA+s"), ov), null);
+		check("and it no longer runs the command", KeyMap.keysRunning("speechMode", def, ov), java.util.Collections.emptyList());
+
+		// Reset brings the default back and drops the change.
+		KeyMap.resetCommand(ov, "speechMode", def);
+		check("reset restores the key", KeyMap.resolve("NVDA+s", def.get("NVDA+s"), ov), "speechMode");
+		check("reset drops the change", ov.containsKey("NVDA+s"), false);
+
+		// Assigning the default value is not a change.
+		KeyMap.assign(ov, "NVDA+n", "menu", "menu");
+		check("assigning the default stores nothing", ov.containsKey("NVDA+n"), false);
+
+		// The stored form round-trips, and junk is dropped rather than crashing.
+		Map<String, String> back = KeyMap.parse(KeyMap.serialize(ov));
+		check("round trip", back.get("NVDA+t"), "title");
+		check("junk lines are ignored", KeyMap.parse("nonsense\nNVDA+x=none\n").size(), 1);
+		check("a gesture that is not ours is ignored", KeyMap.parse("s=title").size(), 0);
+
+		// The menu rule now looks at both ways in.
+		Map<String, String> touch = new LinkedHashMap<>();
+		Map<String, String> keys = new LinkedHashMap<>();
+		Map<String, String> keyOv = new LinkedHashMap<>();
+		check("menu reachable by touch", KeyMap.menuReachable(touch, keys, keyOv), true);
+		GestureMap.assign(touch, "swipeDownRight", "next");
+		GestureMap.assign(touch, "2fingerDoubleTap", "next");
+		GestureMap.assign(touch, "3fingerTap", "next");
+		check("no touch gesture left, no key either", KeyMap.menuReachable(touch, keys, keyOv), false);
+		keys.put("NVDA+n", "menu");
+		check("a key is a way in", KeyMap.menuReachable(touch, keys, keyOv), true);
+		KeyMap.assign(keyOv, "NVDA+n", "none", "menu");
+		check("and unbinding it is caught", KeyMap.menuReachable(touch, keys, keyOv), false);
+	}
+
+	private static void gestureAvailability() {
+		// Android 11 (API 30) sends two-, three- and four-finger taps and three- and four-finger
+		// swipes; the "double tap and hold" pair arrived in API 31. Below API 30 the only
+		// gestures in the table that exist are the one-finger swipes and the two-finger "then"
+		// swipes, so the menu hangs on swipeDownRight alone.
+		GestureMap.apiLevel = 30;
+		check("API 30 can send a two-finger double tap", GestureMap.available("2fingerDoubleTap"), true);
+		check("API 30 cannot send a two-finger double tap and hold", GestureMap.available("2fingerDoubleTapHold"), false);
+		check("API 30 can send a three-finger tap", GestureMap.available("3fingerTap"), true);
+
+		GestureMap.apiLevel = 29;
+		check("API 29 cannot send a two-finger double tap", GestureMap.available("2fingerDoubleTap"), false);
+		check("API 29 cannot send a three-finger tap", GestureMap.available("3fingerTap"), false);
+		check("API 29 can still send swipe down then right", GestureMap.available("swipeDownRight"), true);
+		check("API 29 can still send a two-finger swipe", GestureMap.available("swipeUpDown"), true);
+
+		// The bug: on Android 10 moving swipeDownRight away left no menu at all, because the two
+		// gestures that cannot fire there were still counted as ways into the menu.
+		Map<String, String> moved = new LinkedHashMap<>();
+		GestureMap.assign(moved, "swipeDownRight", "next");
+		GestureMap.apiLevel = 30;
+		check("API 30 keeps two menu gestures", GestureMap.leavesNoMenu(moved), false);
+		GestureMap.apiLevel = 29;
+		check("API 29 is left with no menu at all", GestureMap.leavesNoMenu(moved), true);
+
+		// And a gesture the phone cannot send is not offered as a way to keep the menu.
+		GestureMap.apiLevel = 29;
+		check("API 29 menu gestures", GestureMap.gesturesFor("menu", new LinkedHashMap<>()),
+				java.util.Collections.singletonList("swipeDownRight"));
+		GestureMap.apiLevel = 30;
+		check("API 30 menu gestures", GestureMap.gesturesFor("menu", new LinkedHashMap<>()).size(), 3);
+
+		GestureMap.apiLevel = 31;
+		check("API 31 can send double tap and hold", GestureMap.available("3fingerDoubleTapHold"), true);
+		GestureMap.apiLevel = 30;
+	}
+
+	private static void speechWatch() {
+		// One bad utterance is not a dead engine.
+		SpeechWatch w = new SpeechWatch();
+		check("one failure says nothing", w.failure(1000), SpeechWatch.Action.NONE);
+		// Two inside the window is.
+		check("second failure restarts", w.failure(2000), SpeechWatch.Action.RESTART);
+		// A restart that has just happened is not repeated.
+		check("no restart storm", w.failure(3000), SpeechWatch.Action.NONE);
+		check("still no restart inside the cooldown", w.failure(50_000), SpeechWatch.Action.NONE);
+		// Once the cooldown has passed, another dead engine is worth another try.
+		check("restart again after the cooldown", w.failure(62_000), SpeechWatch.Action.RESTART);
+
+		// Failures spread out beyond the window are separate problems, not one dead engine.
+		SpeechWatch spread = new SpeechWatch();
+		check("old failure says nothing", spread.failure(0), SpeechWatch.Action.NONE);
+		check("a failure long after it says nothing", spread.failure(120_000), SpeechWatch.Action.NONE);
+
+		// A healthy engine forgets the past.
+		SpeechWatch healed = new SpeechWatch();
+		healed.failure(0);
+		healed.healthy();
+		check("healthy resets the count", healed.failures(), 0);
+		check("after recovering, one failure says nothing", healed.failure(1000), SpeechWatch.Action.NONE);
+
+		// Giving up is announced once and never again.
+		SpeechWatch gone = new SpeechWatch();
+		check("give up tells the user", gone.gaveUp(), SpeechWatch.Action.GIVE_UP);
+		check("give up is not repeated", gone.gaveUp(), SpeechWatch.Action.NONE);
+		// ...until the engine works again, so a later failure can still be reported.
+		gone.healthy();
+		check("a later failure can be reported", gone.gaveUp(), SpeechWatch.Action.GIVE_UP);
+	}
+
+	private static void scriptGate() {
+		ScriptGate g = new ScriptGate();
+		check("first dispatch runs", g.begin(0), ScriptGate.Dispatch.RUN);
+		check("running while the script runs", g.isRunning(), true);
+		check("a gesture while one is running does not queue behind it",
+			g.begin(10), ScriptGate.Dispatch.SKIP_BUSY);
+		g.finished(120);
+		check("not running after it returns", g.isRunning(), false);
+		check("the next dispatch runs", g.begin(200), ScriptGate.Dispatch.RUN);
+		g.finished(260);
+
+		// A script that never returns must stop being dispatched, not queue up behind itself.
+		ScriptGate stuck = new ScriptGate();
+		check("dispatch runs", stuck.begin(0), ScriptGate.Dispatch.RUN);
+		check("the timeout pauses add-on commands once", stuck.timedOut(), true);
+		check("marked stuck", stuck.isStuck(), true);
+		check("a second timeout says nothing more", stuck.timedOut(), false);
+		check("a gesture while stuck does not dispatch", stuck.begin(10), ScriptGate.Dispatch.SKIP_STUCK);
+		check("and again", stuck.begin(20), ScriptGate.Dispatch.SKIP_STUCK);
+		// When the stuck script finally returns, the add-on gets another chance and the user is
+		// told add-on commands are back.
+		check("recovery is announced once", stuck.finished(30), true);
+		check("no longer stuck", stuck.isStuck(), false);
+		check("dispatch runs again after recovery", stuck.begin(40), ScriptGate.Dispatch.RUN);
+		check("and a normal finish is not announced", stuck.finished(45), false);
+
+		// A quick script keeps the full wait; a slow one gets a short chance instead of two
+		// seconds, so a heavy but working add-on does not cost the reader a stall per gesture.
+		ScriptGate budget = new ScriptGate();
+		check("no history: the full wait", budget.waitBudget(), ScriptGate.FULL_WAIT_MS);
+		budget.begin(0);
+		budget.finished(80);
+		check("a quick answer keeps the full wait", budget.waitBudget(), ScriptGate.FULL_WAIT_MS);
+		budget.begin(100);
+		budget.finished(100 + ScriptGate.FULL_WAIT_MS);
+		check("a slow answer shortens the next wait", budget.waitBudget(), ScriptGate.SLOW_WAIT_MS);
+		check("the short wait is short", ScriptGate.SLOW_WAIT_MS < ScriptGate.FULL_WAIT_MS, true);
+	}
+
+	private static void inboxPolicy() {
+		check("same version is not asked again", InboxPolicy.decide("1.2", "1.2"), InboxPolicy.Decision.ALREADY_INSTALLED);
+		check("newer package is asked about", InboxPolicy.decide("1.3", "1.2"), InboxPolicy.Decision.ASK);
+		check("older package is asked about", InboxPolicy.decide("1.1", "1.2"), InboxPolicy.Decision.ASK);
+		check("not installed is asked about", InboxPolicy.decide("1.2", null), InboxPolicy.Decision.ASK);
+		check("unknown installed version is asked about", InboxPolicy.decide("1.2", ""), InboxPolicy.Decision.ASK);
+		check("package with no version is asked about", InboxPolicy.decide("", "1.2"), InboxPolicy.Decision.ASK);
+		check("nothing known is asked about", InboxPolicy.decide(null, null), InboxPolicy.Decision.ASK);
+	}
+
+	/** A stand-in for liblouis: dot 1 is a, dots 1 and 2 is b, dots 1 and 4 is c, and a word is
+	 *  its cells read one after another. Real translation is tested in Python, where the real
+	 *  library is; this checks the decisions around it. */
+	private static final class FakeBraille implements BrailleKeyboard.Translator {
+		public String backTranslate(int[] cells) {
+			StringBuilder out = new StringBuilder();
+			for (int c : cells) {
+				if (c == 1) out.append('a');
+				else if (c == 3) out.append('b');
+				else if (c == 9) out.append('c');
+				else out.append('?');
+			}
+			return out.toString();
+		}
+	}
+
+	private static void brailleKeyboard() {
+		BrailleKeyboard kb = new BrailleKeyboard(new FakeBraille());
+		// One dot is one cell, and nothing reaches the field until the word ends.
+		check("a dot down says nothing", kb.dotDown(1).insert, null);
+		BrailleKeyboard.Action up = kb.dotUp(1);
+		check("the cell is spoken, not inserted", up.insert, null);
+		check("and it says the letter", up.speak, "a");
+		check("the cell is in the word", kb.wordCells().length, 1);
+		// The space ends the word: this is where text is produced.
+		check("space inserts the word and a space", kb.space().insert, "a ");
+		check("the word is finished", kb.wordCells().length, 0);
+
+		// A chord: dots 1, 2 and 4 held together are one cell, and only the last finger up
+		// commits it. This is the whole point of the class, so each step is checked.
+		BrailleKeyboard kb2 = new BrailleKeyboard(new FakeBraille());
+		kb2.dotDown(1);
+		kb2.dotDown(2);
+		kb2.dotDown(4);
+		check("a chord is not committed while fingers are down", kb2.wordCells().length, 0);
+		kb2.dotUp(1);
+		check("lifting one finger commits nothing", kb2.wordCells().length, 0);
+		kb2.dotUp(2);
+		check("nor does the second", kb2.wordCells().length, 0);
+		BrailleKeyboard.Action chord = kb2.dotUp(4);
+		check("the last finger up commits one cell", kb2.wordCells().length, 1);
+		check("and it says what the whole chord means", chord.speak, "?");
+
+		// Two cells then space: both letters, in order.
+		BrailleKeyboard kb3 = new BrailleKeyboard(new FakeBraille());
+		kb3.dotDown(1); kb3.dotUp(1);
+		kb3.dotDown(1); kb3.dotDown(2); kb3.dotUp(1); kb3.dotUp(2);
+		check("two cells translate as a word", kb3.space().insert, "ab ");
+
+		// Delete goes back a cell before it goes back a character.
+		BrailleKeyboard kb4 = new BrailleKeyboard(new FakeBraille());
+		kb4.dotDown(1); kb4.dotUp(1);
+		kb4.dotDown(1); kb4.dotDown(2); kb4.dotUp(1); kb4.dotUp(2);
+		BrailleKeyboard.Action del = kb4.delete();
+		check("delete takes the last cell", kb4.wordCells().length, 1);
+		check("and says what it removed", del.speak, "b");
+		check("it does not touch the field yet", del.backspace, false);
+		kb4.delete();
+		BrailleKeyboard.Action del2 = kb4.delete();
+		check("an empty word deletes a character instead", del2.backspace, true);
+
+		// Flush: a word still open when the keyboard closes is inserted, without a space.
+		BrailleKeyboard kb5 = new BrailleKeyboard(new FakeBraille());
+		kb5.dotDown(1); kb5.dotDown(4); kb5.dotUp(1); kb5.dotUp(4);
+		check("flush inserts the open word", kb5.flush().insert, "c");
+		check("and clears it", kb5.wordCells().length, 0);
+		check("flushing nothing does nothing", kb5.flush().insert, null);
+
+		// Enter ends the word with a newline rather than a space.
+		BrailleKeyboard kb6 = new BrailleKeyboard(new FakeBraille());
+		kb6.dotDown(1); kb6.dotUp(1);
+		check("enter ends the word with a newline", kb6.enter().insert, "a\n");
+
+		// Nonsense dots are ignored rather than becoming cells.
+		BrailleKeyboard kb7 = new BrailleKeyboard(new FakeBraille());
+		kb7.dotDown(0); kb7.dotUp(7);
+		check("dots outside the keyboard are ignored", kb7.wordCells().length, 0);
+
+		// No translator: the word is kept and the service is told, rather than the word being
+		// silently inserted as nothing.
+		BrailleKeyboard kb8 = new BrailleKeyboard(null);
+		kb8.dotDown(1); kb8.dotUp(1);
+		BrailleKeyboard.Action failed = kb8.space();
+		check("no translator reports a failure", failed.failed, true);
+		check("and inserts nothing", failed.insert, null);
+		check("the cells are kept for another try", kb8.wordCells().length, 1);
+	}
+
+	private static void brailleCells() {
+		// Computer braille: the cells a 6-dot keyboard produces, with no library involved.
+		check("a is dot 1", BrailleCells.letterOf(0x01), 'a');
+		check("b is dots 1-2", BrailleCells.letterOf(0x03), 'b');
+		check("k is dots 1-3", BrailleCells.letterOf(0x05), 'k');
+		check("z is dots 1-3-5-6", BrailleCells.letterOf(0x35), 'z');
+		check("a word reads as letters", BrailleCells.toText(new int[]{0x01, 0x03, 0x09}), "abc");
+		check("cell 0 is a space", BrailleCells.toText(new int[]{0x01, 0, 0x03}), "a b");
+		// The number sign turns letters a to j into digits until a space.
+		check("the number sign makes digits",
+			BrailleCells.toText(new int[]{BrailleCells.NUMBER_SIGN, 0x01, 0x03}), "12");
+		check("and stops at a space",
+			BrailleCells.toText(new int[]{BrailleCells.NUMBER_SIGN, 0x01, 0, 0x01}), "1 a");
+		check("a letter that is not a digit ends it",
+			BrailleCells.toText(new int[]{BrailleCells.NUMBER_SIGN, 0x05}), "k");
+		check("punctuation is mapped", BrailleCells.toText(new int[]{0x02, 0x04}), ",'");
+		check("an unknown cell adds nothing rather than guessing",
+			BrailleCells.toText(new int[]{0x3F}), "");
+		check("speech for a letter", BrailleCells.spokenFor(0x01), "a");
+		check("speech for a space", BrailleCells.spokenFor(0), "space");
+		check("speech for the number sign", BrailleCells.spokenFor(BrailleCells.NUMBER_SIGN), "number sign");
+	}
+
+	private static void brailleLayout() {
+		// A phone-sized board, in portrait.
+		int w = 1080, h = 900;
+		float[][] r = BrailleLayout.rects(w, h);
+		check("nine keys", r.length, 9);
+		// Dots run down the columns in braille order: 1, 2, 3 left and 4, 5, 6 right.
+		check("dot 1 is the top left", BrailleLayout.keyAt(r, r[0][0] + 1, r[0][1] + 1), 0);
+		check("dot 4 is beside it", BrailleLayout.keyAt(r, r[1][0] + 1, r[1][1] + 1), 1);
+		check("space is the third column", BrailleLayout.keyAt(r, r[2][0] + 1, r[2][1] + 1), 2);
+		check("dot 6 is the bottom of the second column", BrailleLayout.keyAt(r, r[7][0] + 1, r[7][1] + 1), 7);
+		check("enter is the bottom right", BrailleLayout.keyAt(r, r[8][0] + 1, r[8][1] + 1), 8);
+		// Every key is somewhere a finger can land, and no two overlap: a grid of points is walked
+		// and each one has to hit at most one key.
+		int reachable = 0;
+		int overlaps = 0;
+		int outside = 0;
+		for (int x = 0; x < w; x += 7) {
+			for (int y = 0; y < h; y += 7) {
+				int hits = 0;
+				for (float[] key : r) {
+					if (x >= key[0] && x <= key[2] && y >= key[1] && y <= key[3]) hits++;
+				}
+				if (hits > 1) overlaps++;
+				if (hits == 0) outside++;
+			}
+		}
+		check("no two keys overlap", overlaps, 0);
+		// The gaps are deliberate, so some points hit nothing; what matters is that they are a
+		// small share of the board and not a dead zone where a key should be.
+		int total = ((w / 7) + 1) * ((h / 7) + 1);
+		check("the board is mostly keys", outside * 100 / total < 20, true);
+		for (int i = 0; i < r.length; i++) if (r[i][2] > r[i][0] && r[i][3] > r[i][1]) reachable++;
+		check("every key has an area", reachable, 9);
+		// A key's centre is inside its own key: the labels are drawn there.
+		int wrong = 0;
+		for (int i = 0; i < r.length; i++) {
+			float cx = (r[i][0] + r[i][2]) / 2f, cy = (r[i][1] + r[i][3]) / 2f;
+			if (BrailleLayout.keyAt(r, cx, cy) != i) wrong++;
+		}
+		check("every centre hits its own key", wrong, 0);
+		check("key 0 is dot 1", BrailleLayout.dotOf(0), 1);
+		check("key 5 is dot 6", BrailleLayout.dotOf(5), 6);
+		check("an action key is no dot", BrailleLayout.dotOf(BrailleLayout.KEY_SPACE), 0);
+	}
+
+	static void restartGesture() {
+		// Four swipes inside three seconds restart the core; three do not.
+		RestartGesture g = new RestartGesture();
+		check("three swipes do not restart", g.swipe(0) || g.swipe(500) || g.swipe(1000), false);
+		check("the fourth inside the window restarts", g.swipe(1500), true);
+		check("the counter starts again after a restart", g.count(), 0);
+
+		// Spread over more than three seconds, four swipes are not a restart.
+		RestartGesture slow = new RestartGesture();
+		check("slow swipes do not restart",
+			slow.swipe(0) || slow.swipe(1200) || slow.swipe(2400) || slow.swipe(3600), false);
+
+		// A steady stream of swipes, slower than the window, never triggers it: the oldest has
+		// already fallen out by the time the fourth arrives, so nobody reboots the reader by
+		// swiping through a list. (At exactly 1 s apart the fourth lands on the edge of the
+		// window and does count; the edge case below pins that down.)
+		RestartGesture stream = new RestartGesture();
+		boolean fired = false;
+		for (int i = 0; i < 20; i++) fired |= stream.swipe(i * 1100L);
+		check("a steady stream never restarts", fired, false);
+
+		// Exactly at the edge of the window it still counts.
+		RestartGesture edge = new RestartGesture();
+		check("the window includes its edge",
+			edge.swipe(0) || edge.swipe(1000) || edge.swipe(2000) || edge.swipe(3000), true);
+	}
+
+	static void sleepList() {
+		// Nothing put to sleep: no app is silent.
+		java.util.Set<String> none = new java.util.LinkedHashSet<>();
+		check("an empty sleep list silences nothing", SleepList.sleepsIn(none, "com.example"), false);
+		// Toggling on adds, toggling again removes, and the caller's set is not touched.
+		java.util.Set<String> on = SleepList.withToggled(none, "com.example");
+		check("toggling an app on puts it in the list", SleepList.sleepsIn(on, "com.example"), true);
+		check("toggling does not change the list it was given", none.isEmpty(), true);
+		java.util.Set<String> off = SleepList.withToggled(on, "com.example");
+		check("toggling it again takes it out", SleepList.sleepsIn(off, "com.example"), false);
+		// Two apps, one removed: the other keeps sleeping.
+		java.util.Set<String> two = SleepList.withToggled(on, "com.other");
+		java.util.Set<String> one = SleepList.withToggled(two, "com.example");
+		check("removing one app leaves the other asleep", SleepList.sleepsIn(one, "com.other"), true);
+		check("and the removed one is awake", SleepList.sleepsIn(one, "com.example"), false);
+		// A missing or empty package name never silences anything.
+		check("no package is not asleep", SleepList.sleepsIn(on, ""), false);
+		check("a null package is not asleep", SleepList.sleepsIn(on, null), false);
+		check("toggling a null package changes nothing", SleepList.withToggled(on, null).size(), 1);
+	}
+
+	static void voiceFallback() {
+		// The user chose a voice; it dies. The choice is kept, the session falls back, and the
+		// user hears about it exactly once.
+		VoiceFallback v = new VoiceFallback();
+		v.chose("com.example.speaker");
+		check("the choice is remembered", v.preferred(), "com.example.speaker");
+		check("nothing has fallen back yet", v.usingFallback(), false);
+		check("the first failure is announced", v.fellBack(), true);
+		check("the session is on the fallback now", v.usingFallback(), true);
+		check("the second failure is not announced again", v.fellBack(), false);
+		check("the choice is still the user's", v.preferred(), "com.example.speaker");
+		// The engine answered: this session is not a fallback any more, but the choice stands,
+		// so the next start tries it again.
+		v.healthy();
+		check("a healthy engine ends the fallback", v.usingFallback(), false);
+		check("the choice survives a healthy engine", v.preferred(), "com.example.speaker");
+		// No chosen engine (the phone's own): a failure is not a fallback, and says nothing.
+		VoiceFallback plain = new VoiceFallback();
+		check("no chosen voice means nothing to fall back from", plain.fellBack(), false);
+	}
+
+	static void tickWord() {
+		// The words an icon actually carries.
+		check("sent", TickWord.from("Sent"), "sent");
+		check("delivered", TickWord.from("Delivered"), "delivered");
+		check("read", TickWord.from("Read"), "read");
+		check("seen means read", TickWord.from("Seen"), "read");
+		check("played", TickWord.from("Played"), "played");
+		check("not sent", TickWord.from("Not sent"), "not sent");
+		check("failed means not sent", TickWord.from("Failed"), "not sent");
+		check("a description with a full stop still counts", TickWord.from("Read."), "read");
+		// The bug: a word that merely contains the status is not the status.
+		check("consent is not sent", TickWord.from("Consent"), "");
+		check("consent as a word in a sentence is not sent", TickWord.from("I consent"), "");
+		check("already read is not a read tick", TickWord.from("already read"), "");
+		check("unread is not read", TickWord.from("Unread"), "");
+		check("sending is not sent", TickWord.from("Sending"), "pending");
+		check("nothing at all", TickWord.from(""), "");
+		check("no description", TickWord.from(null), "");
+		// A description that names the status among other words is not a tick either: a missing
+		// word is quieter than a wrong one.
+		check("a sentence about delivery is not a tick", TickWord.from("Message delivered"), "");
+	}
+
+	static void historyTrim() {
+		// A file that has been growing since the reader was installed keeps only the newest lines,
+		// oldest first, and drops the blank ones.
+		java.util.List<String> many = new java.util.ArrayList<>();
+		for (int i = 0; i < 1200; i++) many.add("line " + i);
+		java.util.List<String> kept = HistoryTrim.keepLast(many, 500);
+		check("only the newest lines are kept", kept.size(), 500);
+		check("the newest line is last", kept.get(499), "line 1199");
+		check("the oldest kept line is the 500th from the end", kept.get(0), "line 700");
+		// Nothing to trim: everything survives, in order.
+		java.util.List<String> few = java.util.Arrays.asList("one", "", "two", null, "three");
+		check("a short history keeps its lines and loses the blanks",
+			HistoryTrim.keepLast(few, 500), java.util.Arrays.asList("one", "two", "three"));
+		check("an empty history", HistoryTrim.keepLast(new java.util.ArrayList<>(), 500).size(), 0);
+		check("no history at all", HistoryTrim.keepLast(null, 500).size(), 0);
+		check("a cap of nothing keeps nothing", HistoryTrim.keepLast(few, 0).size(), 0);
+	}
+
+	static void pendingSpeech() {
+		// Nothing waiting: nothing to say when the engine comes back.
+		PendingSpeech q = new PendingSpeech();
+		PendingSpeech.Drain empty = q.drain(10_000);
+		check("an empty queue speaks nothing", empty.speak.size(), 0);
+		check("an empty queue dropped nothing", empty.dropped, false);
+		// Phrases from inside the window are spoken, in order.
+		q.add("one", false, 10_000);
+		q.add("two", false, 10_500);
+		PendingSpeech.Drain fresh = q.drain(11_000);
+		check("fresh phrases are kept", fresh.speak.size(), 2);
+		check("the oldest is spoken first", fresh.speak.get(0).text, "one");
+		check("and the newest last", fresh.speak.get(1).text, "two");
+		check("nothing was dropped", fresh.dropped, false);
+		check("draining empties the queue", q.size(), 0);
+		// A phrase from before the restart is dropped, and that is said out loud once.
+		q.add("stale", false, 10_000);
+		q.add("new", false, 14_000);
+		PendingSpeech.Drain mixed = q.drain(15_000);
+		check("the stale phrase is dropped", mixed.dropped, true);
+		check("only the fresh one is spoken", mixed.speak.size(), 1);
+		check("and it is the right one", mixed.speak.get(0).text, "new");
+		// Exactly at the edge of the window it still counts.
+		q.add("edge", false, 10_000);
+		PendingSpeech.Drain edge = q.drain(10_000 + PendingSpeech.STALE_MS);
+		check("the window includes its edge", edge.dropped, false);
+		// An interrupting phrase clears what was waiting behind it.
+		q.add("first", false, 20_000);
+		q.add("interrupt", true, 20_100);
+		PendingSpeech.Drain cut = q.drain(20_200);
+		check("an interrupting phrase clears the queue", cut.speak.size(), 1);
+		check("and it is the interrupting one", cut.speak.get(0).text, "interrupt");
+		// However fast they arrive, the queue is bounded.
+		PendingSpeech many = new PendingSpeech();
+		for (int i = 0; i < 100; i++) many.add("p" + i, false, 30_000 + i);
+		check("the queue is bounded", many.size(), PendingSpeech.MAX);
+		PendingSpeech.Drain kept = many.drain(30_100);
+		check("the newest phrases are the ones kept", kept.speak.get(kept.speak.size() - 1).text, "p99");
+		check("empty phrases are not queued", new PendingSpeech().size(), 0);
+	}
+
+	static void shutdownPolicy() {
+		// Python frozen: nothing to ask it, and asking would never return.
+		check("frozen Python is not asked", ShutdownPolicy.decide(true, false), ShutdownPolicy.Action.SKIP);
+		check("frozen Python is not asked even mid-call", ShutdownPolicy.decide(true, true), ShutdownPolicy.Action.SKIP);
+		// A call already running: queue the save and leave, do not wait behind it.
+		check("a running call means post and go", ShutdownPolicy.decide(false, true), ShutdownPolicy.Action.POST);
+		// Idle Python: post and wait a short, bounded time so a normal exit saves cleanly.
+		check("idle Python is given a bounded wait", ShutdownPolicy.decide(false, false), ShutdownPolicy.Action.WAIT);
+		check("the wait is short", ShutdownPolicy.WAIT_MS <= 500L, true);
+	}
+}

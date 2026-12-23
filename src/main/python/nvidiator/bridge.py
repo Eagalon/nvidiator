@@ -531,6 +531,26 @@ def uiStrings() -> str:
 
 # --- add-on settings, Tools-menu items and synthesizers ----------------------------------------
 
+def brailleBackTranslate(cells: str) -> str:
+	"""Cells from the braille keyboard to text, through liblouis. "" when braille translation is
+	not available on this phone, which the keyboard reports rather than inserting nothing."""
+	try:
+		from nvidiator import louis
+		parsed = louis.cellsFromCsv(cells)
+		if not parsed:
+			return ""
+		return louis.backTranslate(parsed)
+	except Exception:
+		try:
+			from logHandler import log
+			log.debug("braille back translation failed", exc_info=True)
+		except Exception:
+			pass
+		# None rather than "": the keyboard has to tell "this word has no text" from "there is no
+		# braille library here", and only the second one is worth speaking about.
+		return None
+
+
 def ping() -> str:
 	"""The watchdog's probe: answers only when this interpreter can still run code. The
 	Java side calls it on its own thread every so often; a call that never comes back

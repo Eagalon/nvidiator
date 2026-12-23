@@ -9,6 +9,7 @@ import android.media.AudioAttributes;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 import android.util.Log;
@@ -19,6 +20,9 @@ import java.util.List;
 public final class Speech {
     public interface UtteranceCallback { void onStart(String id); void onDone(String id); }
 
+    /** Told when the speech engine has stopped answering and could not be brought back. */
+    public interface EngineFailure { void onLost(String reason); }
+
     private final Context ctx;
     private final Handler main = new Handler(Looper.getMainLooper());
     private TextToSpeech tts;
@@ -27,10 +31,16 @@ public final class Speech {
      *  when the utterance ends. Toggled from Advanced settings. */
     private volatile boolean ducking = false;
     private volatile boolean failed = false;
-    private final List<String[]> pending = new ArrayList<>();
+    private final PendingSpeech pending = new PendingSpeech();
     private UtteranceCallback callback;
+    private EngineFailure failureHandler;
     private int counter = 0;
     private Runnable onReady;
+    /** Decides when a failing engine is restarted, and when the user is told. */
+    private final SpeechWatch watch = new SpeechWatch();
+    /** How long a restarted engine gets to come back before the user is told it is gone. */
+    private static final long RESTART_GRACE_MS = 5000;
+    private volatile boolean restarting = false;
 
     public Speech(Context c) { ctx = c.getApplicationContext(); }
 
@@ -39,21 +49,45 @@ public final class Speech {
 
     public void setCallback(UtteranceCallback cb) { callback = cb; }
 
+    public void setFailureHandler(EngineFailure h) { failureHandler = h; }
+
+    /** The user's chosen voice, and what this session does when it dies. */
+    private final VoiceFallback voice = new VoiceFallback();
+    /** Set when the chosen engine just died and the user has not been told yet. */
+    private boolean announceFallback = false;
+
     public void start(Runnable onReadyCb) {
         onReady = onReadyCb;
         String engine = Prefs.s(ctx, Prefs.ENGINE, "");
+        if (!engine.isEmpty()) voice.chose(engine);
+        // A chosen engine that died this session is not asked again: the phone's own engine
+        // speaks until the next start, which tries the user's choice again.
+        if (voice.usingFallback()) engine = "";
         TextToSpeech.OnInitListener l = status -> main.post(() -> {
             if (status == TextToSpeech.SUCCESS) {
                 ready = true;
+                restarting = false;
+                watch.healthy();
+                voice.healthy();
+                if (announceFallback) {
+                    announceFallback = false;
+                    speakDirectAndroidTts(ctx.getString(R.string.voice_fell_back));
+                }
                 applyAudioRoute();
                 tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                     @Override public void onStart(String id) { if (callback != null) main.post(() -> callback.onStart(id)); }
                     @Override public void onDone(String id) { if (callback != null) main.post(() -> callback.onDone(id)); }
-                    @Override public void onError(String id) { if (callback != null) main.post(() -> callback.onDone(id)); }
+                    @Override public void onError(String id) { engineFailed("the engine rejected a phrase"); if (callback != null) main.post(() -> callback.onDone(id)); }
+                    @Override public void onError(String id, int errorCode) { engineFailed("the engine reported error " + errorCode); if (callback != null) main.post(() -> callback.onDone(id)); }
                 });
                 applyVoice();
-                for (String[] p : pending) speakRaw(p[0], "1".equals(p[1]), null);
-                pending.clear();
+                // Phrases that arrived while the engine was down: the stale ones are dropped
+                // rather than spoken late in a burst, and the user hears that speech is back.
+                PendingSpeech.Drain back = pending.drain(android.os.SystemClock.uptimeMillis());
+                // Said first, and it flushes: the backlog that follows is what the user is
+                // waiting for, and it should not have to queue behind a phrase about itself.
+                if (back.dropped) speakDirectAndroidTts(ctx.getString(R.string.speech_back));
+                for (PendingSpeech.Entry e : back.speak) speakRaw(e.text, e.interrupt, null);
                 if (onReady != null) onReady.run();
             } else {
                 failed = true;
@@ -62,6 +96,20 @@ public final class Speech {
             }
         });
         tts = engine.isEmpty() ? new TextToSpeech(ctx, l) : new TextToSpeech(ctx, l, engine);
+    }
+
+    /** True while this session speaks with the phone's engine because the chosen one did not
+     *  come up. The preference itself is untouched. */
+    public boolean usingFallback() { return voice.usingFallback(); }
+
+    /** The engine named in the preferences never started. Keep the user's choice, use the
+     *  phone's own engine for this session, and say one phrase about the change. */
+    public void fallBackFromChosen() {
+        String chosen = Prefs.s(ctx, Prefs.ENGINE, "");
+        if (chosen.isEmpty()) return;
+        voice.chose(chosen);
+        if (voice.fellBack()) announceFallback = true;
+        restart();
     }
 
     public void restart() {
@@ -310,12 +358,55 @@ public final class Speech {
         Bundle params = new Bundle();
         params.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, Prefs.volume(ctx) / 100f);
         long now = android.os.SystemClock.uptimeMillis();
-        if (now - lastSynthWarning > 60000) {
-            lastSynthWarning = now;
-            tts.speak("The chosen voice had a problem: " + reason + ". Using the phone voice for this phrase. The chosen voice stays selected.",
-                    TextToSpeech.QUEUE_ADD, params, "u" + (counter++));
+        try {
+            if (now - lastSynthWarning > 60000) {
+                lastSynthWarning = now;
+                tts.speak(ctx.getString(R.string.voice_problem_fmt, reason),
+                        TextToSpeech.QUEUE_ADD, params, "u" + (counter++));
+            }
+            tts.speak(text, TextToSpeech.QUEUE_ADD, params, "u" + (counter++));
+        } catch (Throwable t) {
+            engineFailed("the phone voice refused to speak");
         }
-        tts.speak(text, TextToSpeech.QUEUE_ADD, params, "u" + (counter++));
+    }
+
+    // ---- a dead engine ------------------------------------------------------------------------
+    //
+    // Android text-to-speech engines do die in normal use: an update, a crash, memory pressure.
+    // Before this, the throw from speak() was swallowed by the accessibility event handler, so
+    // the reader went mute and nothing said so. Now a dead engine is restarted once, and if it
+    // does not come back the user is told with the voice that does not depend on it.
+
+    private void engineFailed(String why) {
+        if (watch.failure(SystemClock.uptimeMillis()) != SpeechWatch.Action.RESTART) {
+            Log.w("NvidiatorSpeech", "speech engine failed: " + why);
+            return;
+        }
+        Log.w("NvidiatorSpeech", "speech engine failed twice: " + why + "; restarting it");
+        main.post(this::recoverEngine);
+    }
+
+    private void recoverEngine() {
+        if (restarting) return;
+        restarting = true;
+        // The chosen engine has died. It is not forgotten: the preference stays, this session
+        // uses the phone's engine, and the user hears one phrase about it. Clearing the
+        // preference here is what used to throw their choice away for good, without a word.
+        if (voice.fellBack()) announceFallback = true;
+        ready = false;
+        failed = false;
+        if (tts != null) {
+            try { tts.stop(); tts.shutdown(); } catch (Throwable ignored) { }
+            tts = null;
+        }
+        start(null);
+        main.postDelayed(() -> {
+            if (ready) return;
+            restarting = false;
+            if (watch.gaveUp() == SpeechWatch.Action.GIVE_UP && failureHandler != null) {
+                failureHandler.onLost("the speech engine stopped working and did not come back");
+            }
+        }, RESTART_GRACE_MS);
     }
 
     // Stopping and adding go through one thread, so a new phrase never meets the stop meant
@@ -341,9 +432,10 @@ public final class Speech {
 
     private void speakRaw(String text, boolean interrupt, String utteranceId) {
         if (synthActive) { speakWithSynth(text, interrupt, utteranceId); return; }
-        if (!ready) {
-            if (interrupt) pending.clear();
-            pending.add(new String[]{text, interrupt ? "1" : "0"});
+        if (!ready || restarting) {
+            // The engine is starting or being replaced. Nothing goes to the dead one; the phrase
+            // waits, with its time, so a restart cannot dump a pile of old phrases on the user.
+            pending.add(text, interrupt, android.os.SystemClock.uptimeMillis());
             return;
         }
         Bundle params = new Bundle();
@@ -358,7 +450,14 @@ public final class Speech {
             String chunk = text.length() > max ? text.substring(0, max) : text;
             text = text.substring(chunk.length());
             String id = (utteranceId != null && text.isEmpty()) ? utteranceId : "u" + (counter++);
-            tts.speak(chunk, (first && interrupt) ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD, params, id);
+            try {
+                tts.speak(chunk, (first && interrupt) ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD, params, id);
+            } catch (Throwable t) {
+                // A dead engine throws here. Without this the throw escaped into the caller, the
+                // phrase was lost and every later phrase failed the same way, silently.
+                engineFailed("the engine refused to speak");
+                return;
+            }
             first = false;
         }
     }

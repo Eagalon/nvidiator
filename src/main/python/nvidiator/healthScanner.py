@@ -2,7 +2,7 @@
 # looks for the problems it has actually run into - add-ons turned off by an error, settings
 # files that will not read, a corrupt store cache, add-ons the state file forgot - and fixes
 # what it safely can, then reports everything in plain words. Runs by itself when the screen
-# reader starts, and from the NVDA menu, Tools, "Scan for problems".
+# reader starts, and with the "Scan for problems" command (Input gestures).
 # Part of Nvidiator Android, an unofficial port of NVDA to Android.
 # Not affiliated with NV Access. Covered by the GNU General Public License, version 2.
 
@@ -95,7 +95,7 @@ def _checkStateSync(problems):
 
 
 def _checkFailedAddons(problems):
-	"""Add-ons an error turned off get another chance: a newer NVDA for Android may have the part they
+	"""Add-ons an error turned off get another chance: a newer Nvidiator may have the part they
 	needed. One that loads now is fixed; one that still fails stays off with its reason."""
 	import addonHandler
 
@@ -265,29 +265,191 @@ def _checkSynth(problems):
 		pass
 
 
+def _checkMainConfig(problems):
+	"""NVDA's own configuration (the file config.conf writes). A file that will not read means
+	every change is lost; it is backed up and written again from the settings in memory."""
+	try:
+		import config
+		path = getattr(config.conf, "_path", None)
+	except Exception:
+		return
+	if not path or not os.path.isfile(path) or path == _settingsPath():
+		return
+	try:
+		with open(path, encoding="utf-8") as f:
+			json.load(f)
+		return
+	except (OSError, ValueError):
+		pass
+	try:
+		shutil.copy2(path, path + ".broken")
+		os.remove(path)
+		config.conf.save()
+		problems.append({"id": "config_corrupt", "severity": "high", "fixed": True,
+			"summary": "The settings file was damaged, so changes were not being kept. It was written again.",
+			"detail": "The old file was kept as %s.broken." % path})
+	except Exception as e:
+		problems.append({"id": "config_corrupt", "severity": "high", "fixed": False,
+			"summary": "The settings file is damaged and could not be written again.", "detail": str(e)})
+
+
+def _checkSettingsSave(problems):
+	"""Settings must reach the phone's storage: a quick write test, then a save of anything
+	still waiting, so a change made just before the app is closed is not lost."""
+	try:
+		import config
+		path = getattr(config.conf, "_path", None)
+	except Exception:
+		return
+	if not path:
+		return
+	folder = os.path.dirname(path)
+	try:
+		os.makedirs(folder, exist_ok=True)
+		probe = os.path.join(folder, ".writeTest")
+		with open(probe, "w") as f:
+			f.write("ok")
+		os.remove(probe)
+	except OSError as e:
+		problems.append({"id": "settings_unwritable", "severity": "high", "fixed": False,
+			"summary": "Settings cannot be saved: the settings folder cannot be written.",
+			"detail": "%s. Free some storage on the phone, then restart Nvidiator." % e})
+		return
+	err = getattr(config.conf, "lastSaveError", None)
+	try:
+		ok = config.conf._write(force=True)
+	except Exception as e:
+		ok, err = False, str(e)
+	if err and ok:
+		config.conf.lastSaveError = None
+		problems.append({"id": "settings_pending", "severity": "medium", "fixed": True,
+			"summary": "The last settings save had failed; your settings are saved now.", "detail": str(err)})
+	elif not ok:
+		problems.append({"id": "settings_unsaved", "severity": "high", "fixed": False,
+			"summary": "Settings could not be saved.", "detail": str(getattr(config.conf, "lastSaveError", "") or err or "")})
+
+
+def _checkMissingModules(problems):
+	"""Add-ons that still fail because a module is missing: the module is looked up again
+	(the compatibility layer may have gained it), and the report names what is missing."""
+	import addonHandler
+	import importlib
+	import re as _re
+	missing = {}
+	for name, reason in list(addonHandler._failures.items()):
+		m = _re.search(r"needs the (\S+) module", str(reason))
+		if m:
+			missing.setdefault(m.group(1), []).append(name)
+	if not missing:
+		return
+	nowThere = []
+	for mod in sorted(missing):
+		try:
+			importlib.invalidate_caches()
+			importlib.import_module(mod)
+			nowThere.append(mod)
+		except Exception:
+			pass
+	still = sorted(m for m in missing if m not in nowThere)
+	if still:
+		problems.append({"id": "missing_modules", "severity": "medium", "fixed": False,
+			"summary": "Some add-ons need parts Nvidiator does not have yet: %s." % ", ".join(still),
+			"detail": "; ".join("%s: %s" % (m, ", ".join(missing[m])) for m in still)})
+
+
+def _checkLeftovers(cacheDir, problems):
+	"""Half-finished downloads, packages and temporary files fill the phone; they are removed."""
+	import addonHandler
+	freed = 0
+	places = []
+	if cacheDir:
+		places.append(os.path.join(cacheDir, "addonDownloads"))
+	removed = 0
+	for folder in places:
+		if not os.path.isdir(folder):
+			continue
+		for entry in os.listdir(folder):
+			p = os.path.join(folder, entry)
+			try:
+				if time.time() - os.path.getmtime(p) < 600:
+					continue  # a download may still be running
+				freed += os.path.getsize(p) if os.path.isfile(p) else 0
+				shutil.rmtree(p) if os.path.isdir(p) else os.remove(p)
+				removed += 1
+			except OSError:
+				pass
+	base = getattr(addonHandler, "_addonsDir", "") or ""
+	if base and os.path.isdir(base):
+		for entry in os.listdir(base):
+			if entry.endswith((".tmp", ".pendingInstall", ".partial")):
+				p = os.path.join(base, entry)
+				try:
+					if os.path.isdir(p):
+						shutil.rmtree(p)
+					else:
+						freed += os.path.getsize(p)
+						os.remove(p)
+					removed += 1
+				except OSError:
+					pass
+	if removed:
+		problems.append({"id": "leftovers", "severity": "low", "fixed": True,
+			"summary": "Removed %d leftover download or temporary file(s), %d KB." % (removed, freed // 1024),
+			"detail": ""})
+
+
+def _checkLogSize(problems):
+	"""A very large log slows the screen reader and fills storage; it is cut to its last part."""
+	try:
+		import logHandler
+		path = getattr(logHandler, "_logPath", None) or getattr(logHandler, "logPath", None)
+	except Exception:
+		return
+	if not path or not os.path.isfile(path):
+		return
+	size = os.path.getsize(path)
+	if size < 5 * 1024 * 1024:
+		return
+	try:
+		with open(path, "rb") as f:
+			f.seek(-1024 * 1024, 2)
+			tail = f.read()
+		with open(path, "wb") as f:
+			f.write(tail)
+		problems.append({"id": "log_big", "severity": "low", "fixed": True,
+			"summary": "The log was %d MB; it was cut to its last 1 MB." % (size // (1024 * 1024)), "detail": ""})
+	except OSError:
+		pass
+
+
 def scan(cacheDir: str = "", auto: bool = False) -> str:
 	"""Runs every check, applying the safe fixes as it goes. Returns a JSON report:
 	{"healthy", "problems": [{"id", "summary", "severity", "fixed", "detail"}],
 	"fixedCount", "unfixed", "auto", "at"}. Never raises: the screen reader must not stop
 	because its doctor tripped over its own stethoscope."""
 	problems = []
-	try:
-		_checkStateFile(problems)
-		_checkStateSync(problems)
-		_checkFailedAddons(problems)
-		_checkEnabledNotRunning(problems)
-		_checkSettingsFile(problems)
-		_checkStoreCache(cacheDir, problems)
-		_checkSynth(problems)
-	except Exception:
-		log.error("The self-repair scanner itself had a problem", exc_info=True)
-		problems.append({
-			"id": "scanner_error",
-			"summary": "The scan could not finish; Nvidiator keeps running as it is.",
-			"severity": "low",
-			"fixed": False,
-			"detail": "",
-		})
+	# Each check runs on its own (7.5): one that trips no longer stops the ones after it.
+	checks = [
+		("add-on state", lambda: _checkStateFile(problems)),
+		("add-on list", lambda: _checkStateSync(problems)),
+		("settings file", lambda: _checkSettingsFile(problems)),
+		("main settings", lambda: _checkMainConfig(problems)),
+		("saving settings", lambda: _checkSettingsSave(problems)),
+		("failed add-ons", lambda: _checkFailedAddons(problems)),
+		("add-ons not running", lambda: _checkEnabledNotRunning(problems)),
+		("missing modules", lambda: _checkMissingModules(problems)),
+		("store list", lambda: _checkStoreCache(cacheDir, problems)),
+		("leftover files", lambda: _checkLeftovers(cacheDir, problems)),
+		("log size", lambda: _checkLogSize(problems)),
+		("synthesizer", lambda: _checkSynth(problems)),
+	]
+	for label, run in checks:
+		try:
+			run()
+		except Exception as e:
+			log.error("Problem scan: the %s check failed" % label, exc_info=True)
+			problems.append({"id": "scanner_error", "severity": "low", "fixed": False,
+				"summary": "The %s check could not finish." % label, "detail": str(e)})
 	unfixed = sum(1 for p in problems if not p.get("fixed"))
 	fixedCount = sum(1 for p in problems if p.get("fixed"))
 	report = {

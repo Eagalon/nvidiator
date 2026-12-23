@@ -125,19 +125,14 @@ public final class Nodes {
         }
     }
 
-    /** A chat status icon as words: sent, delivered, read/seen, played, pending, failed. */
+    /** A chat status icon as words: sent, delivered, read/seen, played, pending, failed.
+     *  The rule itself lives in TickWord, which needs no Android types, so the JVM tests hold
+     *  it: the description has to be the status, not merely contain it. */
     static String tickWord(AccessibilityNodeInfo n) {
-        String d = str(n.getContentDescription()).toLowerCase(java.util.Locale.ROOT);
-        if (d.isEmpty() && Build.VERSION.SDK_INT >= 30) d = str(n.getStateDescription()).toLowerCase(java.util.Locale.ROOT);
-        if (d.isEmpty()) d = str(n.getText()).toLowerCase(java.util.Locale.ROOT);
-        if (d.isEmpty()) return "";
-        if (d.contains("not sent") || d.contains("failed")) return "not sent";
-        if (d.contains("played") || d.contains("listened")) return "played";
-        if (d.contains("read") || d.contains("seen") || d.contains("blue check")) return "read";
-        if (d.contains("delivered") || d.contains("double check") || d.contains("double tick")) return "delivered";
-        if (d.contains("sent") || d.contains("single check") || d.contains("single tick")) return "sent";
-        if (d.contains("pending") || d.contains("sending") || d.contains("waiting")) return "pending";
-        return "";
+        String d = str(n.getContentDescription());
+        if (d.isEmpty() && Build.VERSION.SDK_INT >= 30) d = str(n.getStateDescription());
+        if (d.isEmpty()) d = str(n.getText());
+        return TickWord.from(d);
     }
 
     static String name(AccessibilityNodeInfo n) {

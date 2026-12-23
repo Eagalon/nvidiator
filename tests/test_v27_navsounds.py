@@ -114,3 +114,4 @@ def watch():
     print(" beats while waiting 3.2s:", len(beats)); assert len(beats)>=2 and d.GetPath()=="/tmp/x.zip"
 step("waiting in the picker sends still-working beats", watch)
 print("FAILS", fails)
+sys.exit(1 if fails else 0)

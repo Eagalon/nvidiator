@@ -65,6 +65,10 @@ public final class NvdaPy {
     /** Watchdog recovery level one: rebuild the add-on set and panels inside the running
      *  interpreter. Never call from the main thread - a wedged core answers late. */
     public static String reboot() { return call("reboot"); }
+
+    /** Cells from the braille keyboard ("19,17,7") to text, or null when this phone cannot
+     *  translate braille at all. */
+    public static String brailleBackTranslate(String cellsCsv) { return call("brailleBackTranslate", cellsCsv); }
     public static void saveConfig() { call("saveConfig"); }
     public static void setLockState(boolean caps, boolean num, boolean scroll) { call("setLockState", caps, num, scroll); }
     public static boolean hasCaptureFunc() { return "true".equalsIgnoreCase(String.valueOf(call("hasCaptureFunc"))); }

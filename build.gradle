@@ -27,12 +27,56 @@ android {
         applicationId = "com.irondonkey.nvidiator"
         minSdk = 24
         targetSdk = 36
-        versionCode = 74
-        versionName = "7.4"
+        versionCode = 76
+        // The number a user reads is R.string.app_version_label ("0.2.1 build 2 pre-release");
+        // versionName cannot carry a space. Change the two together: the workflow checks that
+        // the label still starts with this number.
+        // "+build.2" is semver build metadata: it identifies the build without changing version
+        // precedence, so 0.2.1+build.2 still orders as 0.2.1. The number the check compares is
+        // everything before the first "+" or "-".
+        versionName = "0.2.1+build.2"
         ndk {
             // Python 3.11 is the last Python Chaquopy builds for 32-bit phones.
             // Python 3.13 (PEP 701 f-strings, newer bundled libraries) dropped 32-bit ABIs.
             abiFilters "arm64-v8a", "x86_64"
+        }
+    }
+
+    // The original author's build and this port both use com.irondonkey.nvidiator, so installing
+    // one replaces the other. This flavour gives the port its own package, so both can be
+    // installed at the same time. namespace stays as it is: it only names the generated R and
+    // BuildConfig classes, so every Java file and the Python side (from com.irondonkey.nvidiator
+    // import NvdaPy in androidApi.py) are untouched. Settings do not carry between the two, which
+    // is expected: they are separate apps with separate data directories.
+    flavorDimensions += "package"
+    productFlavors {
+        sidebyside {
+            dimension = "package"
+            applicationId = "com.irondonkey.nvidiator.sidebyside"
+        }
+    }
+
+    // Release signing. The keystore comes from the environment, which is how CI supplies it from
+    // repository secrets; a developer can set the same variables to sign locally. With no
+    // keystore the release build stays unsigned and the workflow publishes a debug-signed APK
+    // instead, named so it cannot be mistaken for a release.
+    signingConfigs {
+        if (System.getenv("NVDA_KEYSTORE_FILE")) {
+            release {
+                storeFile file(System.getenv("NVDA_KEYSTORE_FILE"))
+                storePassword System.getenv("NVDA_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("NVDA_KEY_ALIAS")
+                keyPassword System.getenv("NVDA_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            if (System.getenv("NVDA_KEYSTORE_FILE")) {
+                signingConfig signingConfigs.release
+            }
+            minifyEnabled false
         }
     }
 
@@ -76,8 +120,8 @@ chaquopy {
         // 3.13: f-strings with backslashes in expressions (PEP 701, Python 3.12+) compile, so
         // newer add-ons like Dengjen load. Chaquopy 17 supports 3.8-3.14.
         version = "3.13"
-        // Python 3.11 on the build machine compiles NVDA's modules to bytecode. Set
-        // python.build in local.properties if python3.11 is not on your PATH.
+        // Chaquopy needs a build interpreter of the same version it targets (3.13 here), and it
+        // looks for one itself. Set python.build in local.properties to name it, which CI does.
         def bp = localProps.getProperty('python.build')
         if (bp) { buildPython(bp) }
         // Libraries many add-ons need, so the store can offer them (kept in step with
@@ -109,4 +153,62 @@ chaquopy {
             install "trio"
         }
     }
+}
+
+// The eSpeak engine libraries and voice data are built by tools/build_espeak_android.sh and are
+// not in the repo. Without them the APK still builds, but it has no built-in voice and says
+// nothing in core mode, which is exactly the failure this check exists to stop shipping.
+// CI builds with -PrequireEspeak so a missing piece fails the build with a readable message
+// instead of producing an APK that is mute when the reader needs it most.
+def requireEspeak = project.hasProperty('requireEspeak')
+tasks.register('verifyEspeak') {
+    doLast {
+        def missing = []
+        def data = file('src/main/assets/espeak-ng-data.zip')
+        if (!data.isFile()) missing << 'src/main/assets/espeak-ng-data.zip'
+        ['arm64-v8a', 'x86_64'].each { abi ->
+            if (!file("src/main/jniLibs/${abi}/libespeak-ng.so").isFile()) {
+                missing << "src/main/jniLibs/${abi}/libespeak-ng.so"
+            }
+        }
+        if (!missing.isEmpty()) {
+            throw new GradleException(
+                "eSpeak is missing: ${missing.join(', ')}.\n" +
+                "Build it with tools/build_espeak_android.sh (ANDROID_NDK_HOME must point at an " +
+                "Android NDK), or build without -PrequireEspeak to get an APK with no built-in " +
+                "voice and no speech in core mode.")
+        }
+        println "eSpeak assets present: espeak-ng-data.zip ${data.length()} bytes, and a library for arm64-v8a and x86_64"
+    }
+}
+if (requireEspeak) {
+    afterEvaluate { tasks.named('preBuild') { dependsOn 'verifyEspeak' } }
+}
+
+// liblouis, the braille translation library, and its tables come from
+// tools/build_liblouis_android.sh and are not in the repo either. Braille is optional, so an APK
+// without them still reads aloud; CI builds with -PrequireBraille so a release cannot quietly
+// ship a build that has no braille at all.
+def requireBraille = project.hasProperty('requireBraille')
+tasks.register('verifyBraille') {
+    doLast {
+        def missing = []
+        def tables = file('src/main/assets/liblouis-tables.zip')
+        if (!tables.isFile()) missing << 'src/main/assets/liblouis-tables.zip'
+        ['arm64-v8a', 'x86_64'].each { abi ->
+            if (!file("src/main/jniLibs/${abi}/liblouis.so").isFile()) {
+                missing << "src/main/jniLibs/${abi}/liblouis.so"
+            }
+        }
+        if (!missing.isEmpty()) {
+            throw new GradleException(
+                "liblouis is missing: ${missing.join(', ')}.\n" +
+                "Build it with tools/build_liblouis_android.sh (ANDROID_NDK_HOME must point at an " +
+                "Android NDK), or build without -PrequireBraille for an APK with no braille.")
+        }
+        println "Braille assets present: liblouis-tables.zip ${tables.length()} bytes, and a library for arm64-v8a and x86_64"
+    }
+}
+if (requireBraille) {
+    afterEvaluate { tasks.named('preBuild') { dependsOn 'verifyBraille' } }
 }

@@ -35,7 +35,7 @@ def generateHtml(outPath: str) -> bool:
 <h1>Battery report</h1>
 <table>
 <tr><td>COMPUTER NAME</td><td>Android Device</td></tr>
-<tr><td>SYSTEM PRODUCT NAME</td><td>Android Smartphone (NVDA for Android)</td></tr>
+<tr><td>SYSTEM PRODUCT NAME</td><td>Android Smartphone (Nvidiator for Android)</td></tr>
 <tr><td>BIOS</td><td>Android OS</td></tr>
 <tr><td>OS BUILD</td><td>Windows 11 23H2 Compatibility (22631.4529)</td></tr>
 <tr><td>PLATFORM ROLE</td><td>Mobile</td></tr>

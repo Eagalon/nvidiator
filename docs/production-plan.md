@@ -44,6 +44,7 @@ The wording fix, TTS restart and failure announcement, the install confirmation,
 
 **Done when:** `dev` builds from a clean clone in CI, both ABIs, and the workflow's build job is green on push and on PR. The publish job exists and can only run by hand.
 **Size:** already in flight. Budget half a day to review and land it.
+**Status:** met on `dev`. CI builds both ABIs from a clean clone, the build job is green on push to `dev` and on pull requests, and the publish job runs only by hand, always as a pre-release and never as the latest release. The eSpeak build is cached between runs. The APK is debug-signed until a keystore secret exists.
 
 ### 0.2 Make the suite honest about failure
 Three files print `FAIL` and exit 0: `test_menu_placement` (2 fails), `test_v21` (2), `test_v22_enums_behaviors` (4). A CI wired to exit codes calls 12 files green while 8 assertions fail. Give every file the same `sys.exit(1 if fails else 0)` tail that `test_bridge.py` has, and add a check that no test file can exit 0 with a nonzero fail count.
@@ -68,6 +69,7 @@ The tests run on 3.11 because NVDA's code needs `StrEnum`; the app runs Python 3
 
 **Done when:** `library.json` matches disk exactly, and a build with the eSpeak zip removed fails a test rather than shipping a mute core mode.
 **Size:** S.
+**Status:** the library half is done. The three entries are gone, the bundles were not added (redistributing other authors' add-ons is not our call, which is the reporter's reasoning too), and `tests/test_addon_library.py` fails the build if the list and the folder drift apart again. The eSpeak half is done in the workflow, which checks the voice data and both libraries before the APK is made; it is a workflow step rather than a test, and `espeakBridge.selfTest` is still not asserted.
 
 ### 0.6 Turn lint on
 `build.gradle` sets `abortOnError = false` and `checkReleaseBuilds = false`, so the release build is never examined. Turn error-level lint on with a baseline file for the existing warnings, and checkReleaseBuilds true.
@@ -90,6 +92,58 @@ Write down the hardware this is expected to work on: his phone, one slow or old 
 **Phase 0 total: 3 to 5 days.**
 
 ---
+
+### 0.9 Input gestures that behave like NVDA
+Touch gestures were rebindable and keyboard commands were not; a gesture that already ran a command could be taken over without a word, leaving the other command silently unbound; a command could not be reset on its own; and sixty-odd commands came in one flat list that cannot be walked by ear.
+
+**Done when:** commands are grouped by what they do; a command can be reset alone or all at once; a conflict names the command it would displace and the user chooses; a command left with nothing says "unbound" instead of disappearing; keys are rebound in the same screen with the same rules; a gesture the phone cannot send is never offered, counted or accepted; and the NVDA menu always keeps a way in across both kinds of binding.
+**Status:** done on `dev`. `tests/test_gestures.py` checks the shape and `tests/java` checks the rules on a plain JVM (reset in both directions, conflict arithmetic, the menu check at each API level). Not run on a device.
+**Size:** S.
+
+### 0.10 Install beside the original author's build
+Both builds used `com.irondonkey.nvidiator`, so installing one replaced the other: with the same
+applicationId and, at 0.2.1, the same versionCode, they collided outright. The original author
+reported it, and it is his first piece of feedback.
+
+**Done when:** this fork has its own applicationId, the namespace is untouched so every Java package
+line and the Python side's import keep working, nothing else assumes the package name (task
+affinities, provider authorities, the accessibility service label, user-visible strings), and the
+APK, artifact and release names say which build they are.
+**Status:** done on `dev`. A `sidebyside` product flavour with applicationId
+`com.irondonkey.nvidiator.sidebyside`; affinities use `${applicationId}`; the TalkBack switch text
+takes the package as an argument so the adb line always names the installed one; the artifact is
+`nvidiator-apks-sidebyside`. `tests/test_package_name.py` fails 11 checks on the old tree.
+**Size:** S.
+
+### 0.11 One menu, and a menu gesture that works
+The original author's second piece of feedback: on some phones the menu does not open, and a second
+menu was added instead of fixing it. Both were true here. The root causes and the fix are written
+up in `nvidiator-75-comparison.md`; in short, the menu was an activity started from a service, which
+Android 10 and several phone makers block without an error, the fallback was a different and shorter
+menu, and two of the three default menu gestures do not exist below Android 11.
+
+**Done when:** there is one menu definition with two hosts, the service draws it over other apps
+without starting an activity, the fallback list is gone, gestures the phone cannot send are not
+offered, counted or accepted, and every feature that lived only in the fallback list is reachable
+somewhere else.
+**Status:** done on `dev`, taking the original author's `NvdaMenu` from 7.5. Scan for problems,
+which lived only in the fallback list, is now an entry on the menu's Tools page and a bindable
+`healthScan` command. `tests/test_menu.py` fails 19 checks on the old tree, and `tests/java` covers
+the API levels.
+**Size:** M.
+
+### 0.12 Build metadata instead of a version bump
+A rebuild is not a new version. `versionName` carries semver build metadata (`0.2.1+build.2`) and
+`versionCode` increments, so the build installs as an upgrade without pretending to be a new
+release. Anything that parses the version has to cope with the `+`.
+
+**Done when:** the app's own version label follows `versionName`, the CI check that compares them
+still passes, and the release notes say plainly that the previous build must be uninstalled first
+because the package name changed.
+**Status:** done on `dev`. `versionName` "0.2.1+build.2", `versionCode` 76, label "0.2.1 build 2
+pre-release"; the CI check strips at the first `+` or `-` before comparing, which it did not before.
+The notes are `docs/release-notes/v0.2.1+build.2.md`. Nothing is published.
+**Size:** S.
 
 ## Phase 1: make the tests a test suite
 
@@ -402,7 +456,11 @@ Seven tasks on their own phones: make a call, read a message, dismiss an alarm, 
 ### 5.8 Braille
 Correct the record first: `braille.py` is 90 lines, `brailleInput.py` 43, `brailleTables.py` 30 and `brailleViewer.py` 16. They are stubs, not NVDA's braille implementation, and nothing in Java references them, so braille is absent rather than unwired. The study (`talkback-forks-study.md`, section 3) sets out what TalkBack does and what a port costs.
 
-The order that pays off soonest: build liblouis with the NDK (the same shape of work as the eSpeak build already in flight, 240 tables, about a week), then the on-screen braille keyboard as an `InputMethodService` (two to four weeks, and it is the half of braille that helps a phone user with no display), then HID display output and display keys (four to six weeks), and only then decide whether to vendor BRLTTY for the long tail of serial and RFCOMM displays. [D3]
+The order that pays off soonest: build liblouis with the NDK (the same shape of work as the eSpeak build already in flight, 295 tables, about a week), then the on-screen braille keyboard as an `InputMethodService` (two to four weeks, and it is the half of braille that helps a phone user with no display), then HID display output and display keys (four to six weeks), and only then decide whether to vendor BRLTTY for the long tail of serial and RFCOMM displays. [D3]
+
+**Status, December 2026:** the user has no braille display, so display output and BRLTTY are out of scope, and the plan is liblouis then the keyboard. liblouis 3.40.0 now builds for both ABIs with `tools/build_liblouis_android.sh` (the same shape as the eSpeak build: pinned release, SHA-256 checked, rebuilt in CI, never committed), its 273 tables ship as `src/main/assets/liblouis-tables.zip`, `NvidiatorService.ensureLouisTables` unpacks them, and `nvidiator/louis.py` translates text to cells and back through ctypes. `tests/test_braille_louis.py` pins the cells for a known string in grade 1, grade 2 and computer braille.
+
+The keyboard is now in, as an `InputMethodService` typing computer braille: `BrailleKeyboard` owns the chord, the word buffer and the translation boundary and has no Android in it, `BrailleCells` maps cells to characters including the number sign, `BrailleBoard` draws six dots plus space, delete and enter and tracks one finger per dot, and `BrailleImeService` turns the decisions into text, backspaces and speech. `tests/java/run.sh` covers the chord, the word boundary, delete and the failure path. Two things are unverified without a device: that touch exploration leaves the board alone with TalkBack on, and that ctypes loads liblouis on the phone. Contracted input through liblouis is the next piece, not started.
 
 **Done when:** a decision is recorded on scope, and whichever scope is chosen has a test that types a word on the on-screen keyboard and reads a line on a real display.
 **Size:** L for the first three pieces, XL for BRLTTY parity. Optional for a 1.0, not optional if braille users are the audience.

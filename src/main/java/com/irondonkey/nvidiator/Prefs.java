@@ -54,15 +54,32 @@ public final class Prefs {
     public static final String REPORT_HEADINGS = "reportHeadings";      // document formatting: headings
     public static final String REPORT_LINKS = "reportLinks";            // document formatting: links
     public static final String GESTURE_MAP = "gestureMap";              // JSON of user gesture overrides
+    public static final String KEY_MAP = "keyMap";                      // JSON of user keyboard overrides
     public static final String ADDON_WARNING = "addonStoreWarning";     // NVDA showWarning for add-on store
     public static final String AUTO_UPDATE_ADDONS = "autoUpdateAddons"; // add-on updates install themselves at start
     public static final String GAMING_MODE = "gamingMode";              // go quiet in the apps marked as games
     public static final String GAMES = "gamesList";                     // package names of the user's games
+    public static final String SLEEPING_APPS = "sleepingApps";           // package names the user put to sleep (NVDA sleep mode)
+    public static final String BRAILLE_CONTRACTED = "brailleContracted"; // braille keyboard: contracted input, not computer braille
 
     private Prefs() {}
 
-    public static boolean autoUpdateAddons(Context c) { return b(c, AUTO_UPDATE_ADDONS, true); }
+    /** Add-on updates install themselves only if the user asked for it. This used to default to
+     *  on, which meant an update could install and run before the reader had said anything, in a
+     *  process that holds an accessibility service, all files access and the clipboard. The
+     *  bundles are hash-checked against the catalogue, so this was never a hole in the checking;
+     *  it was the user never being asked. */
+    public static boolean autoUpdateAddons(Context c) { return b(c, AUTO_UPDATE_ADDONS, false); }
     public static boolean gamingMode(Context c) { return b(c, GAMING_MODE, false); }
+    /** True when the braille keyboard translates words with liblouis instead of typing computer
+     *  braille, where a cell is the character it is. */
+    public static boolean brailleContracted(Context c) { return b(c, BRAILLE_CONTRACTED, false); }
+
+    /** The apps the user put to sleep, as a copy the caller may edit and save back. */
+    public static java.util.Set<String> sleepingApps(Context c) {
+        java.util.Set<String> s = get(c).getStringSet(SLEEPING_APPS, null);
+        return new java.util.LinkedHashSet<>(s == null ? new java.util.LinkedHashSet<>() : s);
+    }
 
     /** The apps marked as games, as a copy the caller may edit and save back. */
     public static java.util.Set<String> games(Context c) {

@@ -143,3 +143,4 @@ def t_bc():
     print(" battery chime bytes", len(rec.writes[0][1]), "player", rec.opened[0][1:])
 step("REAL Battery Chime plays its wav through the AudioTrack path", t_bc)
 print("FAILS", fails)
+sys.exit(1 if fails else 0)

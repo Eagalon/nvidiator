@@ -1,0 +1,35 @@
+#!/bin/sh
+# Runs the JVM tests for the pure decision classes (SpeechWatch, ScriptGate, InboxPolicy, GestureMap, KeyMap, BrailleKeyboard).
+#
+# These carry no Android types, so they need no device, no emulator and no Android SDK: just a
+# Java runtime. Compilation goes through tests/java/Compile.java, which drives the JDK's own
+# compiler, because some machines here have a JRE without javac on PATH.
+#
+#   tests/java/run.sh
+set -e
+HERE=$(cd "$(dirname "$0")" && pwd)
+ROOT=$(cd "$HERE/../.." && pwd)
+SRC="$ROOT/src/main/java/com/irondonkey/nvidiator"
+OUT=$(mktemp -d)
+trap 'rm -rf "$OUT"' EXIT
+
+java "$HERE/Compile.java" "$OUT" \
+	"$SRC/GestureMap.java" \
+	"$SRC/KeyMap.java" \
+	"$SRC/SpeechWatch.java" \
+	"$SRC/ScriptGate.java" \
+	"$SRC/RestartGesture.java" \
+	"$SRC/ShutdownPolicy.java" \
+	"$SRC/InboxPolicy.java" \
+	"$SRC/BrailleKeyboard.java" \
+	"$SRC/BrailleCells.java" \
+	"$SRC/BrailleLayout.java" \
+	"$SRC/ShutdownPolicy.java" \
+	"$SRC/SleepList.java" \
+	"$SRC/VoiceFallback.java" \
+	"$SRC/TickWord.java" \
+	"$SRC/HistoryTrim.java" \
+	"$SRC/PendingSpeech.java" \
+	"$HERE/com/irondonkey/nvidiator/DecisionTests.java"
+
+java -cp "$OUT" com.irondonkey.nvidiator.DecisionTests

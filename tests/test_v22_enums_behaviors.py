@@ -19,14 +19,14 @@ check("talk == 2 and off == 0", SM.talk == 2 and SM.off == 0 and SM.beeps == 1 a
 store = {}
 screen.pySpeechMode = lambda: store.get("speechMode", "beeps")
 st = speech.getState()
-check("getState returns the enum", isinstance(st, SM) and st is SM.beeps and st == 1, repr(st))
-check("speech.speech.getState too", speech.speech.getState() is SM.beeps)
+check("getState returns the current mode", st == SM.beeps and st == 1 and st.speechMode is SM.beeps, repr(st))
+check("speech.speech.getState too", speech.speech.getState() == SM.beeps)
 check("speech.speech.speechMode", speech.speech.speechMode is SM.beeps)
 screen.pySetPref = lambda k, v: store.__setitem__(k, v) or True
 speech.setSpeechMode(SM.off); check("set with enum", store["speechMode"] == "off")
 speech.setSpeechMode(1); check("set with old number", store["speechMode"] == "beeps")
 speech.speech.setSpeechMode("talk"); check("set with name", store["speechMode"] == "talk")
-speech.setSpeechMode(SM.onDemand); check("on-demand is kept", speech.getState() is SM.onDemand)
+speech.setSpeechMode(SM.onDemand); check("on-demand is kept", speech.getState() == SM.onDemand)
 speech.setSpeechMode(SM.talk)
 check("old style compare in a dict/list", speech.getState() in (2,) and [SM.talk].index(2) == 0)
 check("json of mode works", json.dumps(SM.talk) == "2")
@@ -66,3 +66,4 @@ import types
 src = "from NVDAObjects.behaviors import Dialog, EditableText, ProgressBar, Terminal, LiveText, RowWithFakeNavigation, ToolTip\nimport speech\nOK = speech.getState() == speech.SpeechMode.talk\n"
 m = types.ModuleType("fakeaddon"); exec(src, m.__dict__); check("add-on style import loads", m.OK)
 print("FAILS", fails)
+sys.exit(1 if fails else 0)

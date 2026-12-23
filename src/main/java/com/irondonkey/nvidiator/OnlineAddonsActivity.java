@@ -29,8 +29,21 @@ public class OnlineAddonsActivity extends Activity {
     private LinearLayout list;
     private TextView status;
     private EditText search;
-    private android.widget.Button betaButton, moreButton;
-    private boolean includePrerelease = false;
+    private android.widget.Button moreButton;
+    // NVDA's Add-on Store filters: channel, category and sort order, plus its
+    // "Include incompatible add-ons" switch.
+    private static final String[] CHANNELS = {"stable", "beta", "dev", "all"};
+    private static final int[] CHANNEL_LABELS = {R.string.online_channel_stable, R.string.online_channel_beta,
+            R.string.online_channel_dev, R.string.online_channel_all};
+    private static final String[] SORTS = {"name", "newest", "oldest", "publisher"};
+    private static final int[] SORT_LABELS = {R.string.online_sort_name, R.string.online_sort_newest,
+            R.string.online_sort_oldest, R.string.online_sort_publisher};
+    private int channelIdx = 0, sortIdx = 0;
+    private String category = "";
+    private String categoryLabel = "";
+    private boolean includeIncompatible = true;
+    private android.widget.Button channelButton, categoryButton, sortButton;
+    private android.widget.CheckBox incompatibleBox;
     private boolean loaded = false;
     private int shown = 0, total = 0;
     private String query = "";
@@ -65,11 +78,18 @@ public class OnlineAddonsActivity extends Activity {
         col.addView(search);
 
         Ui.button(this, col, getString(R.string.online_search), v -> runSearch());
-        betaButton = Ui.button(this, col, getString(R.string.online_show_beta), v -> {
-            includePrerelease = !includePrerelease;
-            betaButton.setText(getString(includePrerelease ? R.string.online_hide_beta : R.string.online_show_beta));
-            runSearch();
-        });
+        channelButton = Ui.button(this, col, "", v -> chooseChannel());
+        categoryButton = Ui.button(this, col, "", v -> chooseCategory());
+        sortButton = Ui.button(this, col, "", v -> chooseSort());
+        incompatibleBox = new android.widget.CheckBox(this);
+        incompatibleBox.setText(getString(R.string.online_include_incompatible));
+        incompatibleBox.setTextColor(Ui.FG);
+        incompatibleBox.setTextSize(18);
+        incompatibleBox.setChecked(includeIncompatible);
+        incompatibleBox.setOnCheckedChangeListener((v, on) -> { includeIncompatible = on; runSearch(); });
+        col.addView(incompatibleBox);
+        if (categoryLabel.isEmpty()) categoryLabel = getString(R.string.online_all_categories);
+        updateFilterLabels();
         Ui.button(this, col, getString(R.string.online_refresh), v -> load(true));
         Ui.button(this, col, getString(R.string.online_updates), v -> checkUpdates());
 
@@ -90,6 +110,69 @@ public class OnlineAddonsActivity extends Activity {
                     .show();
         }
         load(false);
+    }
+
+    private void updateFilterLabels() {
+        channelButton.setText(getString(R.string.online_channel_button, getString(CHANNEL_LABELS[channelIdx])));
+        categoryButton.setText(getString(R.string.online_category_button, categoryLabel));
+        sortButton.setText(getString(R.string.online_sort_button, getString(SORT_LABELS[sortIdx])));
+    }
+
+    private String[] channelLabels() {
+        String[] out = new String[CHANNEL_LABELS.length];
+        for (int i = 0; i < out.length; i++) out[i] = getString(CHANNEL_LABELS[i]);
+        return out;
+    }
+
+    private String[] sortLabels() {
+        String[] out = new String[SORT_LABELS.length];
+        for (int i = 0; i < out.length; i++) out[i] = getString(SORT_LABELS[i]);
+        return out;
+    }
+
+    private void chooseChannel() {
+        new AlertDialog.Builder(this).setTitle(getString(R.string.online_filter_channel))
+                .setSingleChoiceItems(channelLabels(), channelIdx, (d, w) -> {
+                    channelIdx = w; updateFilterLabels(); d.dismiss(); runSearch();
+                }).setNegativeButton(t("cancel"), null).show();
+    }
+
+    private void chooseSort() {
+        new AlertDialog.Builder(this).setTitle(getString(R.string.online_filter_sort))
+                .setSingleChoiceItems(sortLabels(), sortIdx, (d, w) -> {
+                    sortIdx = w; updateFilterLabels(); d.dismiss(); runSearch();
+                }).setNegativeButton(t("cancel"), null).show();
+    }
+
+    /** The category list, with how many add-ons each holds, built by the Python side because
+     *  the catalogue it comes from lives there. */
+    private void chooseCategory() {
+        if (!loaded) { load(false); return; }
+        new Thread(() -> {
+            JSONArray cats;
+            try { cats = new JSONArray(store().callAttr("categoriesJson").toString()); }
+            catch (Throwable e) { cats = new JSONArray(); }
+            final JSONArray c = cats;
+            runOnUiThread(() -> {
+                final String[] keys = new String[c.length() + 1];
+                final String[] labels = new String[c.length() + 1];
+                final String[] plain = new String[c.length() + 1];
+                keys[0] = ""; labels[0] = getString(R.string.online_all_categories); plain[0] = labels[0];
+                int checked = 0;
+                for (int i = 0; i < c.length(); i++) {
+                    JSONObject o = c.optJSONObject(i);
+                    keys[i + 1] = o.optString("key");
+                    plain[i + 1] = o.optString("label");
+                    labels[i + 1] = plain[i + 1] + " (" + o.optInt("count") + ")";
+                    if (keys[i + 1].equals(category)) checked = i + 1;
+                }
+                new AlertDialog.Builder(this).setTitle(getString(R.string.online_filter_category))
+                        .setSingleChoiceItems(labels, checked, (d, w) -> {
+                            category = keys[w]; categoryLabel = plain[w];
+                            updateFilterLabels(); d.dismiss(); runSearch();
+                        }).setNegativeButton(t("cancel"), null).show();
+            });
+        }).start();
     }
 
     private void say(String text) {
@@ -247,10 +330,14 @@ public class OnlineAddonsActivity extends Activity {
     private void fetchPage() {
         final int offset = shown;
         final String q = query;
-        final boolean pre = includePrerelease;
+        final String ch = CHANNELS[channelIdx], cat = category, sort = SORTS[sortIdx];
+        final boolean inc = includeIncompatible;
+        // The channel argument below decides stable/beta/dev/all; "pre" is the older switch and
+        // is only honoured by search() when no channel is given.
+        final boolean pre = false;
         new Thread(() -> {
             try {
-                JSONObject r = new JSONObject(store().callAttr("search", q, pre, offset, PAGE).toString());
+                JSONObject r = new JSONObject(store().callAttr("search", q, pre, offset, PAGE, ch, cat, sort, inc).toString());
                 JSONArray items = r.optJSONArray("items");
                 int tot = r.optInt("total");
                 runOnUiThread(() -> addItems(items, tot, offset));
@@ -263,7 +350,7 @@ public class OnlineAddonsActivity extends Activity {
     private void addItems(JSONArray items, int tot, int offset) {
         if (offset != shown) return; // a newer search replaced this one
         total = tot;
-        if (offset == 0 && query.isEmpty()) {
+        if (offset == 0 && query.isEmpty() && category.isEmpty() && channelIdx == 0 && sortIdx == 0) {
             // "Suggested" comes first, then "All add-ons".
             try {
                 JSONObject sg = new JSONObject(store().callAttr("suggested").toString());
@@ -300,6 +387,14 @@ public class OnlineAddonsActivity extends Activity {
         String desc = o.optString("description");
         if (desc.length() > 240) desc = desc.substring(0, 240).trim() + "\u2026";
         if (!desc.isEmpty()) Ui.text(this, list, desc);
+        long when = o.optLong("submitted");
+        if (when > 0) {
+            Ui.text(this, list, getString(R.string.online_published,
+                    java.text.DateFormat.getDateInstance(java.text.DateFormat.LONG).format(new java.util.Date(when))));
+        }
+        if (!o.optBoolean("compatible", true)) {
+            Ui.text(this, list, getString(R.string.online_incompatible, o.optString("minNVDA"), o.optString("lastTested")));
+        }
         String support = o.optString("support");
         if ("full".equals(support)) Ui.text(this, list, getString(R.string.online_works));
         else if ("partial".equals(support)) Ui.text(this, list, getString(R.string.online_works_partial));

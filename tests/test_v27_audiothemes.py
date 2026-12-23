@@ -110,3 +110,4 @@ def after():
     h.player.play_file(f, audio3d=True, angle_x=50, angle_y=0); waitwrites(1); assert rec.writes
 step("3D sound still plays after the settings were saved", after)
 print("FAILS", fails)
+sys.exit(1 if fails else 0)

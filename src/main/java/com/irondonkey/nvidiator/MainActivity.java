@@ -37,11 +37,11 @@ public class MainActivity extends Activity {
             if (NvidiatorService.hasSecureSettings(this) && TalkBackSwitch.toNvidiator(this)) {
                 status.setText(getString(R.string.switching));
             } else {
-                status.setText(getString(R.string.talkback_switch_setup));
+                status.setText(getString(R.string.talkback_switch_setup, getPackageName()));
             }
         });
         Ui.heading(this, col, getString(R.string.talkback_heading), 20);
-        Ui.text(this, col, getString(R.string.talkback_switch_setup));
+        Ui.text(this, col, getString(R.string.talkback_switch_setup, getPackageName()));
         Ui.button(this, col, UiText.get(this, "menuAbout"), v -> startActivity(new Intent(this, AboutActivity.class)));
         askAddOnPermissions();
         maybeAskOverlay();
@@ -57,7 +57,7 @@ public class MainActivity extends Activity {
         if (current.equals(Prefs.s(this, "lastChangelog", ""))) return;
         Prefs.put(this, "lastChangelog", current);
         new AlertDialog.Builder(this)
-                .setTitle(getString(R.string.changelog_title, current))
+                .setTitle(getString(R.string.changelog_title, getString(R.string.app_version_label)))
                 .setMessage(getString(R.string.changelog_text))
                 .setPositiveButton(android.R.string.ok, null)
                 .show();

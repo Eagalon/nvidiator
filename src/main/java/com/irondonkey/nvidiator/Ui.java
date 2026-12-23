@@ -3,6 +3,7 @@
 package com.irondonkey.nvidiator;
 
 import android.app.Activity;
+import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.os.Build;
@@ -22,7 +23,7 @@ final class Ui {
 
     private Ui() {}
 
-    static int dp(Activity a, int v) {
+    static int dp(Context a, int v) {
         return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, a.getResources().getDisplayMetrics());
     }
 
@@ -42,7 +43,21 @@ final class Ui {
         return col;
     }
 
-    static TextView heading(Activity a, LinearLayout col, String text, int sp) {
+    /** The same page as page(), built as a view (for the menu drawn over other apps). */
+    static LinearLayout pageInto(Context a, ScrollView sv, String title) {
+        sv.removeAllViews();
+        sv.setBackgroundColor(BG);
+        sv.setFillViewport(true);
+        LinearLayout col = new LinearLayout(a);
+        col.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(a, 16);
+        col.setPadding(p, p, p, p);
+        sv.addView(col, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        heading(a, col, title, 24);
+        return col;
+    }
+
+    static TextView heading(Context a, LinearLayout col, String text, int sp) {
         TextView t = new TextView(a);
         t.setText(text);
         t.setTextColor(FG);
@@ -54,7 +69,7 @@ final class Ui {
         return t;
     }
 
-    static TextView text(Activity a, LinearLayout col, String text) {
+    static TextView text(Context a, LinearLayout col, String text) {
         TextView t = new TextView(a);
         t.setText(text);
         t.setTextColor(DIM);
@@ -65,7 +80,7 @@ final class Ui {
         return t;
     }
 
-    static Button button(Activity a, LinearLayout col, String label, View.OnClickListener l) {
+    static Button button(Context a, LinearLayout col, String label, View.OnClickListener l) {
         Button b = new Button(a);
         b.setText(label);
         b.setAllCaps(false);
@@ -81,7 +96,7 @@ final class Ui {
     }
 
     /** A menu item: the button, then a short hint about its gesture or key (our addition to NVDA's menu). */
-    static Button item(Activity a, LinearLayout col, String label, String hint, View.OnClickListener l) {
+    static Button item(Context a, LinearLayout col, String label, String hint, View.OnClickListener l) {
         Button b = button(a, col, label, l);
         if (hint != null && !hint.isEmpty()) {
             b.setContentDescription(label);

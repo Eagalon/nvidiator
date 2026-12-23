@@ -98,8 +98,8 @@ public class AddonStoreActivity extends Activity {
                         Ui.button(this, list, t("addonRemove"), v -> new AlertDialog.Builder(this)
                     .setTitle(t("removeTitle"))
                     .setMessage(t("removeQuestion").replace("{addon}", summary))
-                    .setPositiveButton("Remove", (d, w) -> doRemove(name, summary, false))
-                    .setNeutralButton("Remove and delete its settings", (d, w) -> doRemove(name, summary, true))
+                    .setPositiveButton(R.string.addonstore_remove, (d, w) -> doRemove(name, summary, false))
+                    .setNeutralButton(R.string.addonstore_remove_with_settings, (d, w) -> doRemove(name, summary, true))
                     .setNegativeButton(t("no"), null)
                     .show()).setContentDescription(t("addonRemove") + ", " + summary);
         }
@@ -107,7 +107,7 @@ public class AddonStoreActivity extends Activity {
 
     /** Removes the add-on, then says in simple words what happened and refreshes the list. */
     private void doRemove(String name, String summary, boolean deleteSettings) {
-        Ui.speak("Removing " + summary);
+        Ui.speak(getString(R.string.addonstore_removing_fmt, summary));
         new Thread(() -> {
             String err = Addons.remove(name, deleteSettings);
             changed = true;
@@ -217,10 +217,10 @@ public class AddonStoreActivity extends Activity {
                 runOnUiThread(() -> {
                     final boolean[] checked = new boolean[items.size()];
                     new AlertDialog.Builder(this)
-                            .setTitle("Add-ons inside the app")
+                            .setTitle(R.string.addonstore_inside_title)
                             .setMultiChoiceItems(labels.toArray(new String[0]), checked, (d, which, on) -> checked[which] = on)
-                            .setPositiveButton("Install chosen", (d, w) -> installFromLibrary(items, checked, false))
-                            .setNeutralButton("Install all", (d, w) -> installFromLibrary(items, checked, true))
+                            .setPositiveButton(R.string.addonstore_install_chosen, (d, w) -> installFromLibrary(items, checked, false))
+                            .setNeutralButton(R.string.addonstore_install_all, (d, w) -> installFromLibrary(items, checked, true))
                             .setNegativeButton(t("no"), null)
                             .show();
                 });
@@ -301,14 +301,14 @@ public class AddonStoreActivity extends Activity {
                 boolean isHtml = jo.optBoolean("isHtml", false);
                 runOnUiThread(() -> {
                     if (content.isEmpty()) {
-                        Ui.speak("No help document is available for " + summary);
-                        android.widget.Toast.makeText(this, "No help document is available for " + summary, android.widget.Toast.LENGTH_SHORT).show();
+                        Ui.speak(getString(R.string.addonstore_no_help_fmt, summary));
+                        android.widget.Toast.makeText(this, getString(R.string.addonstore_no_help_fmt, summary), android.widget.Toast.LENGTH_SHORT).show();
                     } else {
                         MarkdownHelpActivity.open(this, summary + " Help", content, isHtml);
                     }
                 });
             } catch (Throwable t) {
-                runOnUiThread(() -> Ui.speak("Could not open help for " + summary));
+                runOnUiThread(() -> Ui.speak(getString(R.string.addonstore_help_failed_fmt, summary)));
             }
         }).start();
     }

@@ -471,6 +471,7 @@
     <string name="wd_core_mode">Nvidiator could not restart. Core mode: Nvidiator speaks with e-Speak and add-ons are off. Open the Nvidiator menu and choose Recovery.</string>
     <string name="wd_still_frozen">The Nvidiator core is still not answering. Please try the reboot again in a moment.</string>
     <string name="tts_lost">The speech voice stopped working and could not be restarted. Nvidiator is speaking with e-Speak. Open the Nvidiator menu, Settings, Speech, to choose another voice.</string>
+    <string name="speech_back">Speech is back.</string>
     <string name="voice_fell_back">Your chosen voice stopped working, so Nvidiator is using the phone voice for now. Your choice is kept and is tried again next time Nvidiator starts.</string>
     <string name="recovery_title">Recovery</string>
     <string name="recovery_intro">Nvidiator is running in core mode: navigation and e-Speak speech work, add-ons are off. If an add-on froze Nvidiator, remove it here, then choose Reboot Nvidiator now to come back to the full reader. Nothing is deleted until you confirm.</string>

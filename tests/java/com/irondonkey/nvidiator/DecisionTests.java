@@ -44,6 +44,7 @@ public class DecisionTests {
 		voiceFallback();
 		tickWord();
 		historyTrim();
+		pendingSpeech();
 		System.out.println(fails + " failed");
 		System.exit(fails == 0 ? 0 : 1);
 	}
@@ -504,6 +505,47 @@ public class DecisionTests {
 		check("an empty history", HistoryTrim.keepLast(new java.util.ArrayList<>(), 500).size(), 0);
 		check("no history at all", HistoryTrim.keepLast(null, 500).size(), 0);
 		check("a cap of nothing keeps nothing", HistoryTrim.keepLast(few, 0).size(), 0);
+	}
+
+	static void pendingSpeech() {
+		// Nothing waiting: nothing to say when the engine comes back.
+		PendingSpeech q = new PendingSpeech();
+		PendingSpeech.Drain empty = q.drain(10_000);
+		check("an empty queue speaks nothing", empty.speak.size(), 0);
+		check("an empty queue dropped nothing", empty.dropped, false);
+		// Phrases from inside the window are spoken, in order.
+		q.add("one", false, 10_000);
+		q.add("two", false, 10_500);
+		PendingSpeech.Drain fresh = q.drain(11_000);
+		check("fresh phrases are kept", fresh.speak.size(), 2);
+		check("the oldest is spoken first", fresh.speak.get(0).text, "one");
+		check("and the newest last", fresh.speak.get(1).text, "two");
+		check("nothing was dropped", fresh.dropped, false);
+		check("draining empties the queue", q.size(), 0);
+		// A phrase from before the restart is dropped, and that is said out loud once.
+		q.add("stale", false, 10_000);
+		q.add("new", false, 14_000);
+		PendingSpeech.Drain mixed = q.drain(15_000);
+		check("the stale phrase is dropped", mixed.dropped, true);
+		check("only the fresh one is spoken", mixed.speak.size(), 1);
+		check("and it is the right one", mixed.speak.get(0).text, "new");
+		// Exactly at the edge of the window it still counts.
+		q.add("edge", false, 10_000);
+		PendingSpeech.Drain edge = q.drain(10_000 + PendingSpeech.STALE_MS);
+		check("the window includes its edge", edge.dropped, false);
+		// An interrupting phrase clears what was waiting behind it.
+		q.add("first", false, 20_000);
+		q.add("interrupt", true, 20_100);
+		PendingSpeech.Drain cut = q.drain(20_200);
+		check("an interrupting phrase clears the queue", cut.speak.size(), 1);
+		check("and it is the interrupting one", cut.speak.get(0).text, "interrupt");
+		// However fast they arrive, the queue is bounded.
+		PendingSpeech many = new PendingSpeech();
+		for (int i = 0; i < 100; i++) many.add("p" + i, false, 30_000 + i);
+		check("the queue is bounded", many.size(), PendingSpeech.MAX);
+		PendingSpeech.Drain kept = many.drain(30_100);
+		check("the newest phrases are the ones kept", kept.speak.get(kept.speak.size() - 1).text, "p99");
+		check("empty phrases are not queued", new PendingSpeech().size(), 0);
 	}
 
 	static void shutdownPolicy() {

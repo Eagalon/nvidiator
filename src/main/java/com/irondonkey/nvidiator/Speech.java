@@ -31,7 +31,7 @@ public final class Speech {
      *  when the utterance ends. Toggled from Advanced settings. */
     private volatile boolean ducking = false;
     private volatile boolean failed = false;
-    private final List<String[]> pending = new ArrayList<>();
+    private final PendingSpeech pending = new PendingSpeech();
     private UtteranceCallback callback;
     private EngineFailure failureHandler;
     private int counter = 0;
@@ -81,8 +81,13 @@ public final class Speech {
                     @Override public void onError(String id, int errorCode) { engineFailed("the engine reported error " + errorCode); if (callback != null) main.post(() -> callback.onDone(id)); }
                 });
                 applyVoice();
-                for (String[] p : pending) speakRaw(p[0], "1".equals(p[1]), null);
-                pending.clear();
+                // Phrases that arrived while the engine was down: the stale ones are dropped
+                // rather than spoken late in a burst, and the user hears that speech is back.
+                PendingSpeech.Drain back = pending.drain(android.os.SystemClock.uptimeMillis());
+                // Said first, and it flushes: the backlog that follows is what the user is
+                // waiting for, and it should not have to queue behind a phrase about itself.
+                if (back.dropped) speakDirectAndroidTts(ctx.getString(R.string.speech_back));
+                for (PendingSpeech.Entry e : back.speak) speakRaw(e.text, e.interrupt, null);
                 if (onReady != null) onReady.run();
             } else {
                 failed = true;
@@ -427,13 +432,10 @@ public final class Speech {
 
     private void speakRaw(String text, boolean interrupt, String utteranceId) {
         if (synthActive) { speakWithSynth(text, interrupt, utteranceId); return; }
-        if (!ready) {
-            if (interrupt) pending.clear();
-            pending.add(new String[]{text, interrupt ? "1" : "0"});
-            return;
-        }
-        if (restarting) {
-            // The engine is being replaced; a phrase queued now would land on the dead one.
+        if (!ready || restarting) {
+            // The engine is starting or being replaced. Nothing goes to the dead one; the phrase
+            // waits, with its time, so a restart cannot dump a pile of old phrases on the user.
+            pending.add(text, interrupt, android.os.SystemClock.uptimeMillis());
             return;
         }
         Bundle params = new Bundle();

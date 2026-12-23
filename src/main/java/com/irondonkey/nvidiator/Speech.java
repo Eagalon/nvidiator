@@ -361,7 +361,7 @@ public final class Speech {
         try {
             if (now - lastSynthWarning > 60000) {
                 lastSynthWarning = now;
-                tts.speak("The chosen voice had a problem: " + reason + ". Using the phone voice for this phrase. The chosen voice stays selected.",
+                tts.speak(ctx.getString(R.string.voice_problem_fmt, reason),
                         TextToSpeech.QUEUE_ADD, params, "u" + (counter++));
             }
             tts.speak(text, TextToSpeech.QUEUE_ADD, params, "u" + (counter++));

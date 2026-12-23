@@ -451,7 +451,7 @@ public class WxFormActivity extends Activity {
             Log.e(TAG, "form render", e);
             try {
                 NvidiatorService s = NvidiatorService.get();
-                if (s != null) s.speak("This dialog could not be shown", true);
+                if (s != null) s.speak(getString(R.string.wx_dialog_failed), true);
             } catch (Throwable ignored) {}
             finish();
         }
@@ -618,7 +618,7 @@ public class WxFormActivity extends Activity {
                         List<String> curOpts = choiceOptions.get(i);
                         if (curOpts == null || curOpts.isEmpty()) {
                             NvidiatorService svc = NvidiatorService.get();
-                            if (svc != null) svc.speak("No options available", true);
+                            if (svc != null) svc.speak(getString(R.string.wx_no_options), true);
                             return;
                         }
                         int curSel = choiceSelections.containsKey(i) ? choiceSelections.get(i) : 0;

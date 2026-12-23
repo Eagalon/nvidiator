@@ -293,7 +293,8 @@ public class NvidiatorService extends AccessibilityService {
                     Sounds.play("error");
                     String why = NvdaPy.error();
                     Log.e(TAG, "NVDA core did not start: " + why);
-                    speak("Nvidiator could not start its Python part. Reason: " + (why == null ? "unknown" : why), false);
+                    speak(getString(R.string.core_start_failed_fmt,
+                            why == null ? getString(R.string.core_start_unknown) : why), false);
                 }
             });
         });
@@ -609,10 +610,10 @@ public class NvidiatorService extends AccessibilityService {
             nodeActionIdx = (nodeActionIdx - 1 < -1) ? n - 1 : nodeActionIdx - 1;
         }
         if (nodeActionIdx < 0) {
-            speak("Default", true);
+            speak(getString(R.string.actions_default), true);
         } else {
             CharSequence lbl = nodeActions.get(nodeActionIdx).getLabel();
-            speak(lbl != null ? lbl.toString() : "Action", true);
+            speak(lbl != null ? lbl.toString() : getString(R.string.actions_action), true);
         }
         return true;
     }
@@ -1815,10 +1816,10 @@ public class NvidiatorService extends AccessibilityService {
      *  run Uninstall, Add to Home screen, Reply, Forward, etc. with normal working double-tap. */
     private void openNodeActionsMenu() {
         AccessibilityNodeInfo target = Nodes.live(navigator);
-        if (target == null) { speak("No item focused", true); return; }
+        if (target == null) { speak(getString(R.string.actions_none_focused), true); return; }
         refreshNodeActions(target);
         if (nodeActions.isEmpty()) {
-            speak("No actions available for this item", true);
+            speak(getString(R.string.actions_none_available), true);
             return;
         }
         final AccessibilityNodeInfo nodeRef = target;
@@ -1832,7 +1833,7 @@ public class NvidiatorService extends AccessibilityService {
             try {
                 android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(
                         new android.view.ContextThemeWrapper(this, android.R.style.Theme_DeviceDefault_Dialog_Alert))
-                        .setTitle("Actions")
+                        .setTitle(R.string.actions_title)
                         .setItems(labels, (d, which) -> {
                             int aid = acts.get(which).getId();
                             main.postDelayed(() -> {
@@ -1854,7 +1855,7 @@ public class NvidiatorService extends AccessibilityService {
                 dlg.show();
             } catch (Throwable t) {
                 Log.w(TAG, "openNodeActionsMenu", t);
-                speak("Could not open actions menu", true);
+                speak(getString(R.string.actions_open_failed), true);
             }
         });
     }
@@ -5342,7 +5343,9 @@ public class NvidiatorService extends AccessibilityService {
                 android.os.Vibrator v = (android.os.Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
                 if (v != null) v.vibrate(40);
             } catch (Throwable ignored) { }
-            speak("Slider. Drag to choose, lift to set. Now " + (sdPct >= 0 ? sdPct + " percent" : ""), true);
+            speak(sdPct >= 0
+                    ? getString(R.string.slider_now_fmt, getString(R.string.slider_percent_fmt, sdPct))
+                    : getString(R.string.slider_hint), true);
         } catch (Throwable t) {
             Log.w(TAG, "sliderLongPress", t);
         }
@@ -5374,13 +5377,13 @@ public class NvidiatorService extends AccessibilityService {
         sliderDragging = false;
         final AccessibilityNodeInfo n = sdNode;
         sdNode = null;
-        if (!apply || n == null) { speak("Cancelled", true); return; }
+        if (!apply || n == null) { speak(getString(R.string.slider_cancelled), true); return; }
         try {
             int pct = sliderPercentAt(x, y);
             if (!n.refresh()) return;
             AccessibilityNodeInfo.RangeInfo ri = n.getRangeInfo();
             if (ri == null || !Nodes.hasAction(n, AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS)) {
-                speak("This slider cannot be set by dragging. Swipe up or down instead.", true);
+                speak(getString(R.string.slider_cannot_drag), true);
                 return;
             }
             double v = ri.getMin() + (ri.getMax() - ri.getMin()) * pct / 100.0;
@@ -5388,7 +5391,7 @@ public class NvidiatorService extends AccessibilityService {
             Bundle b = new Bundle();
             b.putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, (float) v);
             boolean ok = n.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.getId(), b);
-            if (!ok) { speak("The slider did not accept the value", true); return; }
+            if (!ok) { speak(getString(R.string.slider_rejected), true); return; }
             main.postDelayed(() -> speakRangeValue(n, true), 250);
         } catch (Throwable t) {
             Log.w(TAG, "sliderEnd", t);

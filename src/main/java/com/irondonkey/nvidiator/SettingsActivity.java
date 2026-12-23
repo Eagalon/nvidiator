@@ -732,7 +732,7 @@ public class SettingsActivity extends Activity {
         final CheckBox whole = new CheckBox(this);
         whole.setText("Only whole words");
         box.addView(from); box.addView(to); box.addView(whole);
-        new android.app.AlertDialog.Builder(this).setTitle("Add a word to the speech dictionary").setView(box)
+        new android.app.AlertDialog.Builder(this).setTitle(R.string.dict_add_title).setView(box)
                 .setPositiveButton("Add", (d, w) -> new Thread(() -> {
                     String msg;
                     try {
@@ -759,11 +759,11 @@ public class SettingsActivity extends Activity {
                 }
             } catch (Throwable ignored) { }
             runOnUiThread(() -> {
-                if (rows.isEmpty()) { Ui.speak("The speech dictionary is empty."); return; }
-                new android.app.AlertDialog.Builder(this).setTitle("Tap a word to remove it")
+                if (rows.isEmpty()) { Ui.speak(getString(R.string.dict_empty)); return; }
+                new android.app.AlertDialog.Builder(this).setTitle(R.string.dict_remove_title)
                         .setItems(rows.toArray(new String[0]), (d, which) -> new Thread(() -> {
                             try { NvdaPy.userDictionary("remove", String.valueOf(which), "", false); } catch (Throwable ignored) { }
-                            runOnUiThread(() -> Ui.speak("Removed."));
+                            runOnUiThread(() -> Ui.speak(getString(R.string.dict_removed)));
                         }).start())
                         .setNegativeButton("Close", null).show();
             });

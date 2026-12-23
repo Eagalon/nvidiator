@@ -10,7 +10,8 @@
 //   in the NVDA folder). Each of these fails on the code before its fix.
 // - New-code tests, for rules that did not exist before they were written: gestureAvailability
 //   (which gestures a phone can send), gestureGroups, gestureReset, keyMap and the menu check
-//   inside it (grouping, per-command reset, conflicts, rebindable keys). These cannot fail on an
+//   inside it (grouping, per-command reset, conflicts, rebindable keys), and directBootVoice
+//   (which voice speaks before the first unlock). These cannot fail on an
 //   older tree, because the code they test is not there; they are not regression tests and should
 //   not be read as evidence that something used to be broken.
 package com.irondonkey.nvidiator;
@@ -45,6 +46,7 @@ public class DecisionTests {
 		tickWord();
 		historyTrim();
 		pendingSpeech();
+		directBootVoice();
 		System.out.println(fails + " failed");
 		System.exit(fails == 0 ? 0 : 1);
 	}
@@ -574,5 +576,42 @@ public class DecisionTests {
 		// Idle Python: post and wait a short, bounded time so a normal exit saves cleanly.
 		check("idle Python is given a bounded wait", ShutdownPolicy.decide(false, false), ShutdownPolicy.Action.WAIT);
 		check("the wait is short", ShutdownPolicy.WAIT_MS <= 500L, true);
+	}
+
+	static void directBootVoice() {
+		// A phrase that arrives before the phone's engine has answered is held, not sent: an
+		// engine that is still starting answers ERROR to speak(), and the old code read that as
+		// a dead engine on the first phrase the reader ever spoke.
+		DirectBootVoice v = new DirectBootVoice();
+		check("the first phrase waits for the engine", v.phrase("one"), DirectBootVoice.Voice.HOLD);
+		check("and so does the next", v.phrase("two"), DirectBootVoice.Voice.HOLD);
+		check("nothing is sent before the answer", v.phoneReady(), false);
+		check("the engine answers", v.phoneInit(true), DirectBootVoice.Voice.PHONE);
+		check("the held phrases come back in order", String.join("|", v.takeHeld()), "one|two");
+		check("and nothing is left behind", v.takeHeld().size(), 0);
+		check("a later phrase goes straight to the engine", v.phrase("three"), DirectBootVoice.Voice.PHONE);
+
+		// The engine cannot start before the unlock: what it was holding goes to the bundled
+		// voice, and later phrases go there directly instead of waiting again.
+		DirectBootVoice locked = new DirectBootVoice();
+		locked.phrase("hello");
+		check("a refused start hands the phrases over", locked.phoneInit(false), DirectBootVoice.Voice.ESPEAK);
+		check("with the phrase it was holding", String.join("|", locked.takeHeld()), "hello");
+		check("later phrases do not go back to it", locked.phrase("again"), DirectBootVoice.Voice.ESPEAK);
+
+		// An engine that answers and then refuses a phrase is dead, and stays dead.
+		DirectBootVoice refused = new DirectBootVoice();
+		refused.phoneInit(true);
+		refused.phoneRefused();
+		check("a refused phrase rules the engine out", refused.phrase("next"), DirectBootVoice.Voice.ESPEAK);
+
+		// A bundled-voice failure is a verdict only when the Python core could have answered:
+		// before the unlock the module cannot be imported, and that says nothing about eSpeak.
+		check("a failure with no core is not final", DirectBootVoice.bundledVoiceRuledOut(false), false);
+		check("a failure with the core up is final", DirectBootVoice.bundledVoiceRuledOut(true), true);
+
+		// The full reader is back: the boot voices are forgotten and the next phrase starts over.
+		v.reset();
+		check("after a reset the first phrase waits again", v.phrase("later"), DirectBootVoice.Voice.HOLD);
 	}
 }

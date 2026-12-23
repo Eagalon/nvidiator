@@ -42,6 +42,7 @@ public class DecisionTests {
 		shutdownPolicy();
 		sleepList();
 		voiceFallback();
+		tickWord();
 		System.out.println(fails + " failed");
 		System.exit(fails == 0 ? 0 : 1);
 	}
@@ -461,6 +462,29 @@ public class DecisionTests {
 		// No chosen engine (the phone's own): a failure is not a fallback, and says nothing.
 		VoiceFallback plain = new VoiceFallback();
 		check("no chosen voice means nothing to fall back from", plain.fellBack(), false);
+	}
+
+	static void tickWord() {
+		// The words an icon actually carries.
+		check("sent", TickWord.from("Sent"), "sent");
+		check("delivered", TickWord.from("Delivered"), "delivered");
+		check("read", TickWord.from("Read"), "read");
+		check("seen means read", TickWord.from("Seen"), "read");
+		check("played", TickWord.from("Played"), "played");
+		check("not sent", TickWord.from("Not sent"), "not sent");
+		check("failed means not sent", TickWord.from("Failed"), "not sent");
+		check("a description with a full stop still counts", TickWord.from("Read."), "read");
+		// The bug: a word that merely contains the status is not the status.
+		check("consent is not sent", TickWord.from("Consent"), "");
+		check("consent as a word in a sentence is not sent", TickWord.from("I consent"), "");
+		check("already read is not a read tick", TickWord.from("already read"), "");
+		check("unread is not read", TickWord.from("Unread"), "");
+		check("sending is not sent", TickWord.from("Sending"), "pending");
+		check("nothing at all", TickWord.from(""), "");
+		check("no description", TickWord.from(null), "");
+		// A description that names the status among other words is not a tick either: a missing
+		// word is quieter than a wrong one.
+		check("a sentence about delivery is not a tick", TickWord.from("Message delivered"), "");
 	}
 
 	static void shutdownPolicy() {

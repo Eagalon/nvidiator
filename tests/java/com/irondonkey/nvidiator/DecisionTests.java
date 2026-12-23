@@ -40,6 +40,7 @@ public class DecisionTests {
 		brailleLayout();
 		restartGesture();
 		shutdownPolicy();
+		sleepList();
 		System.out.println(fails + " failed");
 		System.exit(fails == 0 ? 0 : 1);
 	}
@@ -417,6 +418,27 @@ public class DecisionTests {
 		RestartGesture edge = new RestartGesture();
 		check("the window includes its edge",
 			edge.swipe(0) || edge.swipe(1000) || edge.swipe(2000) || edge.swipe(3000), true);
+	}
+
+	static void sleepList() {
+		// Nothing put to sleep: no app is silent.
+		java.util.Set<String> none = new java.util.LinkedHashSet<>();
+		check("an empty sleep list silences nothing", SleepList.sleepsIn(none, "com.example"), false);
+		// Toggling on adds, toggling again removes, and the caller's set is not touched.
+		java.util.Set<String> on = SleepList.withToggled(none, "com.example");
+		check("toggling an app on puts it in the list", SleepList.sleepsIn(on, "com.example"), true);
+		check("toggling does not change the list it was given", none.isEmpty(), true);
+		java.util.Set<String> off = SleepList.withToggled(on, "com.example");
+		check("toggling it again takes it out", SleepList.sleepsIn(off, "com.example"), false);
+		// Two apps, one removed: the other keeps sleeping.
+		java.util.Set<String> two = SleepList.withToggled(on, "com.other");
+		java.util.Set<String> one = SleepList.withToggled(two, "com.example");
+		check("removing one app leaves the other asleep", SleepList.sleepsIn(one, "com.other"), true);
+		check("and the removed one is awake", SleepList.sleepsIn(one, "com.example"), false);
+		// A missing or empty package name never silences anything.
+		check("no package is not asleep", SleepList.sleepsIn(on, ""), false);
+		check("a null package is not asleep", SleepList.sleepsIn(on, null), false);
+		check("toggling a null package changes nothing", SleepList.withToggled(on, null).size(), 1);
 	}
 
 	static void shutdownPolicy() {

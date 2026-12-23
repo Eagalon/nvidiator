@@ -59,6 +59,7 @@ public final class Prefs {
     public static final String AUTO_UPDATE_ADDONS = "autoUpdateAddons"; // add-on updates install themselves at start
     public static final String GAMING_MODE = "gamingMode";              // go quiet in the apps marked as games
     public static final String GAMES = "gamesList";                     // package names of the user's games
+    public static final String SLEEPING_APPS = "sleepingApps";           // package names the user put to sleep (NVDA sleep mode)
     public static final String BRAILLE_CONTRACTED = "brailleContracted"; // braille keyboard: contracted input, not computer braille
 
     private Prefs() {}
@@ -68,6 +69,12 @@ public final class Prefs {
     /** True when the braille keyboard translates words with liblouis instead of typing computer
      *  braille, where a cell is the character it is. */
     public static boolean brailleContracted(Context c) { return b(c, BRAILLE_CONTRACTED, false); }
+
+    /** The apps the user put to sleep, as a copy the caller may edit and save back. */
+    public static java.util.Set<String> sleepingApps(Context c) {
+        java.util.Set<String> s = get(c).getStringSet(SLEEPING_APPS, null);
+        return new java.util.LinkedHashSet<>(s == null ? new java.util.LinkedHashSet<>() : s);
+    }
 
     /** The apps marked as games, as a copy the caller may edit and save back. */
     public static java.util.Set<String> games(Context c) {

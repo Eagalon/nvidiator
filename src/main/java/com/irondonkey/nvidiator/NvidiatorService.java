@@ -141,6 +141,8 @@ public class NvidiatorService extends AccessibilityService {
         instance = this;
         Sounds.init(this);
         SpeechHistory.init(this);
+        // Sleep mode is a preference now, not a memory: load it before anything can speak.
+        loadSleepingApps();
         syncFormatting();
         AccessibilityServiceInfo info = getServiceInfo();
         if (info != null && Build.VERSION.SDK_INT >= 34) {
@@ -1975,6 +1977,17 @@ public class NvidiatorService extends AccessibilityService {
     }
 
     private final java.util.Set<String> sleepingApps = new java.util.HashSet<>();
+
+    /** Reads the apps the user put to sleep out of the preferences. Called at start and again
+     *  when the device is unlocked, because before the first unlock /data is still encrypted
+     *  and the real preferences cannot be read. */
+    private void loadSleepingApps() {
+        try {
+            java.util.Set<String> saved = Prefs.sleepingApps(this);
+            sleepingApps.clear();
+            sleepingApps.addAll(saved);
+        } catch (Throwable t) { Log.w(TAG, "sleeping apps", t); }
+    }
     private String activePkg = "";
     private String lastAnnouncedWinTitle = "";
     private String lastAnnouncedWinPkg = "";
@@ -1996,15 +2009,20 @@ public class NvidiatorService extends AccessibilityService {
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root != null && root.getPackageName() != null) pkg = root.getPackageName().toString();
         if (pkg == null || pkg.isEmpty() || pkg.equals(getPackageName())) return;
-        boolean on = !sleepingApps.contains(pkg);
-        if (on) sleepingApps.add(pkg); else sleepingApps.remove(pkg);
+        boolean on = !SleepList.sleepsIn(sleepingApps, pkg);
+        java.util.Set<String> next = SleepList.withToggled(sleepingApps, pkg);
+        sleepingApps.clear();
+        sleepingApps.addAll(next);
+        // Written now, not at exit: the process can be killed at any moment, and a sleep list
+        // that comes back empty at the next start is the bug this replaces.
+        Prefs.get(this).edit().putStringSet(Prefs.SLEEPING_APPS, new java.util.HashSet<>(next)).apply();
         activePkg = pkg;
         applyTouchExploration();
         speakDirect(m(on ? "sleepOn" : "sleepOff", on ? "Sleep mode on" : "Sleep mode off"), true);
     }
 
     private boolean sleeping() {
-        if (!sleepingApps.isEmpty() && sleepingApps.contains(activePkg)) return true;
+        if (SleepList.sleepsIn(sleepingApps, activePkg)) return true;
         // Gaming mode never silences speech feedback; it only suspends touch exploration and gestures.
         return false;
     }
@@ -2029,7 +2047,7 @@ public class NvidiatorService extends AccessibilityService {
             AccessibilityServiceInfo info = getServiceInfo();
             if (info == null) return;
             boolean inGame = gameQuiet && !inEditField && !inAlertDialog;
-            boolean inSleep = !sleepingApps.isEmpty() && sleepingApps.contains(activePkg);
+            boolean inSleep = SleepList.sleepsIn(sleepingApps, activePkg);
             boolean explore = !inGame && !inSleep;
             int flags = info.flags;
             if (Build.VERSION.SDK_INT >= 30) {
@@ -4830,6 +4848,9 @@ public class NvidiatorService extends AccessibilityService {
                     // so it answers immediately, not only on the next settings change.
                     speech.start(this::onSpeechReady);
                     reloadSettings();
+                    // The real preferences are readable now: the sleep list loaded at start was
+                    // empty if the phone was still locked then.
+                    loadSleepingApps();
                     pyThread.execute(() -> {
                         // Add-ons that were skipped at the lock screen load now. They were
                         // not turned off, so they come back with their saved settings.

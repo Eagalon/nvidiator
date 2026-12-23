@@ -95,7 +95,18 @@ final class Addons {
             });
     private static final ScriptGate gate = new ScriptGate();
     /** How long the caller waits for a script's answer before treating the script as stuck. */
-    static final long SCRIPT_WAIT_MS = 2000;
+    static final long SCRIPT_WAIT_MS = ScriptGate.FULL_WAIT_MS;
+
+    /** Told when add-on commands pause because a script is stuck, and when they come back, so
+     *  the reader can say so: the pause used to be a log line and nothing else. */
+    interface Listener {
+        void onAddonsPaused();
+        void onAddonsResumed();
+    }
+
+    private static volatile Listener listener;
+
+    static void setListener(Listener l) { listener = l; }
 
     /** Runs the add-on script bound to an NVDA gesture identifier such as "ts:2finger_double_tap".
      *
@@ -106,20 +117,29 @@ final class Addons {
      *  short wait and then nothing. */
     static GestureResult gesture(String identifier, String displayName) {
         if (!started) return new GestureResult(false, null, null);
-        if (gate.begin() == ScriptGate.Dispatch.SKIP_STUCK) return new GestureResult(false, null, null);
+        ScriptGate.Dispatch dispatch = gate.begin(android.os.SystemClock.uptimeMillis());
+        if (dispatch != ScriptGate.Dispatch.RUN) return new GestureResult(false, null, null);
         java.util.concurrent.Future<GestureResult> answer = scripts.submit(() -> {
             try { return gestureNow(identifier, displayName); }
-            finally { gate.finished(); }
+            finally {
+                if (gate.finished(android.os.SystemClock.uptimeMillis())) {
+                    Listener l = listener;
+                    if (l != null) l.onAddonsResumed();
+                }
+            }
         });
         try {
-            return answer.get(SCRIPT_WAIT_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
+            return answer.get(gate.waitBudget(), java.util.concurrent.TimeUnit.MILLISECONDS);
         } catch (java.util.concurrent.TimeoutException e) {
             if (answer.isDone()) {
                 // It finished as the wait expired: take the answer rather than call it stuck.
                 try { return answer.get(); } catch (Throwable ignored) { return new GestureResult(false, null, null); }
             }
-            gate.timedOut();
-            Log.w(TAG, "add-on script for " + identifier + " did not return in " + SCRIPT_WAIT_MS + " ms; add-on commands are paused until it does");
+            if (gate.timedOut()) {
+                Listener l = listener;
+                if (l != null) l.onAddonsPaused();
+            }
+            Log.w(TAG, "add-on script for " + identifier + " did not return in time; add-on commands are paused until it does");
             return new GestureResult(false, null, null);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

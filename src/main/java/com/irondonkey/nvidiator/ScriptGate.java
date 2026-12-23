@@ -20,27 +20,62 @@ final class ScriptGate {
 		RUN,
 		/** A previous script is stuck: do not dispatch, and do not wait. */
 		SKIP_STUCK,
+		/** A script is still running: do not queue behind it and do not wait for it. */
+		SKIP_BUSY,
 	}
+
+	/** The longest a gesture ever waits for a script whose last answer was quick. */
+	static final long FULL_WAIT_MS = 2000;
+	/** The wait for a script whose last answer was slow: it gets a chance, not two seconds. */
+	static final long SLOW_WAIT_MS = 250;
+	/** An answer that took no longer than this counts as quick. */
+	static final long QUICK_MS = 300;
 
 	private boolean running;
 	private boolean stuck;
+	private long lastAnswerMs = -1;
+	private long startedAt;
 
-	/** Call before dispatching. */
-	synchronized Dispatch begin() {
+	/** Call before dispatching, at {@code now} on any monotonic clock. */
+	synchronized Dispatch begin(long now) {
 		if (stuck) return Dispatch.SKIP_STUCK;
+		// A script that is still running gets no queue: the gesture would wait behind it, time
+		// out, and mark a working add-on as stuck. It is skipped instead, and the reader's own
+		// command runs.
+		if (running) return Dispatch.SKIP_BUSY;
 		running = true;
+		startedAt = now;
 		return Dispatch.RUN;
 	}
 
-	/** The script returned (or failed): scripts are allowed again. */
-	synchronized void finished() {
+	/** The script returned (or failed) at {@code now}: scripts are allowed again. Returns true
+	 *  when scripts had been paused, which is when the user should hear that they are back. */
+	synchronized boolean finished(long now) {
 		running = false;
+		lastAnswerMs = now - startedAt;
+		boolean wasStuck = stuck;
 		stuck = false;
+		return wasStuck;
 	}
 
-	/** The wait timed out: treat the script as stuck until it returns. */
-	synchronized void timedOut() {
+	/** The wait timed out: treat the script as stuck until it returns. Returns true the first
+	 *  time, which is when the user should be told that add-on commands are paused. */
+	synchronized boolean timedOut() {
+		if (stuck) return false;
 		stuck = true;
+		return true;
+	}
+
+	/** How long to wait for this gesture's answer. A script whose last answer was quick gets the
+	 *  full wait; one that was already slow gets a short one, so a working but heavy add-on costs
+	 *  the reader a quarter of a second instead of two. */
+	synchronized long waitBudget() {
+		if (lastAnswerMs < 0 || lastAnswerMs <= QUICK_MS) return FULL_WAIT_MS;
+		return SLOW_WAIT_MS;
+	}
+
+	synchronized long lastAnswerMs() {
+		return lastAnswerMs;
 	}
 
 	synchronized boolean isRunning() {

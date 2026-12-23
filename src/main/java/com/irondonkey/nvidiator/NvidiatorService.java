@@ -146,6 +146,16 @@ public class NvidiatorService extends AccessibilityService {
         instance = this;
         Sounds.init(this);
         SpeechHistory.init(this);
+        // Add-on commands can pause when a script will not return, and they come back on their
+        // own when it does. Both used to be a log line; the user hears them now.
+        Addons.setListener(new Addons.Listener() {
+            @Override public void onAddonsPaused() {
+                main.post(() -> speakDirect(getString(R.string.addons_paused), true));
+            }
+            @Override public void onAddonsResumed() {
+                main.post(() -> speakDirect(getString(R.string.addons_resumed), true));
+            }
+        });
         // Sleep mode is a preference now, not a memory: load it before anything can speak.
         loadSleepingApps();
         syncFormatting();

@@ -211,24 +211,41 @@ public class DecisionTests {
 
 	private static void scriptGate() {
 		ScriptGate g = new ScriptGate();
-		check("first dispatch runs", g.begin(), ScriptGate.Dispatch.RUN);
+		check("first dispatch runs", g.begin(0), ScriptGate.Dispatch.RUN);
 		check("running while the script runs", g.isRunning(), true);
-		g.finished();
+		check("a gesture while one is running does not queue behind it",
+			g.begin(10), ScriptGate.Dispatch.SKIP_BUSY);
+		g.finished(120);
 		check("not running after it returns", g.isRunning(), false);
-		check("the next dispatch runs", g.begin(), ScriptGate.Dispatch.RUN);
-		g.finished();
+		check("the next dispatch runs", g.begin(200), ScriptGate.Dispatch.RUN);
+		g.finished(260);
 
 		// A script that never returns must stop being dispatched, not queue up behind itself.
 		ScriptGate stuck = new ScriptGate();
-		check("dispatch runs", stuck.begin(), ScriptGate.Dispatch.RUN);
-		stuck.timedOut();
+		check("dispatch runs", stuck.begin(0), ScriptGate.Dispatch.RUN);
+		check("the timeout pauses add-on commands once", stuck.timedOut(), true);
 		check("marked stuck", stuck.isStuck(), true);
-		check("a gesture while stuck does not dispatch", stuck.begin(), ScriptGate.Dispatch.SKIP_STUCK);
-		check("and again", stuck.begin(), ScriptGate.Dispatch.SKIP_STUCK);
-		// When the stuck script finally returns, the add-on gets another chance.
-		stuck.finished();
+		check("a second timeout says nothing more", stuck.timedOut(), false);
+		check("a gesture while stuck does not dispatch", stuck.begin(10), ScriptGate.Dispatch.SKIP_STUCK);
+		check("and again", stuck.begin(20), ScriptGate.Dispatch.SKIP_STUCK);
+		// When the stuck script finally returns, the add-on gets another chance and the user is
+		// told add-on commands are back.
+		check("recovery is announced once", stuck.finished(30), true);
 		check("no longer stuck", stuck.isStuck(), false);
-		check("dispatch runs again after recovery", stuck.begin(), ScriptGate.Dispatch.RUN);
+		check("dispatch runs again after recovery", stuck.begin(40), ScriptGate.Dispatch.RUN);
+		check("and a normal finish is not announced", stuck.finished(45), false);
+
+		// A quick script keeps the full wait; a slow one gets a short chance instead of two
+		// seconds, so a heavy but working add-on does not cost the reader a stall per gesture.
+		ScriptGate budget = new ScriptGate();
+		check("no history: the full wait", budget.waitBudget(), ScriptGate.FULL_WAIT_MS);
+		budget.begin(0);
+		budget.finished(80);
+		check("a quick answer keeps the full wait", budget.waitBudget(), ScriptGate.FULL_WAIT_MS);
+		budget.begin(100);
+		budget.finished(100 + ScriptGate.FULL_WAIT_MS);
+		check("a slow answer shortens the next wait", budget.waitBudget(), ScriptGate.SLOW_WAIT_MS);
+		check("the short wait is short", ScriptGate.SLOW_WAIT_MS < ScriptGate.FULL_WAIT_MS, true);
 	}
 
 	private static void inboxPolicy() {

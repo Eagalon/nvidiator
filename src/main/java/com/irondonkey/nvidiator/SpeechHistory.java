@@ -23,22 +23,50 @@ public final class SpeechHistory {
     private static final List<Listener> listeners = new ArrayList<>();
     private static File file;
 
+    /** Every phrase used to open, write and close this file on the thread that was speaking, so
+     *  every keystroke paid for a disk write. One background thread does the writing now, in the
+     *  order the phrases were spoken, and nothing waits for it. */
+    private static final java.util.concurrent.ExecutorService writer =
+            java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+                Thread t = new Thread(r, "speech-history");
+                t.setDaemon(true);
+                return t;
+            });
+
     private SpeechHistory() {}
 
-    /** Loads the saved history; called once when the screen reader starts. */
+    /** Loads the saved history, keeping only the newest MAX lines, and rewrites the file trimmed:
+     *  called once when the screen reader starts. The file used to grow for as long as the reader
+     *  was installed, and every start read all of it. */
     public static synchronized void init(Context c) {
         if (file != null || c == null) return;
         file = new File(c.getApplicationContext().getFilesDir(), "speechHistory.txt");
         if (!file.isFile()) return;
+        List<String> all = new ArrayList<>();
         try (BufferedReader r = new BufferedReader(
                 new InputStreamReader(new FileInputStream(file), "UTF-8"))) {
             String line;
-            while ((line = r.readLine()) != null) {
-                if (!line.isEmpty()) lines.add(line);
-            }
-            while (lines.size() > MAX) lines.remove(0);
+            while ((line = r.readLine()) != null) all.add(line);
         } catch (Throwable ignored) {
         }
+        List<String> kept = HistoryTrim.keepLast(all, MAX);
+        lines.addAll(kept);
+        if (kept.size() != all.size()) rewrite(kept);
+    }
+
+    /** Writes the given lines over the history file, on the writer thread. */
+    private static void rewrite(final List<String> kept) {
+        writer.execute(() -> {
+            if (file == null) return;
+            try (OutputStreamWriter w = new OutputStreamWriter(
+                    new FileOutputStream(file, false), "UTF-8")) {
+                for (String line : kept) {
+                    w.write(line);
+                    w.write("\n");
+                }
+            } catch (Throwable ignored) {
+            }
+        });
     }
 
     public static synchronized void add(String text) {
@@ -53,20 +81,19 @@ public final class SpeechHistory {
 
     public static synchronized void clear() {
         lines.clear();
-        if (file != null) {
-            try { new FileOutputStream(file).close(); } catch (Throwable ignored) {
-            }
-        }
+        rewrite(new ArrayList<>());
     }
 
-    private static void appendToFile(String text) {
+    private static void appendToFile(final String text) {
         if (file == null) return;
-        try (OutputStreamWriter w = new OutputStreamWriter(
-                new FileOutputStream(file, true), "UTF-8")) {
-            w.write(text);
-            w.write("\n");
-        } catch (Throwable ignored) {
-        }
+        writer.execute(() -> {
+            try (OutputStreamWriter w = new OutputStreamWriter(
+                    new FileOutputStream(file, true), "UTF-8")) {
+                w.write(text);
+                w.write("\n");
+            } catch (Throwable ignored) {
+            }
+        });
     }
 
     public static synchronized void addListener(Listener l) { listeners.add(l); }

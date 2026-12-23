@@ -43,6 +43,7 @@ public class DecisionTests {
 		sleepList();
 		voiceFallback();
 		tickWord();
+		historyTrim();
 		System.out.println(fails + " failed");
 		System.exit(fails == 0 ? 0 : 1);
 	}
@@ -485,6 +486,24 @@ public class DecisionTests {
 		// A description that names the status among other words is not a tick either: a missing
 		// word is quieter than a wrong one.
 		check("a sentence about delivery is not a tick", TickWord.from("Message delivered"), "");
+	}
+
+	static void historyTrim() {
+		// A file that has been growing since the reader was installed keeps only the newest lines,
+		// oldest first, and drops the blank ones.
+		java.util.List<String> many = new java.util.ArrayList<>();
+		for (int i = 0; i < 1200; i++) many.add("line " + i);
+		java.util.List<String> kept = HistoryTrim.keepLast(many, 500);
+		check("only the newest lines are kept", kept.size(), 500);
+		check("the newest line is last", kept.get(499), "line 1199");
+		check("the oldest kept line is the 500th from the end", kept.get(0), "line 700");
+		// Nothing to trim: everything survives, in order.
+		java.util.List<String> few = java.util.Arrays.asList("one", "", "two", null, "three");
+		check("a short history keeps its lines and loses the blanks",
+			HistoryTrim.keepLast(few, 500), java.util.Arrays.asList("one", "two", "three"));
+		check("an empty history", HistoryTrim.keepLast(new java.util.ArrayList<>(), 500).size(), 0);
+		check("no history at all", HistoryTrim.keepLast(null, 500).size(), 0);
+		check("a cap of nothing keeps nothing", HistoryTrim.keepLast(few, 0).size(), 0);
 	}
 
 	static void shutdownPolicy() {

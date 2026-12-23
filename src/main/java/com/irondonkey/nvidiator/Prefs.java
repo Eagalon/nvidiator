@@ -64,7 +64,12 @@ public final class Prefs {
 
     private Prefs() {}
 
-    public static boolean autoUpdateAddons(Context c) { return b(c, AUTO_UPDATE_ADDONS, true); }
+    /** Add-on updates install themselves only if the user asked for it. This used to default to
+     *  on, which meant an update could install and run before the reader had said anything, in a
+     *  process that holds an accessibility service, all files access and the clipboard. The
+     *  bundles are hash-checked against the catalogue, so this was never a hole in the checking;
+     *  it was the user never being asked. */
+    public static boolean autoUpdateAddons(Context c) { return b(c, AUTO_UPDATE_ADDONS, false); }
     public static boolean gamingMode(Context c) { return b(c, GAMING_MODE, false); }
     /** True when the braille keyboard translates words with liblouis instead of typing computer
      *  braille, where a cell is the character it is. */

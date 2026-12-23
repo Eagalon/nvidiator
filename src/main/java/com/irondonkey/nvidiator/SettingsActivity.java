@@ -263,7 +263,7 @@ public class SettingsActivity extends Activity {
 
         // Add-ons (our addition)
         col = section(getString(R.string.addons_heading));
-        check(col, getString(R.string.settings_auto_updates), Prefs.AUTO_UPDATE_ADDONS, true);
+        check(col, getString(R.string.settings_auto_updates), Prefs.AUTO_UPDATE_ADDONS, false);
         Ui.button(this, col, getString(R.string.permissions_title), v -> startActivity(new Intent(this, PermissionsActivity.class)));
         // Optional: the NVDA folder in the file manager needs All files access. Offered here,
         // never asked for at start.

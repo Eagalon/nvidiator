@@ -41,6 +41,7 @@ public class DecisionTests {
 		restartGesture();
 		shutdownPolicy();
 		sleepList();
+		voiceFallback();
 		System.out.println(fails + " failed");
 		System.exit(fails == 0 ? 0 : 1);
 	}
@@ -439,6 +440,27 @@ public class DecisionTests {
 		check("no package is not asleep", SleepList.sleepsIn(on, ""), false);
 		check("a null package is not asleep", SleepList.sleepsIn(on, null), false);
 		check("toggling a null package changes nothing", SleepList.withToggled(on, null).size(), 1);
+	}
+
+	static void voiceFallback() {
+		// The user chose a voice; it dies. The choice is kept, the session falls back, and the
+		// user hears about it exactly once.
+		VoiceFallback v = new VoiceFallback();
+		v.chose("com.example.speaker");
+		check("the choice is remembered", v.preferred(), "com.example.speaker");
+		check("nothing has fallen back yet", v.usingFallback(), false);
+		check("the first failure is announced", v.fellBack(), true);
+		check("the session is on the fallback now", v.usingFallback(), true);
+		check("the second failure is not announced again", v.fellBack(), false);
+		check("the choice is still the user's", v.preferred(), "com.example.speaker");
+		// The engine answered: this session is not a fallback any more, but the choice stands,
+		// so the next start tries it again.
+		v.healthy();
+		check("a healthy engine ends the fallback", v.usingFallback(), false);
+		check("the choice survives a healthy engine", v.preferred(), "com.example.speaker");
+		// No chosen engine (the phone's own): a failure is not a fallback, and says nothing.
+		VoiceFallback plain = new VoiceFallback();
+		check("no chosen voice means nothing to fall back from", plain.fellBack(), false);
 	}
 
 	static void shutdownPolicy() {

@@ -294,10 +294,11 @@ public class NvidiatorService extends AccessibilityService {
 
     private void onSpeechReady() {
         if (speech.failed()) {
-            if (!Prefs.s(this, Prefs.ENGINE, "").isEmpty()) {
-                // The chosen engine failed: fall back to the phone's default engine.
-                Prefs.get(this).edit().putString(Prefs.ENGINE, "").apply();
-                speech.restart();
+            if (!Prefs.s(this, Prefs.ENGINE, "").isEmpty() && !speech.usingFallback()) {
+                // The chosen engine never started. Fall back to the phone's engine for this
+                // session, keep the user's choice, and say so once: the preference used to be
+                // cleared here, which threw their voice away for good and told them nothing.
+                speech.fallBackFromChosen();
                 main.postDelayed(() -> { if (speech.ready()) onSpeechReady(); }, 3000);
             }
             return;

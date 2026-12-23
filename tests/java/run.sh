@@ -26,6 +26,7 @@ java "$HERE/Compile.java" "$OUT" \
 	"$SRC/BrailleLayout.java" \
 	"$SRC/ShutdownPolicy.java" \
 	"$SRC/SleepList.java" \
+	"$SRC/VoiceFallback.java" \
 	"$HERE/com/irondonkey/nvidiator/DecisionTests.java"
 
 java -cp "$OUT" com.irondonkey.nvidiator.DecisionTests

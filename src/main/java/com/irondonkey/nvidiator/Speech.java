@@ -51,14 +51,28 @@ public final class Speech {
 
     public void setFailureHandler(EngineFailure h) { failureHandler = h; }
 
+    /** The user's chosen voice, and what this session does when it dies. */
+    private final VoiceFallback voice = new VoiceFallback();
+    /** Set when the chosen engine just died and the user has not been told yet. */
+    private boolean announceFallback = false;
+
     public void start(Runnable onReadyCb) {
         onReady = onReadyCb;
         String engine = Prefs.s(ctx, Prefs.ENGINE, "");
+        if (!engine.isEmpty()) voice.chose(engine);
+        // A chosen engine that died this session is not asked again: the phone's own engine
+        // speaks until the next start, which tries the user's choice again.
+        if (voice.usingFallback()) engine = "";
         TextToSpeech.OnInitListener l = status -> main.post(() -> {
             if (status == TextToSpeech.SUCCESS) {
                 ready = true;
                 restarting = false;
                 watch.healthy();
+                voice.healthy();
+                if (announceFallback) {
+                    announceFallback = false;
+                    speakDirectAndroidTts(ctx.getString(R.string.voice_fell_back));
+                }
                 applyAudioRoute();
                 tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                     @Override public void onStart(String id) { if (callback != null) main.post(() -> callback.onStart(id)); }
@@ -77,6 +91,20 @@ public final class Speech {
             }
         });
         tts = engine.isEmpty() ? new TextToSpeech(ctx, l) : new TextToSpeech(ctx, l, engine);
+    }
+
+    /** True while this session speaks with the phone's engine because the chosen one did not
+     *  come up. The preference itself is untouched. */
+    public boolean usingFallback() { return voice.usingFallback(); }
+
+    /** The engine named in the preferences never started. Keep the user's choice, use the
+     *  phone's own engine for this session, and say one phrase about the change. */
+    public void fallBackFromChosen() {
+        String chosen = Prefs.s(ctx, Prefs.ENGINE, "");
+        if (chosen.isEmpty()) return;
+        voice.chose(chosen);
+        if (voice.fellBack()) announceFallback = true;
+        restart();
     }
 
     public void restart() {
@@ -356,9 +384,10 @@ public final class Speech {
     private void recoverEngine() {
         if (restarting) return;
         restarting = true;
-        // A chosen engine that has died is dropped, the same way onSpeechReady drops one that
-        // never started, so the phone's own engine gets the next try.
-        Prefs.get(ctx).edit().putString(Prefs.ENGINE, "").apply();
+        // The chosen engine has died. It is not forgotten: the preference stays, this session
+        // uses the phone's engine, and the user hears one phrase about it. Clearing the
+        // preference here is what used to throw their choice away for good, without a word.
+        if (voice.fellBack()) announceFallback = true;
         ready = false;
         failed = false;
         if (tts != null) {

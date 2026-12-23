@@ -117,6 +117,11 @@ public class NvidiatorService extends AccessibilityService {
     // Say all.
     private List<AccessibilityNodeInfo> sayAllList;
     private boolean sayAllActive = false;
+    /** Bumped by every new reading and by every stop, so a description that is still running on
+     *  the Python thread knows its reading is over and says nothing. */
+    private volatile int sayAllGen = 0;
+    /** How many stops are described before the first word is spoken. */
+    private static final int SAY_ALL_HEAD_STOPS = 3;
 
     // Misc.
     private int lastProgress = -1;
@@ -1546,21 +1551,52 @@ public class NvidiatorService extends AccessibilityService {
         if (root == null) return;
         List<AccessibilityNodeInfo> stops = Nodes.stops(root);
         int idx = navigator == null ? 0 : Math.max(0, stops.indexOf(navigator));
-        sayAllList = new ArrayList<>(stops.subList(idx, Math.min(stops.size(), idx + 300)));
-        if (sayAllList.isEmpty()) return;
+        final List<AccessibilityNodeInfo> list =
+                new ArrayList<>(stops.subList(idx, Math.min(stops.size(), idx + 300)));
+        if (list.isEmpty()) return;
+        sayAllList = list;
         sayAllActive = true;
+        final int gen = ++sayAllGen;
         speech.cancel();
-        for (int i = 0; i < sayAllList.size(); i++) {
-            String d = describe(sayAllList.get(i), "sayall");
-            if (d.isEmpty()) d = " ";
-            speech.speak(d, false, "sayall-" + i, true);
+        // Describing a stop is a synchronous call into Python, and there can be three hundred of
+        // them: done up front, the reader said nothing at all until the last one was described,
+        // so a long document was a long silence before the first word. The first few stops are
+        // described now and the rest while the reading is going, which is what the user hears.
+        int first = Math.min(SAY_ALL_HEAD_STOPS, list.size());
+        for (int i = 0; i < first; i++) {
+            speech.speak(describeStop(list, i), false, "sayall-" + i, true);
         }
+        if (list.size() <= first) return;
+        pyThread.execute(() -> {
+            for (int i = first; i < list.size(); i++) {
+                if (gen != sayAllGen || !sayAllActive) return;
+                final String text = describeStop(list, i);
+                final int at = i;
+                main.post(() -> {
+                    if (gen != sayAllGen || !sayAllActive) return;
+                    speech.speak(text, false, "sayall-" + at, true);
+                });
+            }
+        });
+    }
+
+    /** One stop's words, with a blank for the stops that say nothing, so the reading keeps its
+     *  place in the list and the utterance ids still line up with it. */
+    private String describeStop(List<AccessibilityNodeInfo> list, int i) {
+        String d = "";
+        try {
+            d = describe(list.get(i), "sayall");
+        } catch (Throwable t) {
+            Log.w(TAG, "say all describe", t);
+        }
+        return d.isEmpty() ? " " : d;
     }
 
     private void stopSayAll() {
         if (!sayAllActive) return;
         sayAllActive = false;
         sayAllList = null;
+        sayAllGen++;
         if (speech != null) speech.cancel();
     }
 
@@ -1732,13 +1768,36 @@ public class NvidiatorService extends AccessibilityService {
     private void readWindow() {
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root == null) return;
+        final List<AccessibilityNodeInfo> stops = Nodes.stops(root);
+        final int gen = ++sayAllGen;
+        // Same stall as Say All: every stop was described before anything was said. The start of
+        // the window is described now and spoken, the rest while it is being read.
         StringBuilder sb = new StringBuilder(windowTitle());
-        for (AccessibilityNodeInfo n : Nodes.stops(root)) {
-            String d = describe(n, "sayall");
+        int i = 0;
+        for (; i < stops.size() && sb.length() < 600; i++) {
+            String d = describe(stops.get(i), "sayall");
             if (!d.isEmpty()) sb.append(", ").append(d);
-            if (sb.length() > 4000) break;
         }
         speak(sb.toString());
+        if (i >= stops.size()) return;
+        final int from = i;
+        pyThread.execute(() -> {
+            StringBuilder more = new StringBuilder();
+            for (int j = from; j < stops.size(); j++) {
+                if (gen != sayAllGen) return;
+                String d = describe(stops.get(j), "sayall");
+                if (!d.isEmpty()) more.append(more.length() == 0 ? "" : ", ").append(d);
+                if (more.length() >= 1500) {
+                    final String chunk = more.toString();
+                    more.setLength(0);
+                    main.post(() -> { if (gen == sayAllGen) speech.speak(chunk, false, null, true); });
+                }
+            }
+            final String chunk = more.toString();
+            if (chunk.length() > 0) {
+                main.post(() -> { if (gen == sayAllGen) speech.speak(chunk, false, null, true); });
+            }
+        });
     }
 
 

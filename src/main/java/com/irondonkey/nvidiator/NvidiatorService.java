@@ -4470,9 +4470,11 @@ public class NvidiatorService extends AccessibilityService {
             for (java.io.File f : files) {
                 String key = f.getName() + ":" + f.length() + ":" + f.lastModified();
                 if (nvdaInboxSeen.contains(key)) continue;
-                nvdaInboxSeen.add(key);
-                if (alreadyInstalled(f)) continue;
-                askToInstall(f);
+                if (alreadyInstalled(f)) { nvdaInboxSeen.add(key); continue; }
+                // Seen only once the confirmation actually opened. It is a background activity
+                // start, which a service is sometimes not allowed to make; marking the file seen
+                // first meant that package was never mentioned again, by anything.
+                if (askToInstall(f)) nvdaInboxSeen.add(key);
             }
         }
     }
@@ -4491,19 +4493,22 @@ public class NvidiatorService extends AccessibilityService {
         }
     }
 
-    /** Opens the install confirmation for a package found in the NVDA folder. */
-    private void askToInstall(java.io.File f) {
+    /** Opens the install confirmation for a package found in the NVDA folder. Returns true when
+     *  the confirmation opened, so the caller knows the file was actually brought to the user. */
+    private boolean askToInstall(java.io.File f) {
         try {
             android.content.Intent i = new android.content.Intent(this, InstallAddonActivity.class);
             i.setData(android.net.Uri.fromFile(f));
             i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(i);
+            return true;
         } catch (Throwable t) {
             Log.w(TAG, "add-on confirmation", t);
             // No dialog possible: say where the file is, but still do not install it.
             final String text = m("nvdaFolderNeedsConfirm",
                     "An add-on is waiting in the NVDA folder. Open it from the file manager to install it.");
             main.post(() -> speak(text, true));
+            return false;
         }
     }
 
@@ -4525,16 +4530,40 @@ public class NvidiatorService extends AccessibilityService {
         } catch (Throwable t) { Log.w(TAG, "copyWaves", t); }
     }
 
+    private static final String README_TEXT = "Nvidiator's NVDA folder - everything you manage, in one place.\n\n"
+            + "NVDA/addons : copy .nvda-addon files here. Nvidiator asks you to install each one\n"
+            + "  the next time it starts; nothing installs unless you say yes.\n"
+            + "  It asks again when the file's name, size or date changes, so an updated\n"
+            + "  package can simply replace the old one.\n"
+            + "NVDA/sounds : Nvidiator's sounds, for reference.\n";
+
     private void writeReadme(java.io.File base) {
         java.io.File f = new java.io.File(base, "README.txt");
-        if (f.isFile()) return;
-        try (java.io.FileOutputStream fo = new java.io.FileOutputStream(f)) {
-            fo.write(("Nvidiator's NVDA folder - everything you manage, in one place.\n\n"
-                    + "NVDA/addons : copy .nvda-addon files here. They install on their own.\n"
-                    + "  Installing again happens when the file's name, size or date changes,\n"
-                    + "  so an updated package can simply replace the old one.\n"
-                    + "NVDA/sounds : Nvidiator's sounds, for reference.\n")
-                    .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        try {
+            if (f.isFile()) {
+                // A README written by an older build says add-ons install on their own, which was
+                // never true. Replace exactly that wording, and leave anything the user added alone.
+                String old = new String(java.nio.file.Files.readAllBytes(f.toPath()),
+                        java.nio.charset.StandardCharsets.UTF_8);
+                if (old.contains("They install on their own.")) {
+                    String fixed = old.replace("NVDA/addons : copy .nvda-addon files here. They install on their own.\n"
+                            + "  Installing again happens when the file's name, size or date changes,\n"
+                            + "  so an updated package can simply replace the old one.\n",
+                            "NVDA/addons : copy .nvda-addon files here. Nvidiator asks you to install each one\n"
+                            + "  the next time it starts; nothing installs unless you say yes.\n"
+                            + "  It asks again when the file's name, size or date changes, so an updated\n"
+                            + "  package can simply replace the old one.\n");
+                    if (!fixed.equals(old)) {
+                        try (java.io.FileOutputStream fo = new java.io.FileOutputStream(f)) {
+                            fo.write(fixed.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                        }
+                    }
+                }
+                return;
+            }
+            try (java.io.FileOutputStream fo = new java.io.FileOutputStream(f)) {
+                fo.write(README_TEXT.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            }
         } catch (Throwable t) { Log.w(TAG, "writeReadme", t); }
     }
 

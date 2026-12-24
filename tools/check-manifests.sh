@@ -10,12 +10,21 @@ set -e
 found_debug=""
 found_release=""
 
+# Variant folder names are mixed case ("sidebysideDebug"), so compare in lower case.
 for f in $(find build/intermediates -name AndroidManifest.xml 2>/dev/null | sort); do
 	if grep -q 'com.irondonkey.nvidiator.ReportActivity' "$f" 2>/dev/null; then
-		case "$f" in
+		lower=$(echo "$f" | tr 'A-Z' 'a-z')
+		case "$lower" in
 			*release*) [ -z "$found_release" ] && found_release="$f" ;;
 			*debug*) [ -z "$found_debug" ] && found_debug="$f" ;;
 		esac
+	fi
+done
+
+echo "Manifests mentioning the report screen:"
+for f in $(find build/intermediates -name AndroidManifest.xml 2>/dev/null | sort); do
+	if grep -q 'com.irondonkey.nvidiator.ReportActivity' "$f" 2>/dev/null; then
+		echo "  $f"
 	fi
 done
 

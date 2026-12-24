@@ -75,9 +75,10 @@ check("isNewer is false for something unreadable", u.isNewer("nightly", "0.2.1")
 
 # --- which release an install is offered -------------------------------------------------------
 
-def release(tag, apk="nvidiator-sidebyside-arm64-v8a-debug-DEBUG-SIGNED-not-a-release.apk", draft=False, size=1000):
+def release(tag, apk="nvidiator-sidebyside-arm64-v8a-debug-DEBUG-SIGNED-not-a-release.apk", draft=False, size=1000,
+		prerelease=False):
 	return {
-		"tag_name": tag, "draft": draft, "name": tag, "body": "notes for " + tag,
+		"tag_name": tag, "draft": draft, "prerelease": prerelease, "name": tag, "body": "notes for " + tag,
 		"published_at": "2026-12-24T00:00:00Z",
 		"assets": [{"name": apk, "browser_download_url": "https://example.test/" + apk, "size": size}],
 	}
@@ -111,6 +112,18 @@ check("an unreadable tag is skipped", u.pickRelease([{"tag_name": "latest", "ass
 	{"name": "x.apk", "browser_download_url": "https://e.test/x.apk", "size": 1}]}], "0.2.1"), None)
 check("the newest of two candidates wins", u.pickRelease(
 	[release("v0.3.0"), release("v0.3.1")], "0.2.1")["version"], "0.3.1")
+# A build can be published as a pre-release while sitting on the stable version line. Then only
+# installs that follow pre-releases are offered it, which is what keeps a candidate build off
+# stable users without inventing a channel for it.
+check("a pre-release-flagged build on the stable line is not offered to a stable install",
+	u.pickRelease([release("v0.2.1+build.6", prerelease=True)], "0.2.1+build.5"), None)
+check("the same build is offered to an install that follows pre-releases",
+	u.pickRelease([release("v0.2.1+build.6", prerelease=True)], "0.2.1-rc.1")["version"], "0.2.1+build.6")
+check("without the flag a stable install is offered it",
+	u.pickRelease([release("v0.2.1+build.6")], "0.2.1+build.5")["version"], "0.2.1+build.6")
+check("a tag that names a channel keeps that channel over the flag",
+	u.pickRelease([release("v0.2.2-dev.1", prerelease=False)], "0.2.1-dev.1")["channel"], "dev")
+
 check("the same version is never offered as an update",
 	u.pickRelease([release("v0.2.1+build.4")], "0.2.1+build.4"), None)
 check("a rebuild of the same version is offered",

@@ -31,6 +31,12 @@ No prerelease part means **stable**. The marker decides the channel:
 | `-beta.N` | beta | beta, dev |
 | `-dev.N` | dev | dev |
 
+A release published as a **pre-release on GitHub** is treated as the pre-release channel when
+its tag carries no channel marker of its own. That is how a build can sit on the stable version
+line as a candidate without being offered to stable installs: tag it `v0.2.1+build.6`, publish it
+with the pre-release flag, and only installs that follow pre-releases see it. When the tag does
+carry a marker, the tag wins.
+
 An install on a channel accepts a release from that channel or any quieter one:
 
 | This install | Is offered |

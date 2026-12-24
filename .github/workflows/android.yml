@@ -38,6 +38,10 @@ on:
         description: "Publish even though the APK is debug-signed. Only tick this if you accept that installers must uninstall before moving to a signed build."
         type: boolean
         default: false
+      prerelease:
+        description: "Mark this release as a GitHub pre-release. Leave empty to follow the channel the tag names: a stable tag is not a pre-release. Set true to publish a build on the stable version line as a pre-release, which only installs following pre-releases are offered."
+        type: string
+        default: ""
       file_report:
         description: "File a real report from the installed app in the emulator job. Off for ordinary runs, so a pull request does not add a ticket to the project's group; on for a release run, where the ticket is the proof."
         type: boolean
@@ -363,6 +367,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           INPUT_TAG: ${{ inputs.release_tag }}
+          INPUT_PRERELEASE: ${{ inputs.prerelease }}
         run: |
           VERSION=$(grep -oP 'versionName\s*=\s*"\K[^"]+' build.gradle)
           # The tag is the version, and nothing else: the updater reads the channel out of it, so
@@ -382,14 +387,23 @@ jobs:
           # "Nvidiator 0.2.1 pre-release" for the tag v0.2.1.
           TITLE_VERSION=${TAG#v}
           # The GitHub pre-release flag follows the channel the tag names, so the release page
-          # and the app agree about what the build is. A pre-release must never become the
-          # latest release, whatever the repository's default is.
-          if [ "$CHANNEL" = "stable" ]; then
+          # and the app agree about what the build is. A dispatch can override it for a one-off
+          # release: a build on the stable version line can be published as a pre-release, and
+          # then only installs that follow pre-releases are offered it. A pre-release must never
+          # become the latest release, whatever the repository's default is.
+          if [ "$CHANNEL" = "stable" ]; then DERIVED=false; else DERIVED=true; fi
+          case "$INPUT_PRERELEASE" in
+            true) PRERELEASE=true ;;
+            false) PRERELEASE=false ;;
+            *) PRERELEASE=$DERIVED ;;
+          esac
+          echo "Channel $CHANNEL, pre-release flag $PRERELEASE (derived $DERIVED, asked '$INPUT_PRERELEASE')"
+          if [ "$PRERELEASE" = "true" ]; then
+            FLAGS=(--prerelease --latest=false)
+            TITLE="Nvidiator ${TITLE_VERSION} pre-release"
+          else
             FLAGS=()
             TITLE="Nvidiator ${TITLE_VERSION}"
-          else
-            FLAGS=(--prerelease --latest=false)
-            TITLE="Nvidiator ${TITLE_VERSION} ${CHANNEL}"
           fi
           gh release create "$TAG" apks/*.apk \
             --repo "$GITHUB_REPOSITORY" \

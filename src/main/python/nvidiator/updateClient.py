@@ -182,6 +182,11 @@ def pickRelease(releases, installedVersion, abi=""):
 		if v is None:
 			continue
 		channel = channelOf(tag)
+		if not v["pre"] and rel.get("prerelease"):
+			# Published as a pre-release on GitHub, on a version line that carries no channel
+			# marker of its own: only installs that follow pre-releases are offered it. That is
+			# how a build can be a candidate on the stable line without reaching stable users.
+			channel = "prerelease"
 		if not accepts(installedChannel, channel):
 			continue
 		asset = _assetFor(rel.get("assets") or [], abi)

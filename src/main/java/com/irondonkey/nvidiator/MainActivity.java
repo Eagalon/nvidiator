@@ -97,14 +97,17 @@ public class MainActivity extends Activity {
         Ui.speak(getString(R.string.update_available_button, version));
     }
 
-    /** When the app updates, the changelog shows once. */
+    /** When the app is updated, the changelog shows once. A first install shows nothing: there is
+     *  no previous version to catch up on, and a brand-new user should not meet the whole changelog,
+     *  including entries from before this app existed, stacked above two permission dialogs. */
     private void maybeShowChangelog() {
         String current;
         try { current = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
         catch (Exception e) { return; }
         if (current == null) return;
-        if (current.equals(Prefs.s(this, "lastChangelog", ""))) return;
+        String previous = Prefs.s(this, "lastChangelog", "");
         Prefs.put(this, "lastChangelog", current);
+        if (previous.isEmpty() || previous.equals(current)) return;
         new AlertDialog.Builder(this)
                 .setTitle(getString(R.string.changelog_title, getString(R.string.app_version_label)))
                 .setMessage(getString(R.string.changelog_text))

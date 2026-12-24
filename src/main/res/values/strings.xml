@@ -11,12 +11,12 @@
     <string name="app_name">Nvidiator</string>
     <string name="app_version_label">0.2.1 build 7 pre-release</string>
     <string name="service_label">Nvidiator (Android port)</string>
-    <string name="service_summary">Unofficial screen reader with Nvidiator\'s sounds, wording and Python console</string>
-    <string name="service_description">Nvidiator is an unofficial screen reader that brings Nvidiator\'s sounds, wording, translations and Python console to Android. It is not made or endorsed by NV Access.\n\nBefore you turn it on: the accessibility shortcut (hold both volume keys) still works while Nvidiator is on, so you can always turn TalkBack back on. If no speech starts within 15 seconds, Nvidiator turns itself off.\n\nNvidiator can read everything on the screen and perform actions for you, like any screen reader.</string>
+    <string name="service_summary">Unofficial screen reader with NVDA\'s sounds, wording and Python console</string>
+    <string name="service_description">Nvidiator is an unofficial screen reader that brings NVDA\'s sounds, wording, translations and Python console to Android. It is not made or endorsed by NV Access.\n\nBefore you turn it on: the accessibility shortcut (hold both volume keys) still works while Nvidiator is on, so you can always turn TalkBack back on. If no speech starts within 15 seconds, Nvidiator turns itself off.\n\nNvidiator can read everything on the screen and perform actions for you, like any screen reader.</string>
     <string name="settings_label">Nvidiator Settings</string>
 
     <!-- Opening screen -->
-    <string name="main_intro">An unofficial port of Nvidiator\'s sound and soul to Android: Nvidiator\'s sounds and beeps, Nvidiator\'s wording in Nvidiator\'s own translations, Nvidiator\'s gestures and keyboard commands, and Nvidiator\'s Python console. Not made or endorsed by NV Access.</string>
+    <string name="main_intro">An unofficial port of NVDA\'s sound and soul to Android: NVDA\'s sounds and beeps, NVDA\'s wording in NVDA\'s own translations, NVDA\'s gestures and keyboard commands, and NVDA\'s Python console. Not made or endorsed by NV Access.</string>
     <string name="status_on">Nvidiator is on.</string>
     <string name="status_off">Nvidiator is off. Turn it on in Accessibility settings, under Installed apps or Downloaded apps.</string>
     <string name="safety_heading">Before you turn it on</string>
@@ -134,7 +134,7 @@
     <string name="console_failed">Python could not start:</string>
 
     <!-- About -->
-    <string name="about_text">Nvidiator %1$s\nAn unofficial port of NVDA\'s sound and soul to Android.\n\nNVDA (NonVisual Desktop Access) is made by NV Access Limited and contributors. This app uses NVDA\'s Python modules, sounds, wording and translations under the GNU General Public License version 2. It is not affiliated with or endorsed by NV Access.\n\nNVDA\'s Python runs on Android through Chaquopy.\nSource: https://github.com/m83384682-coder/nvidiator-android</string>
+    <string name="about_text">Nvidiator %1$s\nAn unofficial port of NVDA\'s sound and soul to Android.\n\nNVDA (NonVisual Desktop Access) is made by NV Access Limited and contributors. This app uses NVDA\'s Python modules, sounds, wording and translations under the GNU General Public License version 2. It is not affiliated with or endorsed by NV Access.\n\nNVDA\'s Python runs on Android through Chaquopy.\nSource: https://github.com/Eagalon/nvidiator</string>
     <string name="about_python_ok">Nvidiator\'s Python modules are running, in language %1$s.</string>
     <string name="about_python_not_started">Nvidiator\'s Python modules have not started yet.</string>
 
@@ -145,7 +145,7 @@
     <string-array name="tutorial_steps">
         <item>Explore: slide one finger around the screen to hear what is under it. Double tap anywhere to activate the last item you heard.</item>
         <item>Move: swipe right for the next object and left for the previous one. Swipe up to move to the object containing it, and down to move to the first object inside it.</item>
-        <item>Text: swipe up then down to switch between object mode and text mode. In text mode, swipe right or left for characters, up or down for lines, and swipe right or left with three fingers for words.</item>
+        <item>Text: double tap with three fingers to switch between object mode and text mode. In text mode, swipe right or left for characters, up or down for lines, and swipe right or left with three fingers for words.</item>
         <item>Read: swipe down then up, or swipe down with three fingers, to read from here to the end of the screen. Tap with two fingers to stop speech.</item>
         <item>The Nvidiator menu: swipe down then right, tap with three fingers, or double tap with two fingers. It has Preferences, Tools, Help and Exit.</item>
         <item>Android buttons: swipe down then left for Back, up then left for Home, left then up for Recent apps, and right then down for notifications.</item>
@@ -165,11 +165,11 @@
         <item>Swipe up: object containing it (text mode: previous line)</item>
         <item>Swipe down: first object inside it (text mode: next line)</item>
         <item>Three-finger swipe right or left: next or previous word</item>
-        <item>Three-finger swipe up: report focus</item>
-        <item>Three-finger swipe down, or swipe down then up: say all</item>
+        <item>Three-finger swipe up: scroll back towards the top of the page</item>
+        <item>Swipe down then up: say all, reading from here to the end</item>
         <item>Two-finger tap: stop speech</item>
         <item>Swipe down then right, three-finger tap or two-finger double tap: Nvidiator menu</item>
-        <item>Swipe up then down, or three-finger double tap: switch object mode and text mode</item>
+        <item>Three-finger double tap: switch object mode and text mode</item>
         <item>Swipe left then right: report the current object</item>
         <item>Swipe right then left: report focus</item>
         <item>Swipe left then down: report title</item>
@@ -203,7 +203,7 @@
         <item>Nvidiator+2: speak typed characters</item>
         <item>Nvidiator+3: speak typed words</item>
         <item>Nvidiator+C: read the clipboard</item>
-        <item>Nvidiator+Up arrow or Nvidiator+L twice: spell the current object</item>
+        <item>Spelling the current object has no key of its own: give Spell a key or gesture in Input gestures</item>
         <item>Nvidiator+Shift+S: sleep mode for the current app</item>
         <item>Nvidiator+F12: time (twice quickly: date)</item>
         <item>Nvidiator+F1: Speech viewer</item>

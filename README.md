@@ -4,6 +4,8 @@ Nvidiator is an attempt to bring the NVDA screen reader experience to Android. I
 
 This is not an official NVDA project, and it is not a finished screen reader you should rely on as your only way of using your phone. Think of it as a candidate build that is being shaped in public, with testers reporting what breaks and each new build trying to fix a little more of it.
 
+Just installed it? **[docs/getting-started.md](docs/getting-started.md)** is a walkthrough for a first-time user: what you land on, what each screen says, every gesture and key, and what to do when something goes wrong.
+
 ## How it began
 
 Nvidiator started with Faiz, who built the first version of an NVDA port for Android with AI assistance from Sesame. That first version, shared with the group as the 7.4 source on 21 December 2026, was already surprisingly far along for something put together that way. Roughly half of the add-ons tried at the time worked. Synthesizer add-ons did not, which is probably the least surprising result in the whole project so far.
@@ -65,6 +67,8 @@ The full list, with the date of each build and what was not verified in it, is i
 
 ## Where to go next
 
+- **[docs/getting-started.md](docs/getting-started.md)** - the walkthrough for a new user: first
+  install, first open, every screen, every gesture, and the ways out.
 - **[docs/BUILD.md](docs/BUILD.md)** - building it, running the tests, and installing it beside
   the original Nvidiator.
 - **[CHANGELOG.md](CHANGELOG.md)** - what changed in every build, back through the original

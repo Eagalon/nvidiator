@@ -5367,7 +5367,7 @@ public class NvidiatorService extends AccessibilityService {
             done = n.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.getId(), b);
         }
         if (!done) {
-            speak(up ? "Already at the top" : "Already at the bottom", true);
+            speak(getString(up ? R.string.slider_at_top : R.string.slider_at_bottom), true);
             return true;
         }
         main.postDelayed(() -> speakRangeValue(n, false), 200);
@@ -5379,10 +5379,11 @@ public class NvidiatorService extends AccessibilityService {
             if (n == null || !n.refresh()) return;
             CharSequence sd = Build.VERSION.SDK_INT >= 30 ? n.getStateDescription() : null;
             int pct = rangePercent(n);
-            String t = (sd != null && sd.length() > 0) ? sd.toString() : (pct >= 0 ? pct + " percent" : "");
+            String t = (sd != null && sd.length() > 0) ? sd.toString()
+                    : (pct >= 0 ? getString(R.string.slider_percent_fmt, pct) : "");
             if (t.isEmpty()) return;
             lastStateSpoken = n.hashCode() + "|" + t;
-            speak(withSet ? "Set to " + t : t, true);
+            speak(withSet ? getString(R.string.slider_set_fmt, t) : t, true);
         } catch (Throwable ignored) { }
     }
 
@@ -5497,7 +5498,7 @@ public class NvidiatorService extends AccessibilityService {
         if (pct != sdSpokenPct && now - sdSpokeAt >= 70) {
             sdSpokenPct = pct;
             sdSpokeAt = now;
-            speak(pct + " percent", true);
+            speak(getString(R.string.slider_percent_fmt, pct), true);
         }
     }
 

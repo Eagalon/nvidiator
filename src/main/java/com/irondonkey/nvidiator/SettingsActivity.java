@@ -137,7 +137,7 @@ public class SettingsActivity extends Activity {
         slider(col, t("rate"), Prefs.RATE, 50);
         slider(col, t("pitch"), Prefs.PITCH, 50);
         slider(col, t("volume"), Prefs.VOLUME, 100);
-        check(col, "Report usage hints (off by default)", "usageHints", false);
+        check(col, getString(R.string.set_usage_hints), "usageHints", false);
         List<String> levelNames = new ArrayList<>();
         final int[] levels = {0, 100, 200, 300};
         int cur = 1;

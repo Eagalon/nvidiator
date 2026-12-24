@@ -634,6 +634,8 @@ Settings labels, buttons, the recovery screen, the watchdog messages, the instal
 **Done when:** no hard-coded user-facing English in Java, and the app in German has no English left on any screen.
 **Size:** L.
 
+**Four labels and the slider's speech, 24 December 2026.** Four user-facing English strings were still in the Java rather than in `strings.xml`: the usage-hints setting label, the store's "add-ons inside the app" button and its "Help" button, and the slider's percentage, which was spoken as a hardcoded "percent" beside a translated one that already existed in the same screen. The slider's "Set to" prefix and its two end-of-slider messages went with them, so that whole announcement is one string set rather than half of one. `tests/test_own_strings.py` holds the four, and is in the CI list. The rest of 9.1 is still open: the recovery screen, the watchdog messages and `Nodes.fallbackDescribe` are English-hardcoded.
+
 ### 9.2 Reuse NVDA's translations where the string is the same
 A script that maps our keys to NVDA's existing msgids so a string that already exists in 73 languages does not get retranslated. Then a translation platform (Weblate or Crowdin, or plain `.po` in the repo with the same pipeline as NVDA's) for the genuinely new strings.
 

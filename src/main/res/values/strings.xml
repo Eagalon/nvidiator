@@ -290,6 +290,8 @@
     <string name="hint_input_gestures">Change what each touch gesture does</string>
     <string name="hint_addon_store">Install Nvidiator-add-on-KEEPs from a file</string>
     <string name="addon_browse_online">Browse online add-ons (NV Access catalogue)</string>
+    <string name="addon_bundled">Add-ons inside the app, work without internet</string>
+    <string name="addon_help">Help</string>
     <string name="addon_partial">Some parts do nothing on Android: %1$s</string>
     <string name="online_title">Online add-ons</string>
     <string name="online_intro">This is NV Access\'s Add-on Store list, showing only the add-ons whose modules work on Android. Add-ons that need Windows components, braille drivers or synthesizers are left out. Only install add-ons from people you trust.</string>
@@ -484,6 +486,9 @@
     <string name="slider_hint">Slider. Drag to choose, lift to set.</string>
     <string name="slider_now_fmt">Slider. Drag to choose, lift to set. Now %1$s</string>
     <string name="slider_percent_fmt">%1$d percent</string>
+    <string name="slider_set_fmt">Set to %1$s</string>
+    <string name="slider_at_top">Already at the top</string>
+    <string name="slider_at_bottom">Already at the bottom</string>
     <string name="slider_cancelled">Cancelled</string>
     <string name="slider_cannot_drag">This slider cannot be set by dragging. Swipe up or down instead.</string>
     <string name="slider_rejected">The slider did not accept the value</string>
@@ -526,6 +531,7 @@
     <string name="cmd_faster">Makes speech faster</string>
     <string name="cmd_slower">Makes speech slower</string>
     <string name="speed_now">Speed %1$d</string>
+    <string name="set_usage_hints">Report usage hints (off by default)</string>
     <string name="set_rate_boost">Speak faster (rate boost)</string>
     <string name="set_capitals_heading">Capital letters</string>
     <string name="set_say_cap">Say "cap" before capital letters</string>

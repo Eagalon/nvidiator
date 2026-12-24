@@ -26,11 +26,15 @@ final class Updater {
         return all == null || all.length == 0 ? "" : all[0];
     }
 
-    /** Blocks: call on a worker thread. Always returns an object, with "error" when it failed. */
     static JSONObject check(Context c) {
+        return check(c, BuildConfig.RELEASES_API);
+    }
+
+    /** Blocks: call on a worker thread. Always returns an object, with "error" when it failed. */
+    static JSONObject check(Context c, String feed) {
         NvdaPy.ensure(c);
         String answer = PyNet.call("nvidiator.updateClient", "checkJson",
-                BuildConfig.VERSION_NAME, abi(), BuildConfig.RELEASES_API);
+                BuildConfig.VERSION_NAME, abi(), feed);
         try {
             return new JSONObject(answer == null ? "{\"error\":\"no answer\"}" : answer);
         } catch (Exception e) {

@@ -271,6 +271,14 @@ def download(url, destDir, name="update.apk", timeout=120):
 # --- for the Java side: never raise, always JSON ----------------------------------------------
 
 
+def allowInsecure() -> str:
+	"""Lets this process talk to a plain-http feed. Only a debug build calls this, and only when
+	it was started with a feed it was given; the real check is https-only and stays that way."""
+	global _allowInsecure
+	_allowInsecure = True
+	return "true"
+
+
 def checkJson(installedVersion, abi="", api=API) -> str:
 	"""check, as {"available": bool, ...} or {"error": message}."""
 	try:

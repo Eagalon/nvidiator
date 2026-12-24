@@ -27,6 +27,10 @@ public class UpdateActivity extends Activity {
     private TextView status, notes;
     private Button checkButton, installButton, skipButton;
     private JSONObject found;
+    /** Where the check reads releases from. A debug build can be pointed elsewhere for a test. */
+    private String feed = BuildConfig.RELEASES_API;
+    /** Debug only: check and download without a tap, so an emulator run can prove the path. */
+    private boolean auto = false;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -44,6 +48,12 @@ public class UpdateActivity extends Activity {
         skipButton = Ui.button(this, col, getString(R.string.update_skip), v -> skip());
         skipButton.setVisibility(Button.GONE);
         Ui.button(this, col, getString(R.string.report_cancel), v -> finish());
+        if (BuildConfig.DEBUG) {
+            String f = getIntent().getStringExtra("feed");
+            if (f != null && !f.isEmpty()) feed = f;
+            auto = getIntent().getBooleanExtra("autoupdate", false);
+            if (feed.startsWith("http://")) PyNet.call("nvidiator.updateClient", "allowInsecure");
+        }
         check(false);
     }
 
@@ -51,7 +61,7 @@ public class UpdateActivity extends Activity {
         checkButton.setEnabled(false);
         status.setText(getString(R.string.update_checking));
         new Thread(() -> {
-            JSONObject o = Updater.check(this);
+            JSONObject o = Updater.check(this, feed);
             Prefs.put(this, Updater.LAST_CHECK, String.valueOf(System.currentTimeMillis()));
             runOnUiThread(() -> show(o, manual));
         }).start();
@@ -74,6 +84,8 @@ public class UpdateActivity extends Activity {
         found = o;
         String version = o.optString("version", "");
         status.setText(getString(R.string.update_available, version));
+        // The marker line is what a device test reads back to prove the app offered this build.
+        Log.i(TAG, "UPDATE-OFFERED: " + version + " channel=" + o.optString("channel", ""));
         String body = o.optString("notes", "").trim();
         if (o.optBoolean("debugSigned", false)) {
             body = getString(R.string.update_debug_signed) + (body.isEmpty() ? "" : "\n\n" + body);
@@ -87,6 +99,7 @@ public class UpdateActivity extends Activity {
         installButton.setVisibility(Button.VISIBLE);
         skipButton.setVisibility(Updater.dismissed(this, version) ? Button.GONE : Button.VISIBLE);
         if (manual) Ui.speak(getString(R.string.update_available, version));
+        if (auto) download();
     }
 
     private void skip() {
@@ -129,6 +142,12 @@ public class UpdateActivity extends Activity {
             return;
         }
         status.setText(getString(R.string.update_downloaded));
+        Log.i(TAG, "UPDATE-DOWNLOAD: bytes=" + o.optInt("bytes", 0) + " file=" + path);
+        if (auto) {
+            // A test run stops here: installing would replace the build under test.
+            Log.i(TAG, "UPDATE-READY: downloaded, not installed");
+            return;
+        }
         install(new File(path));
     }
 

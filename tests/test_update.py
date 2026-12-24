@@ -48,7 +48,8 @@ for text, want in [
 ]:
 	check("channel of " + text, u.channelOf(text), want)
 
-check("stable accepts only stable", [c for c in u.CHANNELS if u.accepts("stable", c)], ["stable"])
+check("stable accepts every channel, pre-release included",
+	[c for c in u.CHANNELS if u.accepts("stable", c)], ["stable", "prerelease", "beta", "dev"])
 check("beta accepts beta, pre-release and stable",
 	[c for c in u.CHANNELS if u.accepts("beta", c)], ["stable", "prerelease", "beta"])
 check("pre-release accepts pre-release and stable",
@@ -93,10 +94,16 @@ RELEASES = [
 ]
 
 check("a stable install is not offered a beta", u.pickRelease(RELEASES, "0.2.1+build.4")["version"], "0.2.1+build.4") if False else None
-check("a stable install sees only stable releases",
-	u.pickRelease(RELEASES, "0.2.1+build.4"), None)
-check("a stable install on an older build is offered the newer stable one",
-	u.pickRelease(RELEASES + [release("v0.3.0")], "0.2.1+build.4")["version"], "0.3.0")
+# The rule this branch proposes: an install whose version carries no channel marker follows the
+# newest release of any kind, so the people already running build 7 are not stranded.
+check("a stable install is offered the newest release of any kind",
+	u.pickRelease(RELEASES, "0.2.1+build.4")["version"], "0.4.0-dev.3")
+check("a build-7 install is offered build 8, which is flagged pre-release",
+	u.pickRelease([release("v0.2.1+build.8", prerelease=True)], "0.2.1+build.7")["version"], "0.2.1+build.8")
+check("and a stable install still gets nothing when nothing is newer",
+	u.pickRelease([release("v0.2.1+build.6", prerelease=True)], "0.2.1+build.7"), None)
+check("a stable install is offered the newest release of any kind, not the newest stable one",
+	u.pickRelease(RELEASES + [release("v0.3.0")], "0.2.1+build.4")["version"], "0.4.0-dev.3")
 check("a beta install is offered the newest beta, not the dev build",
 	u.pickRelease(RELEASES, "0.2.1-beta.1")["version"], "0.3.0-beta.2")
 check("a beta install takes a newer stable over an older beta",
@@ -112,11 +119,11 @@ check("an unreadable tag is skipped", u.pickRelease([{"tag_name": "latest", "ass
 	{"name": "x.apk", "browser_download_url": "https://e.test/x.apk", "size": 1}]}], "0.2.1"), None)
 check("the newest of two candidates wins", u.pickRelease(
 	[release("v0.3.0"), release("v0.3.1")], "0.2.1")["version"], "0.3.1")
-# A build can be published as a pre-release while sitting on the stable version line. Then only
-# installs that follow pre-releases are offered it, which is what keeps a candidate build off
-# stable users without inventing a channel for it.
-check("a pre-release-flagged build on the stable line is not offered to a stable install",
-	u.pickRelease([release("v0.2.1+build.6", prerelease=True)], "0.2.1+build.5"), None)
+# A build can be published as a pre-release while sitting on the stable version line. Under this
+# branch's rule a stable install is offered it too: an install with no channel marker follows every
+# channel, so a candidate build reaches the people already running one.
+check("a pre-release-flagged build on the stable line is offered to a stable install",
+	u.pickRelease([release("v0.2.1+build.6", prerelease=True)], "0.2.1+build.5")["version"], "0.2.1+build.6")
 check("the same build is offered to an install that follows pre-releases",
 	u.pickRelease([release("v0.2.1+build.6", prerelease=True)], "0.2.1-rc.1")["version"], "0.2.1+build.6")
 check("without the flag a stable install is offered it",
@@ -168,7 +175,8 @@ u._allowInsecure = True
 
 check("the check finds the beta for a beta install",
 	u.check("0.2.1-beta.1", "arm64-v8a", API)["version"], "0.3.0-beta.2")
-check("and nothing for a stable one", u.check("0.2.1+build.4", "arm64-v8a", API), None)
+check("and the newest of any kind for a stable one too",
+	u.check("0.2.1+build.4", "arm64-v8a", API)["version"], "0.4.0-dev.3")
 
 Github.state["code"], Github.state["payload"] = 404, {}
 try:
@@ -181,10 +189,10 @@ Github.state["code"], Github.state["payload"] = 200, {"not": "a list"}
 check("a list that is not a list finds nothing", u.check("0.2.1", "", API), None)
 
 Github.state["code"], Github.state["payload"] = 200, RELEASES
-check("checkJson never raises: nothing available is not an error",
-	json.loads(u.checkJson("0.2.1+build.4", "arm64-v8a", API))["available"], False)
-check("checkJson names the channel the install follows",
-	json.loads(u.checkJson("0.2.1+build.4", "arm64-v8a", API))["channel"], "stable")
+check("checkJson never raises: a newer release of any kind is available",
+	json.loads(u.checkJson("0.2.1+build.4", "arm64-v8a", API))["available"], True)
+check("checkJson names the channel of the release it offers",
+	json.loads(u.checkJson("0.2.1+build.4", "arm64-v8a", API))["channel"], "dev")
 Github.state["code"] = 500
 check("checkJson turns a server error into a message",
 	"error" in json.loads(u.checkJson("0.2.1", "", API)), True)

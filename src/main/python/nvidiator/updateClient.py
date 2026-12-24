@@ -96,7 +96,14 @@ def channelRank(channel):
 
 
 def accepts(installedChannel, releaseChannel):
-	"""Whether an install on one channel may be offered a release from another."""
+	"""Whether an install on one channel may be offered a release from another.
+
+	An install whose version carries no channel marker follows every channel, pre-release
+	included: it has no stable population to protect, because every build published so far is
+	a pre-release candidate and every install of it was side-loaded. See
+	docs/update-channels.md."""
+	if installedChannel == "stable":
+		return True
 	return channelRank(releaseChannel) <= channelRank(installedChannel)
 
 

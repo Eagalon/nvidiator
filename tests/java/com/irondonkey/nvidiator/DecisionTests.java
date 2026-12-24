@@ -10,8 +10,9 @@
 //   in the NVDA folder). Each of these fails on the code before its fix.
 // - New-code tests, for rules that did not exist before they were written: gestureAvailability
 //   (which gestures a phone can send), gestureGroups, gestureReset, keyMap and the menu check
-//   inside it (grouping, per-command reset, conflicts, rebindable keys), and directBootVoice
-//   (which voice speaks before the first unlock). These cannot fail on an
+//   inside it (grouping, per-command reset, conflicts, rebindable keys), directBootVoice
+//   (which voice speaks before the first unlock) and coreMode (when the reader works without its
+//   Python core, and when it stops). These cannot fail on an
 //   older tree, because the code they test is not there; they are not regression tests and should
 //   not be read as evidence that something used to be broken.
 package com.irondonkey.nvidiator;
@@ -49,6 +50,7 @@ public class DecisionTests {
 		historyTrim();
 		pendingSpeech();
 		directBootVoice();
+		coreMode();
 		System.out.println(fails + " failed");
 		System.exit(fails == 0 ? 0 : 1);
 	}
@@ -657,5 +659,22 @@ public class DecisionTests {
 		// The full reader is back: the boot voices are forgotten and the next phrase starts over.
 		v.reset();
 		check("after a reset the first phrase waits again", v.phrase("later"), DirectBootVoice.Voice.HOLD);
+	}
+
+	static void coreMode() {
+		// The twelve-second check: a core that has not answered puts the reader into core mode,
+		// except on a phone that is still locked, where the phone's engine cannot start yet.
+		check("no core on an unlocked phone: core mode", CoreMode.enter(false, false), true);
+		check("no core while locked: wait for the unlock", CoreMode.enter(false, true), false);
+		check("the core answered: no core mode", CoreMode.enter(true, false), false);
+
+		// The core answered at last. The reader leaves core mode whatever the phone was doing at
+		// the start: clearing the flag only when the phone had been locked left a slow first start
+		// on an unlocked phone in core mode for the whole session, with eSpeak instead of the
+		// chosen voice, add-on speech hooks and events off, and Recovery at the top of the menu.
+		check("a late core leaves core mode", CoreMode.leave(true, true, false), true);
+		check("a frozen core stays in it", CoreMode.leave(true, true, true), false);
+		check("nothing to leave", CoreMode.leave(false, true, false), false);
+		check("no core yet, so no change", CoreMode.leave(true, false, false), false);
 	}
 }

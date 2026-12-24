@@ -60,21 +60,29 @@ later one.
 A release tag is `v` followed by the exact `versionName`, for example `v0.3.0-beta.2+build.7`.
 Nothing else is a valid tag for the updater: the app reads the channel from the tag, so a tag
 that does not carry the version would put a build on the wrong path. The publish job refuses a
-tag that is not `v` + `versionName`, and marks a release as a GitHub pre-release exactly when its
-channel is not stable, so the release page and the app agree about what a build is.
+tag that is not `v` + `versionName`, and derives the GitHub pre-release flag from the tag: a tag
+whose channel is not stable is published with the flag, a stable tag without it, so the release
+page and the app agree about what a build is. A dispatch can set the flag by hand for one release,
+which is how a candidate on the stable version line is published; that is the one case where the
+flag and the tag say different things, and the rule below is what the app does with it.
 
 The release notes file is `docs/release-notes/<tag>.md`, as it already is.
 
 ### What happens to the releases that already exist
 
-`v0.2.1`, `v0.2.1+build.2`, `v0.2.1+build.3` and `v0.2.1+build.4` carry no channel marker, so
-they read as stable builds of `0.2.1`. They stay exactly as they are; tags are never rewritten.
-Their GitHub "pre-release" flag is presentation only: the app goes by the tag, not the flag. An
-install of `0.2.1+build.4` sees nothing newer among them, which is correct, and a `0.2.0`
-install would be offered `v0.2.1`, which is also correct: it was the release.
+`v0.2.1`, `v0.2.1+build.2`, `v0.2.1+build.3` and `v0.2.1+build.4` carry no channel marker, and
+all four were published with the GitHub pre-release flag. Under the rule above that makes them
+pre-release builds of `0.2.1`, not stable ones: an install of `0.2.1+build.4` is offered nothing
+newer among them, and a stable install is not offered them at all. That is the rule working as
+written rather than a mistake in the history; the four releases stay exactly as they are, because
+tags are never rewritten and the flag is now part of what the app reads. `v0.2.1+build.6` is the
+first release published on purpose under it: no channel marker, flagged pre-release, offered only
+to installs that follow pre-releases.
 
-The first release that carries a marker starts the new scheme. Anything published from `dev`
-after this document lands should be tagged with the marker it belongs to.
+The first release that carries a marker starts the marker scheme. Anything published from `dev`
+after this document lands should be tagged with the marker it belongs to, or, when it is a
+candidate on the version line it is built from, tagged `v<versionName>` and published with the
+pre-release flag, which says the same thing the other way.
 
 ## What the app does
 

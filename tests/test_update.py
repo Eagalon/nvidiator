@@ -75,9 +75,10 @@ check("isNewer is false for something unreadable", u.isNewer("nightly", "0.2.1")
 
 # --- which release an install is offered -------------------------------------------------------
 
-def release(tag, apk="nvidiator-sidebyside-arm64-v8a-debug-DEBUG-SIGNED-not-a-release.apk", draft=False, size=1000):
+def release(tag, apk="nvidiator-sidebyside-arm64-v8a-debug-DEBUG-SIGNED-not-a-release.apk", draft=False, size=1000,
+		prerelease=False):
 	return {
-		"tag_name": tag, "draft": draft, "name": tag, "body": "notes for " + tag,
+		"tag_name": tag, "draft": draft, "prerelease": prerelease, "name": tag, "body": "notes for " + tag,
 		"published_at": "2026-12-24T00:00:00Z",
 		"assets": [{"name": apk, "browser_download_url": "https://example.test/" + apk, "size": size}],
 	}

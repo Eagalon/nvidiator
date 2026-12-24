@@ -236,7 +236,7 @@ jobs:
         run: |
           for t in test_addon_api_version test_addon_library test_addons test_braille_louis test_bridge \
                    test_changelog test_console test_displaystring test_espeak_files test_exit_codes test_gestures \
-                   test_health test_inbox_gate test_menu test_own_strings test_package_name test_settings_panel \
+                   test_health test_inbox_gate test_menu test_notifications test_own_strings test_package_name test_settings_panel \
                    test_report test_store test_update test_v26_speech test_wx; do
             echo "== $t"
             python3 "tests/$t.py"

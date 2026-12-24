@@ -52,6 +52,7 @@ public class DecisionTests {
 		directBootVoice();
 		coreMode();
 		startupSpeech();
+		notificationSpeech();
 		System.out.println(fails + " failed");
 		System.exit(fails == 0 ? 0 : 1);
 	}
@@ -77,6 +78,30 @@ public class DecisionTests {
 			StartupSpeech.shouldSpeakAgain(false, true), false);
 		check("and a fresh screen with the reader off does speak",
 			StartupSpeech.shouldSpeakAgain(false, false), true);
+	}
+
+	private static void notificationSpeech() {
+		// NVIDIATOR-24: a lock-screen notification was read without the app it came from. The
+		// rule is the app first, then what it said, which is the order TalkBack and NVDA use.
+		check("the app comes first, then the content",
+			NotificationSpeech.announce("Telegram", "Sam: are you free later"),
+			"Telegram: Sam: are you free later");
+		check("a notification with no text still names the app",
+			NotificationSpeech.announce("Telegram", ""), "Telegram");
+		check("an app that cannot be named says only the text",
+			NotificationSpeech.announce("", "Download complete"), "Download complete");
+		check("a package that resolved to nothing is not spoken as a label",
+			NotificationSpeech.announce(null, "Download complete"), "Download complete");
+		check("spaces do not become double punctuation",
+			NotificationSpeech.announce(" Telegram ", "  hi  "), "Telegram: hi");
+		check("nothing at all is an empty line, not a crash",
+			NotificationSpeech.announce(null, null), "");
+		check("a toast is spoken whatever the notification setting says",
+			NotificationSpeech.shouldSpeak(true, false), true);
+		check("a notification follows the setting",
+			NotificationSpeech.shouldSpeak(false, false), false);
+		check("and is spoken when the setting is on",
+			NotificationSpeech.shouldSpeak(false, true), true);
 	}
 
 	private static void gestureGroups() {

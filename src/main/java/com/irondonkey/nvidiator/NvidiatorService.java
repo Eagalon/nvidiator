@@ -917,9 +917,12 @@ public class NvidiatorService extends AccessibilityService {
             case AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED: {
                 boolean isToast = !(e.getParcelableData() instanceof Notification);
                 String t = joinText(e);
-                if (t.isEmpty()) break;
-                if (isToast) speak(t, false);
-                else if (Prefs.notifications(this)) speak(t, false);
+                // A notification with no text still came from somewhere: name the app, so the
+                // person knows something arrived even when the content is empty or private.
+                String app = isToast ? "" : appLabel(e.getPackageName());
+                if (t.isEmpty() && app.isEmpty()) break;
+                if (!NotificationSpeech.shouldSpeak(isToast, Prefs.notifications(this))) break;
+                speak(NotificationSpeech.announce(app, t), false);
                 break;
             }
             default:

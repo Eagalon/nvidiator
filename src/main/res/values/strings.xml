@@ -46,6 +46,14 @@
     <string name="cmd_previous">Moves to the previous object in a flattened view of the object navigation hierarchy. In text mode, moves to the previous character.</string>
     <string name="cmd_up">Moves the navigator object to the object containing it. In text mode, moves to the previous line.</string>
     <string name="cmd_down">Moves the navigator object to the first object inside it. In text mode, moves to the next line.</string>
+    <!-- Object navigation: the same moves as next, previous, up and down, but always in the object
+         hierarchy, which is what NVDA\'s numpad and NVDA+shift+arrow keys do whatever the touch mode
+         is. These four commands existed in the service but were not in the list Input gestures
+         walks, so no touch gesture could be given to them. -->
+    <string name="cmd_obj_next">Moves to the next object in a flat view of the object navigation hierarchy</string>
+    <string name="cmd_obj_previous">Moves to the previous object in a flat view of the object navigation hierarchy</string>
+    <string name="cmd_obj_parent">Moves the navigator object to the object containing it</string>
+    <string name="cmd_obj_child">Moves the navigator object to the first object inside it</string>
     <string name="cmd_next_word">Moves the review cursor to the next word of the current navigator object and speaks it</string>
     <string name="cmd_previous_word">Moves the review cursor to the previous word of the current navigator object and speaks it</string>
     <string name="cmd_menu">Shows the Nvidiator menu</string>

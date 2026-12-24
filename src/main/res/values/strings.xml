@@ -36,6 +36,10 @@
     <string name="no_children">no objects inside</string>
     <string name="no_next_fmt">no next %1$s</string>
     <string name="no_previous_fmt">no previous %1$s</string>
+    <!-- Single-letter navigation names what it could not find. Most kinds are named by NVDA\'s own
+         role ("no next button"), but a form field is not one of NVDA\'s roles, and falling through
+         to the role name for it said "no next unknown". -->
+    <string name="qn_form_field">form field</string>
     <string name="ring_rate">Rate</string>
     <string name="ring_pitch">Pitch</string>
     <string name="ring_volume">Volume</string>

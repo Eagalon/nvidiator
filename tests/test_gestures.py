@@ -94,5 +94,14 @@ check("a gesture this phone cannot send is never offered", "if (!GestureMap.avai
 check("the menu cannot be left with no way in", "sayMenuRequired()" in activity, True)
 check("and that check runs after every change", activity.count("if (!menuReachable())"), 4)
 
+# 5. "No next X" names what it could not find. A form field is not one of NVDA's roles, so it has
+# words of its own; before, it fell through to the role name "unknown" and the reader said
+# "No next unknown" to someone looking for a text box.
+service = read("NvidiatorService.java")
+strings_xml = open(STRINGS, encoding="utf-8").read()
+check("a form field has words of its own", "R.string.qn_form_field" in service, True)
+check("and the words are in the strings file", 'name="qn_form_field"' in strings_xml, True)
+check("no single-letter kind falls through to unknown", 'default: return "UNKNOWN";' in service, False)
+
 print("%d failed" % fails)
 sys.exit(1 if fails else 0)

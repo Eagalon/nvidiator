@@ -3366,8 +3366,7 @@ public class NvidiatorService extends AccessibilityService {
                 return;
             }
         }
-        String roleName = NvdaPy.ready() ? NvdaPy.roleName(quickNavRoleName(kind)) : kind;
-        speak(getString(dir > 0 ? R.string.no_next_fmt : R.string.no_previous_fmt, roleName));
+        speak(getString(dir > 0 ? R.string.no_next_fmt : R.string.no_previous_fmt, quickNavWords(kind)));
     }
 
     private static String quickNavRoleName(String kind) {
@@ -3384,8 +3383,18 @@ public class NvidiatorService extends AccessibilityService {
             case "graphic": return "GRAPHIC";
             case "landmark": return "LANDMARK";
             case "table": return "TABLE";
-            default: return "UNKNOWN";
+            default: return null;
         }
+    }
+
+    /** What the "no next X" message calls the thing it could not find. NVDA names each kind by its
+     *  role, but a form field is not one of NVDA's roles, so it used to fall through to the role
+     *  name "unknown" and the reader said "No next unknown". It has words of its own instead. */
+    private String quickNavWords(String kind) {
+        if ("formfield".equals(kind)) return getString(R.string.qn_form_field);
+        String role = quickNavRoleName(kind);
+        if (role == null) return kind;
+        return NvdaPy.ready() ? NvdaPy.roleName(role) : kind;
     }
 
     // ------------------------------------------------------------------ menu, exit, TalkBack

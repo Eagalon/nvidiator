@@ -165,12 +165,29 @@ was used as its name. Focusable parts of a web page swallowed the text inside th
 
 **Done when:** after TalkBack was turned off with Nvidiator on, touch, swipes and double tap work;
 every category in two-pane Settings says its title, and swipes go from one pane to the other; a page
-in Chrome is read item by item, with field labels, by touch and by keyboard.
+in Chrome and in Firefox is read item by item, with field labels, by touch and by keyboard.
 **Status:** done on `dev`. `tests/java` covers the switch, naming, pane order and browse keys, and
 `tests/test_bridge.py` covers field labels. Taking gesture detection back needs a device: its test
 would turn TalkBack on and off and check that a touch moves the navigator. A touch also silences the last
 item at once: on the same tablet, stopping the engine only when the next item was ready added about
 190 ms to every touch and swipe made while it was still speaking.
+Swipes were slower than touch for three reasons: the screen's items were listed after the swipe, and
+the focus request and the audio focus request both came before the speech. The items are now listed
+while the finger moves, and both requests follow the speech.
+Firefox names web roles in its own words, which nothing read, so its links, images and landmarks had
+no role and a named section hid the text inside it. `WebRole` translates them once.
+Chrome on this tablet lists only the part of a page that is on the screen, so swipes, letter keys and
+say all ended at its bottom edge. A swipe there now scrolls the page and goes on, also when a bar fixed
+to the screen comes next. Letter keys that find nothing on the screen ask the browser to search the
+rest of the page. Parts of a page above or below the window are skipped with everything in them:
+listing a long article took seconds.
+Firefox reports a live message from the text inside the live region, so its ancestors are searched for
+the live setting. It also reports any changed text as if it was typed, which is ignored outside a
+field. It does not report the chosen value of a closed drop-down, so only the label is read.
+These need a device. A test would open a page of 60 paragraphs between two headings in each browser,
+and one with bars fixed to the top and bottom, and check that swipes, H, Shift+H and say all reach the
+last paragraph and come back, that a status message is spoken when a button changes it, and that a
+button that renames itself says its new name once.
 **Size:** M.
 
 ### 0.14 Split tap

@@ -26,7 +26,9 @@ final class StopLogic {
 	/** A web element that only holds others. Browsers report it as focusable or clickable when the
 	 *  page gave it a tabindex or a click listener; stopping on it would swallow the text inside. */
 	static boolean isWebWrapper(boolean web, int children, boolean ownText, boolean widget, String role) {
-		if (!web || children == 0 || ownText || widget) return false;
+		if (!web || children == 0 || widget) return false;
+		if (holdsOthers(role)) return true;
+		if (ownText) return false;
 		switch (role) {
 			case "link": case "button": case "togglebutton": case "popupbutton": case "disclosuretriangle":
 			case "menuitem": case "menuitemcheckbox": case "menuitemradio": case "tab": case "treeitem":
@@ -36,6 +38,34 @@ final class StopLogic {
 			default:
 				return true;
 		}
+	}
+
+	/** A part of a page whose name belongs to everything in it. Firefox sends that name as the
+	 *  part's own text; stopping on it would swallow the text inside. */
+	static boolean holdsOthers(String role) {
+		switch (role) {
+			case "landmark": case "banner": case "navigation": case "main": case "contentinfo":
+			case "complementary": case "search": case "form": case "header": case "footer":
+			case "region": case "article": case "rootwebarea": case "iframe": case "dialog":
+			case "alertdialog": case "group": case "radiogroup": case "figure": case "list": case "listbox":
+			case "table": case "grid": case "row": case "rowgroup": case "toolbar": case "tablist":
+			case "tabpanel": case "menu": case "menubar": case "tree":
+				return true;
+			default:
+				return false;
+		}
+	}
+
+	/** Which side of the window a part of a page lies on: -1 wholly above, 1 wholly below, 0 when it
+	 *  reaches in or has no height. */
+	static int sideOfWindow(int top, int bottom, int windowTop, int windowBottom) {
+		if (bottom <= top) return 0;
+		return bottom <= windowTop ? -1 : top >= windowBottom ? 1 : 0;
+	}
+
+	/** The dot a browser draws before a list item says nothing the list has not said. */
+	static boolean isBullet(String text) {
+		return text.length() == 1 && "\u2022\u25E6\u25AA\u25A0\u25CB\u25CF\u2023".contains(text);
 	}
 
 	/** Whether text below an item can still be a stop of its own. A list or a page never speaks

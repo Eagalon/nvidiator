@@ -39,6 +39,7 @@ java "$HERE/Compile.java" "$OUT" \
 	"$SRC/FlowLogic.java" \
 	"$SRC/Fingers.java" \
 	"$SRC/StopLogic.java" \
+	"$SRC/WebRole.java" \
 	"$SRC/ReaderSwitch.java" \
 	"$HERE/com/irondonkey/nvidiator/DecisionTests.java"
 

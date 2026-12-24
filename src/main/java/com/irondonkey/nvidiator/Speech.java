@@ -219,8 +219,8 @@ public final class Speech {
             String p = NvdaPy.processSymbols(text, Prefs.symbolLevel(ctx));
             if (p != null && !p.trim().isEmpty()) text = p;
         }
-        duck();
         speakRaw(text, interrupt, utteranceId);
+        duck();   // after the phrase: asking for audio focus can take 5 ms
     }
 
     // 2.5: audio ducking uses Android's own audio focus. ROOT CAUSE of the volume that kept

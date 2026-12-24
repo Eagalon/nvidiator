@@ -165,9 +165,24 @@ check("and for a phone-to-phone transfer", "<device-transfer>" in extraction, Tr
 check("a restored token cannot be used: the keystore key does not travel",
       'Prefs.put(c, TOKEN_ENC, "");' in device, True)
 check("so a restored phone registers again with the install id it kept",
-      "String t = token(c);" in device and "return register(c);" in device, True)
+      "String t = token(c);" in device and "return registerLocked(c);" in device, True)
 check("and a refused token cannot loop within a screen", "&& !retried)" in ticket, True)
 check("nor within the list", "if (!second && (needRegister || lost))" in reports, True)
+
+# --- one registration at a time, and one CI device ---------------------------------------------
+
+check("registration is single-flight: the second caller waits for the first",
+      "synchronized (LOCK)" in device and "private static String registerLocked" in device, True)
+check("ensure() takes the lock before it looks for a token",
+      "synchronized (LOCK) {" in device and "if (!t.isEmpty()) return t;" in device, True)
+check("and the install-time registration goes through the same path",
+      "DeviceToken.ensure(this)" in app, True)
+
+script = read(os.path.join(ROOT, "tools", "emulator-install-check.sh"))
+check("the CI run is given one install id instead of a new one per run", "CI_INSTALL_ID" in script, True)
+check("it is seeded before the app's first launch",
+      script.index("CI_INSTALL_ID") < script.index("DebugTrampoline"), True)
+check("and the run fails if the app replaced it", "replaced the CI install id" in script, True)
 
 # --- CI runs the new tests --------------------------------------------------------------------
 

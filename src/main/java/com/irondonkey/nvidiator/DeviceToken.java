@@ -46,6 +46,13 @@ final class DeviceToken {
      *  allow it again" is something they can act on and "not registered" is not. */
     private static volatile String lastError = "";
 
+    /** One registration at a time, and the second caller waits for the first's answer instead of
+     *  starting its own. The app registers on install and again on the first call that needs a
+     *  token; without this, both ran at once, both found no token, and both registered - two
+     *  registrations milliseconds apart, the second rotating the token the first had just been
+     *  given, and two counts against the door's five an hour for that install id. */
+    private static final Object LOCK = new Object();
+
     private static final String KEYSTORE = "AndroidKeyStore";
     private static final String ALIAS = "nvidiator-device-token";
     private static final String TRANSFORM = "AES/GCM/NoPadding";
@@ -99,16 +106,26 @@ final class DeviceToken {
     }
 
     /** The token to use: the one kept, or a fresh one from registering. "" if that failed too.
-     *  Blocks on the network, so call it off the main thread. */
+     *  Blocks on the network, so call it off the main thread. One at a time: a caller that
+     *  arrives while a registration is in flight waits for it and takes its answer. */
     static String ensure(Context c) {
-        String t = token(c);
-        if (!t.isEmpty()) return t;
-        return register(c);
+        synchronized (LOCK) {
+            String t = token(c);
+            if (!t.isEmpty()) return t;
+            return registerLocked(c);
+        }
     }
 
     /** Registers this installation and keeps the token. "" when it did not work, in which case
-     *  the app still files reports through the shared key. Blocks: call off the main thread. */
+     *  the app still files reports through the shared key. Blocks: call off the main thread.
+     *  Called for a 401 as well as on install, so it takes the same lock ensure() does. */
     static String register(Context c) {
+        synchronized (LOCK) {
+            return registerLocked(c);
+        }
+    }
+
+    private static String registerLocked(Context c) {
         try {
             NvdaPy.ensure(c);
             String answer = PyNet.call("nvidiator.ticketClient", "registerJson",

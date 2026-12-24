@@ -347,6 +347,11 @@ report from another phone does not, whatever you type in the name field. Reinsta
 restoring it from a backup keeps them, because the app's installation id comes back with the
 restore and registers again onto the same tickets. Clearing the app's data without a restore does
 start a new installation, and the reports filed before that stay with the old one.
+
+Restoring that backup onto a second phone carries the same identity with it, so both phones show
+the same reports and take turns: whichever was used last holds the connection, and the other picks
+it up again the next time it asks. That is fine if the second phone is a replacement. If you want
+two separate lists, the app has to be installed fresh on the second phone rather than restored.
 If the tracker cannot be reached, the screen says what happened and **Check again** tries again.
 
 ## Updates

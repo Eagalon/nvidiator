@@ -57,9 +57,22 @@ backup's 25 MB quota, and a backup over the quota fails as a whole, which would 
 along with it.
 
 **Two phones, one backup.** A restore onto a second phone brings the same install id with it, so
-both phones point at one device row, and the newest registration wins: the phone that registered
-last holds the token, and the other one is refused with a 401 on its next call, registers again,
-and takes the row back. That is accepted rather than worked around, for three reasons:
+both phones point at one device row and share one list of reports. Nothing splits, and the old
+phone does not get a device of its own: registering with the same install id lands back on the same
+row. What happens instead is a ping-pong - the phone that registered last holds the only live
+token, the other one is refused with a 401 on its next call, registers again and takes the token
+back. One registration per switch, for as long as both phones are used.
+
+The door allows five registrations an hour per install id, counted over a sliding hour, so a phone
+that switches back and forth enough eventually gets a 429 on both until the earlier registrations
+age out of that hour. Those counters live in the tracker's memory, so a restart of the service
+clears them: the limit is a guard against churn, not a wall. Tickets are unaffected throughout -
+they follow the install id, so both phones always see the same list.
+
+If two phones need two lists, that is two installations, which means two install ids: the door has
+no way to give one identity to two devices.
+
+That is accepted rather than worked around, for three reasons:
 
 - Both phones are signed into the same Google account, so they belong to the same person. One
   device row means the same tickets on both, which is what "my reports" should mean for one person
@@ -67,11 +80,15 @@ and takes the row back. That is accepted rather than worked around, for three re
 - Nothing identifies a phone across a factory reset. Any test for "is this the same device" would
   also fail the reinstall case this is all for, and would leave the person's tickets unreachable
   again.
-- The cost of sharing is registration churn, not lost data: each switch costs one registration, and
-  the door allows five per hour per install id. Alternating phones more than that in an hour means
-  both show the door's rate-limit sentence until the hour is out; nothing on the tickets changes.
+- The cost of sharing is registration churn, not lost data: one registration per switch, and a
+  rate-limit sentence on both phones if a person switches often enough to hit the sliding hour.
 
 The app registers on a 401 at most once per screen, so a refused token cannot turn into a loop.
+
+The project's own CI installs the app on an emulator, and the emulator is wiped between runs, so
+every run would register a fresh device. `tools/emulator-install-check.sh` writes one fixed CI
+install id into the app's settings before its first launch instead, which keeps CI to a single
+device row at the tracker; the run fails if the app replaced that id.
 
 ## A device the owner removed
 

@@ -280,7 +280,10 @@ jobs:
         run: |
           # A release manifest only exists once a release task has run. Ask for the merge alone
           # and fall back to a full (unsigned) release build if this AGP names the task otherwise.
-          ./gradlew --no-daemon processReleaseMainManifest \
+          # The project has a flavour, so the release variant is sidebysideRelease; try the
+          # names this AGP might use, and fall back to a full (unsigned) release build.
+          ./gradlew --no-daemon processSidebysideReleaseMainManifest \
+            || ./gradlew --no-daemon processReleaseMainManifest \
             || ./gradlew --no-daemon assembleRelease -PrequireEspeak -PrequireBraille -PrequireIngest
           sh tools/check-manifests.sh
 

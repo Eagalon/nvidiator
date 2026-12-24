@@ -15,6 +15,13 @@ public final class BrailleLayout {
      * 3 down the first column, 4, 5 and 6 down the second, and space, delete and enter in the
      * third. A gap of a twentieth of the shorter side separates them, so a finger that lands
      * between two keys hits neither and the chord is not silently wrong.
+     *
+     * The order is down the columns, not across the rows. Filling the grid row by row put key 2
+     * (dot 2) on the top row beside key 1 and key 6 (space) at the bottom of the first column,
+     * while every other part of the keyboard - the labels the board draws, dotOf, KEY_SPACE,
+     * KEY_DELETE and KEY_ENTER - reads the index as a place in a column. On a phone that meant
+     * the key labelled 4 typed dot 2, the key labelled space typed dot 3, the key labelled 3
+     * typed a space, the key labelled 6 backspaced, and dots 3 and 6 could not be typed at all.
      */
     public static float[][] rects(int w, int h) {
         float pad = Math.min(w, h) * 0.02f;
@@ -25,10 +32,10 @@ public final class BrailleLayout {
             for (int col = 0; col < 3; col++) {
                 float left = pad + col * (cw + pad);
                 float top = pad + row * (ch + pad);
-                out[row * 3 + col][0] = left;
-                out[row * 3 + col][1] = top;
-                out[row * 3 + col][2] = left + cw;
-                out[row * 3 + col][3] = top + ch;
+                out[col * 3 + row][0] = left;
+                out[col * 3 + row][1] = top;
+                out[col * 3 + row][2] = left + cw;
+                out[col * 3 + row][3] = top + ch;
             }
         }
         return out;

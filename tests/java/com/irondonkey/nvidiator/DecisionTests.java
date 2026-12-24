@@ -409,9 +409,9 @@ public class DecisionTests {
 		check("nine keys", r.length, 9);
 		// Dots run down the columns in braille order: 1, 2, 3 left and 4, 5, 6 right.
 		check("dot 1 is the top left", BrailleLayout.keyAt(r, r[0][0] + 1, r[0][1] + 1), 0);
-		check("dot 4 is beside it", BrailleLayout.keyAt(r, r[1][0] + 1, r[1][1] + 1), 1);
-		check("space is the third column", BrailleLayout.keyAt(r, r[2][0] + 1, r[2][1] + 1), 2);
-		check("dot 6 is the bottom of the second column", BrailleLayout.keyAt(r, r[7][0] + 1, r[7][1] + 1), 7);
+		check("key 1 is drawn where it is found", BrailleLayout.keyAt(r, r[1][0] + 1, r[1][1] + 1), 1);
+		check("key 2 is drawn where it is found", BrailleLayout.keyAt(r, r[2][0] + 1, r[2][1] + 1), 2);
+		check("key 7 is drawn where it is found", BrailleLayout.keyAt(r, r[7][0] + 1, r[7][1] + 1), 7);
 		check("enter is the bottom right", BrailleLayout.keyAt(r, r[8][0] + 1, r[8][1] + 1), 8);
 		// Every key is somewhere a finger can land, and no two overlap: a grid of points is walked
 		// and each one has to hit at most one key.
@@ -445,6 +445,36 @@ public class DecisionTests {
 		check("key 0 is dot 1", BrailleLayout.dotOf(0), 1);
 		check("key 5 is dot 6", BrailleLayout.dotOf(5), 6);
 		check("an action key is no dot", BrailleLayout.dotOf(BrailleLayout.KEY_SPACE), 0);
+
+		// Which dot a finger gets at a given place, not which index a rect has: a key that reports
+		// the wrong dot is the failure a user feels. The grid used to be filled row by row, so the
+		// key labelled 4 typed dot 2, the key labelled space typed dot 3, the key labelled 3 typed
+		// a space and the key labelled 6 backspaced. The three columns and three rows are found
+		// from the rects themselves, so this checks the arrangement and not the arithmetic.
+		float cw = r[0][2] - r[0][0], ch = r[0][3] - r[0][1];
+		java.util.TreeSet<Float> lefts = new java.util.TreeSet<>(), tops = new java.util.TreeSet<>();
+		for (float[] key : r) { lefts.add(key[0]); tops.add(key[1]); }
+		float[] xs = new float[3], ys = new float[3];
+		int n = 0;
+		for (float left : lefts) xs[n++] = left + cw / 2f;
+		n = 0;
+		for (float top : tops) ys[n++] = top + ch / 2f;
+		check("the top left is dot 1", BrailleLayout.dotOf(BrailleLayout.keyAt(r, xs[0], ys[0])), 1);
+		check("dot 2 is under dot 1", BrailleLayout.dotOf(BrailleLayout.keyAt(r, xs[0], ys[1])), 2);
+		check("dot 3 is under dot 2", BrailleLayout.dotOf(BrailleLayout.keyAt(r, xs[0], ys[2])), 3);
+		check("dot 4 is the top of the second column", BrailleLayout.dotOf(BrailleLayout.keyAt(r, xs[1], ys[0])), 4);
+		check("dot 5 is under dot 4", BrailleLayout.dotOf(BrailleLayout.keyAt(r, xs[1], ys[1])), 5);
+		check("dot 6 is under dot 5", BrailleLayout.dotOf(BrailleLayout.keyAt(r, xs[1], ys[2])), 6);
+		check("space is the top of the third column", BrailleLayout.keyAt(r, xs[2], ys[0]), BrailleLayout.KEY_SPACE);
+		check("delete is under space", BrailleLayout.keyAt(r, xs[2], ys[1]), BrailleLayout.KEY_DELETE);
+		check("enter is under delete", BrailleLayout.keyAt(r, xs[2], ys[2]), BrailleLayout.KEY_ENTER);
+		// The third column is the action column: no dot may sit there, or a typist reaches for
+		// space and types a dot.
+		int dotsInActionColumn = 0;
+		for (int row = 0; row < 3; row++) {
+			if (BrailleLayout.dotOf(BrailleLayout.keyAt(r, xs[2], ys[row])) > 0) dotsInActionColumn++;
+		}
+		check("no dot sits in the action column", dotsInActionColumn, 0);
 	}
 
 	static void restartGesture() {

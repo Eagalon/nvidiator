@@ -200,14 +200,17 @@ public class NvidiatorService extends AccessibilityService {
         main.postDelayed(this::coreModeCheck, 12000);
         registerCoreReceiver();
         // NVDA's Python modules start in the background; plain speech works until they are ready.
-        final boolean lockedAtStart = lockedNow();
         pyThread.execute(() -> {
             boolean ok = NvdaPy.ensure(this);
             main.post(() -> {
                 if (ok) {
-                    // Python runs from device-protected storage, so the full reader is up
-                    // even before the first unlock: leave core mode.
-                    if (lockedAtStart && !NvdaPy.frozen()) coreMode = false;
+                    // Python runs from device-protected storage, so the full reader is up even
+                    // before the first unlock: a core that answered at last leaves core mode,
+                    // whether or not the phone was locked when the twelve-second check ran.
+                    if (CoreMode.leave(coreMode, true, NvdaPy.frozen())) {
+                        coreMode = false;
+                        Log.i(TAG, "the core answered late: leaving core mode");
+                    }
                     try {
                         NvdaPy.module("nvidiator.androidApi").callAttr("setService", this);
                     } catch (Throwable t) { Log.w(TAG, "setService", t); }
@@ -4712,13 +4715,14 @@ public class NvidiatorService extends AccessibilityService {
     }
 
     private void coreModeCheck() {
-        if (NvdaPy.ready() || coreMode) return;
-        if (lockedNow()) {
-            coreMode = true;
+        if (coreMode) return;
+        boolean locked = lockedNow();
+        if (!CoreMode.enter(NvdaPy.ready(), locked)) return;
+        coreMode = true;
+        if (locked) {
             Sounds.play("start");
             return;
         }
-        coreMode = true;
         Log.w(TAG, "Python not ready after 12s: core mode");
         try { Sounds.play("start"); } catch (Throwable ignored) {}
         speak(getString(R.string.core_mode_notice), false);

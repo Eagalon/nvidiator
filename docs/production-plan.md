@@ -243,6 +243,8 @@ The rules that make an announcement sound like NVDA rather than like a list: nam
 **Done when:** a device walkthrough of Settings, Messages, Phone, Chrome and YouTube produces announcements he would accept as NVDA's, recorded in the corpus.
 **Size:** L.
 
+**A slider's value through the add-on API, 24 December 2026.** `androidApi._nodeToProps` reads a node for `api.getFocusObject()` and the Python console, and it put a range in under the key `value` while `androidRoles._rangeValue` reads `cur`. The number was therefore dropped and a slider came back as "Volume slider" with no value; a state description ("40 percent") was not read at all. Both now go in under the keys the speech reads, so the object an add-on sees says what the reader says.
+
 ### 2.9 Keyboard echo and command keys
 Typed characters and words, `speakCommandKeys`, input help mode, the NVDA key on Insert and Caps Lock, single-letter navigation.
 

@@ -124,10 +124,23 @@ def _nodeToProps(node):
 	try:
 		ri = node.getRangeInfo()
 		if ri is not None:
-			d["range"] = {"value": float(ri.getValue()), "min": float(ri.getMin()), "max": float(ri.getMax())}
+			# The same keys Nodes.toJson sends, because androidRoles._rangeValue reads "cur": the
+			# slider this described used to carry "value" instead, so its number was dropped and a
+			# slider was announced with no value at all.
+			d["range"] = {
+				"min": float(ri.getMin()),
+				"max": float(ri.getMax()),
+				"cur": float(ri.getValue()),
+				"type": int(ri.getType()),
+			}
 			d["rangeAdjustable"] = "SeekBar" in d["cls"]
 	except Exception:
 		pass
+	# Android 11 and newer describe a widget's state in words ("on", "40 percent") instead of
+	# through the checked and range fields, and the speech uses that wording when it is there.
+	sd = g("getStateDescription", "")
+	if sd:
+		d["stateDesc"] = str(sd)
 	if bool(g("isExpanded")):
 		d["expand"] = "expanded"
 	elif bool(g("isCollapsed")):

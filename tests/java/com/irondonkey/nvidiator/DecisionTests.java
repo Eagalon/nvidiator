@@ -51,8 +51,32 @@ public class DecisionTests {
 		pendingSpeech();
 		directBootVoice();
 		coreMode();
+		startupSpeech();
 		System.out.println(fails + " failed");
 		System.exit(fails == 0 ? 0 : 1);
+	}
+
+	private static void startupSpeech() {
+		// New-code tests: speaking the main screen with Android's own voice while the reader is
+		// off, so someone with no screen reader installed has a way in at all. These are the
+		// rules that decide whether it speaks, what it says, and when it stops.
+		check("speaks when the reader is off", StartupSpeech.shouldSpeak(false, true, true), true);
+		check("silent when the reader is running", StartupSpeech.shouldSpeak(true, true, true), false);
+		check("silent when the phone has no voice", StartupSpeech.shouldSpeak(false, false, true), false);
+		check("silent when the person turned it off", StartupSpeech.shouldSpeak(false, true, false), false);
+		check("a line is the status and then the first action",
+			StartupSpeech.line("Nvidiator is not reading the screen yet.", "Open Accessibility settings."),
+			"Nvidiator is not reading the screen yet. Open Accessibility settings.");
+		check("a missing action still says something", StartupSpeech.line("Not reading yet.", ""), "Not reading yet.");
+		check("a missing status still says something", StartupSpeech.line("", "Open Settings."), "Open Settings.");
+		check("neither is an empty line, not a crash", StartupSpeech.line(null, null), "");
+		check("stops when the reader starts", StartupSpeech.shouldStop(true), true);
+		check("keeps talking while the reader is off", StartupSpeech.shouldStop(false), false);
+		check("the same screen does not say it twice", StartupSpeech.shouldSpeakAgain(true, false), false);
+		check("a screen that comes back while the reader is on stays quiet",
+			StartupSpeech.shouldSpeakAgain(false, true), false);
+		check("and a fresh screen with the reader off does speak",
+			StartupSpeech.shouldSpeakAgain(false, false), true);
 	}
 
 	private static void gestureGroups() {

@@ -54,6 +54,7 @@ public class MainActivity extends Activity {
         maybeAskOverlay();
         maybeShowChangelog();
         maybeCheckForUpdates();
+        maybeSpeakStartup();
     }
 
     /** The two ways to tell the app something. Both land on the same screen, one field apart. */
@@ -214,5 +215,68 @@ public class MainActivity extends Activity {
         super.onResume();
         boolean on = NvidiatorService.get() != null;
         status.setText(getString(on ? R.string.status_on : R.string.status_off));
+        if (StartupSpeech.shouldStop(readerRunning())) stopStartupSpeech();
+    }
+
+    @Override
+    protected void onDestroy() {
+        stopStartupSpeech();
+        super.onDestroy();
+    }
+
+    // --- speaking before the reader is on ---------------------------------------------------
+    //
+    // Nothing in this app says anything until the accessibility service is running, and turning
+    // that service on means walking Android Settings, which needs a screen reader. Someone with
+    // no reader installed therefore cannot get in at all. While the service is off, the main
+    // screen says one line with Android's own text-to-speech - what this screen is, and the first
+    // thing to do - and stops as soon as the reader starts, so the two never talk over each other.
+    // The pattern is the one BrailleImeService and the boot-screen voice already use.
+
+    private android.speech.tts.TextToSpeech startupTts;
+    private boolean startupSpoken;
+
+    /** Whether the reader is running: enabled in Settings, or alive in this process. */
+    private boolean readerRunning() {
+        if (NvidiatorService.get() != null) return true;
+        String enabled = android.provider.Settings.Secure.getString(getContentResolver(),
+                android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+        if (enabled == null) return false;
+        String me = getPackageName() + "/" + NvidiatorService.class.getName();
+        for (String part : enabled.split(":")) {
+            if (part.trim().equalsIgnoreCase(me)) return true;
+        }
+        return false;
+    }
+
+    private void maybeSpeakStartup() {
+        if (!StartupSpeech.shouldSpeak(readerRunning(), true, Prefs.speakBeforeReader(this))) return;
+        if (!StartupSpeech.shouldSpeakAgain(startupSpoken, readerRunning())) return;
+        try {
+            startupTts = new android.speech.tts.TextToSpeech(this, status -> {
+                if (status != android.speech.tts.TextToSpeech.SUCCESS || startupTts == null) {
+                    // No usable voice on this phone: the screen is silent, as it was before.
+                    startupTts = null;
+                    return;
+                }
+                if (!StartupSpeech.shouldSpeakAgain(startupSpoken, readerRunning())) return;
+                startupSpoken = true;
+                String line = StartupSpeech.line(getString(R.string.startup_speak_status),
+                        getString(R.string.startup_speak_action));
+                startupTts.speak(line, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "startup");
+            });
+        } catch (Throwable t) {
+            startupTts = null;
+        }
+    }
+
+    private void stopStartupSpeech() {
+        if (startupTts == null) return;
+        try {
+            startupTts.stop();
+            startupTts.shutdown();
+        } catch (Throwable ignored) {
+        }
+        startupTts = null;
     }
 }

@@ -48,6 +48,17 @@ Documentation lives in the repo and moves in the same commit as the change it de
 `docs/production-plan.md` is the record of what is planned and what is done. Nothing important is
 left in a conversation, a chat log or a task description.
 
+## A release is recorded in the changelog
+
+Every published build gets an entry in `CHANGELOG.md` at the root, newest first, in Keep a Changelog
+form: the version, the date, and the changes as a person using the app would describe them. Write it
+in the commit that sets the version, before the tag, and say plainly there when a build was
+withdrawn or never published. The README's "Latest changes" section is generated from the top of
+that file by `tools/changelog.py --write` and is never edited by hand. `tools/changelog.py --check`
+runs in CI on every push and in the publish job with the tag it is about to create, so a version
+with no entry, or a README section that has drifted from the changelog, fails the build and refuses
+the release.
+
 ## A fix needs a test that fails before it
 
 A fix is not reported as done without a test that fails on the old code and passes on the new. If a

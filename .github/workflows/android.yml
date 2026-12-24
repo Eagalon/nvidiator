@@ -235,7 +235,7 @@ jobs:
       - name: Python tests
         run: |
           for t in test_addon_api_version test_addon_library test_addons test_braille_louis test_bridge \
-                   test_console test_displaystring test_espeak_files test_exit_codes test_gestures \
+                   test_changelog test_console test_displaystring test_espeak_files test_exit_codes test_gestures \
                    test_health test_inbox_gate test_menu test_own_strings test_package_name test_settings_panel \
                    test_report test_store test_update test_v26_speech test_wx; do
             echo "== $t"
@@ -256,6 +256,14 @@ jobs:
           test -n "$LABEL" || { echo "::error::no app_version_label in strings.xml"; exit 1; }
           CHANNEL=$(python3 tools/check_version.py --version "$VERSION" --label "$LABEL")
           echo "versionName $VERSION, shown as \"$LABEL\", on the $CHANNEL channel" >> "$GITHUB_STEP_SUMMARY"
+
+      # AGENTS.md: every published build gets an entry in CHANGELOG.md, and the README's "Latest
+      # changes" section is generated from the top of it rather than written by hand. Checked on
+      # every push, so a version bump without its entry, or a README that has drifted, is caught
+      # here rather than at the moment someone tries to publish. The publish job checks it again
+      # with the tag it is about to create.
+      - name: Check the changelog records this version, and the README agrees with it
+        run: python3 tools/changelog.py --check
 
       - name: Java tests for the decision classes
         run: sh tests/java/run.sh
@@ -362,6 +370,17 @@ jobs:
             echo "::error::These APKs are debug-signed, because no ANDROID_KEYSTORE_BASE64 secret is set. Add the keystore secrets before publishing, or dispatch again with allow_debug_signed ticked if you accept that installers must uninstall before moving to a signed build."
             exit 1
           fi
+
+      # A release that is not in the changelog is the mistake AGENTS.md warns about, so the tag
+      # is checked against CHANGELOG.md here, before anything is created. The same command also
+      # refuses a README whose "Latest changes" section no longer matches the changelog.
+      - name: Refuse to publish a version the changelog does not record
+        env:
+          INPUT_TAG: ${{ inputs.release_tag }}
+        run: |
+          VERSION=$(grep -oP 'versionName\s*=\s*"\K[^"]+' build.gradle)
+          TAG=${INPUT_TAG:-v${VERSION}}
+          python3 tools/changelog.py --check --tag "$TAG"
 
       - name: Create the release
         env:

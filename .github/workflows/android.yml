@@ -417,43 +417,6 @@ jobs:
           target: default
           arch: x86_64
           disable-animations: true
-          script: |
-            set -e
-            adb wait-for-device
-            # The emulator is up when the framework says it finished booting.
-            for i in $(seq 1 60); do
-              [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
-              sleep 5
-            done
-            echo "Downloaded artifacts:"
-            find apks -type f | sort
-            # The APK for this emulator: its own ABI, else the universal one, else whatever is
-            # there. The build names them nvidiator-<flavour>-<abi>-<type>[-DEBUG-SIGNED...].apk.
-            APK=$(find apks -type f -name '*x86_64*.apk' | head -1)
-            [ -n "$APK" ] || APK=$(find apks -type f -name '*universal*.apk' | head -1)
-            [ -n "$APK" ] || APK=$(find apks -type f -name '*.apk' | head -1)
-            [ -n "$APK" ] || { echo "::error::no APK in the downloaded artifact"; exit 1; }
-            echo "Installing $APK"
-            adb install -r "$APK"
-            adb shell pm list packages | grep -q com.irondonkey.nvidiator.sidebyside \
-              || { echo "::error::the app is not installed"; exit 1; }
-            echo "Installed; the package manager lists it."
-            adb shell am start -W -n \
-              com.irondonkey.nvidiator.sidebyside/com.irondonkey.nvidiator.ReportActivity \
-              --es kind bug \
-              --es subject "Emulator install check" \
-              --es body "Filed by the CI emulator from an installed debug build, to prove the path from the app to the tracker." \
-              --ez autosend true
-            REF=""
-            for i in $(seq 1 36); do
-              REF=$(adb logcat -d -s NvidiatorReport | grep -o 'REPORT-REF: [A-Z-]*[0-9]*' | head -1 || true)
-              [ -n "$REF" ] && break
-              sleep 5
-            done
-            if [ -z "$REF" ]; then
-              adb logcat -d -s NvidiatorReport || true
-              echo "::error::no report reference came back: the app did not file a report"
-              exit 1
-            fi
-            echo "Installed and filed: $REF"
-            echo "Installed on an emulator and filed $REF" >> "$GITHUB_STEP_SUMMARY"
+          # The steps live in tools/emulator-install-check.sh: this action runs a multi-line
+          # script one line at a time, so loops and conditionals have to be in a file.
+          script: sh tools/emulator-install-check.sh

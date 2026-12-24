@@ -1,0 +1,72 @@
+#!/bin/sh
+# Installs the built APK on a running emulator and files one real report through the app, then
+# prints the ticket reference the app got back.
+#
+# This is the CI proof that the app installs and that a report reaches the tracker from inside an
+# installed build, rather than from a test that only exercises the client module. It runs inside
+# reactivecircus/android-emulator-runner, which starts the emulator and then runs this file; the
+# action runs a multi-line script one line at a time, so the steps live here instead.
+#
+# The report is a real one: it leaves a ticket in the project's group, and says it came from the
+# emulator. The screen is driven by an intent that only a debug build honours.
+set -e
+
+adb wait-for-device
+
+i=0
+while [ "$i" -lt 60 ]; do
+	if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
+		break
+	fi
+	i=$((i + 1))
+	sleep 5
+done
+echo "Emulator booted after $((i * 5)) seconds of waiting."
+
+echo "The downloaded artifact holds:"
+find apks -type f | sort
+
+# The APK for this emulator: its own ABI, else the universal build, else whatever is there.
+APK=$(find apks -type f -name '*x86_64*.apk' | head -1)
+[ -n "$APK" ] || APK=$(find apks -type f -name '*universal*.apk' | head -1)
+[ -n "$APK" ] || APK=$(find apks -type f -name '*.apk' | head -1)
+if [ -z "$APK" ]; then
+	echo "::error::no APK in the downloaded artifact"
+	exit 1
+fi
+echo "Installing $APK"
+adb install -r "$APK"
+
+adb shell pm list packages | grep -q com.irondonkey.nvidiator.sidebyside || {
+	echo "::error::the app is not installed"
+	exit 1
+}
+echo "Installed: the package manager lists com.irondonkey.nvidiator.sidebyside."
+
+adb shell am start -W -n \
+	com.irondonkey.nvidiator.sidebyside/com.irondonkey.nvidiator.ReportActivity \
+	--es kind bug \
+	--es subject "Emulator install check" \
+	--es body "Filed by the CI emulator from an installed debug build, to prove the path from the app to the tracker." \
+	--ez autosend true
+
+REF=""
+i=0
+while [ "$i" -lt 36 ]; do
+	REF=$(adb logcat -d -s NvidiatorReport | grep -o 'REPORT-REF: [A-Z-]*[0-9]*' | head -1 || true)
+	if [ -n "$REF" ]; then
+		break
+	fi
+	i=$((i + 1))
+	sleep 5
+done
+
+if [ -z "$REF" ]; then
+	adb logcat -d -s NvidiatorReport || true
+	echo "::error::no report reference came back: the installed app did not file a report"
+	exit 1
+fi
+echo "Installed and filed: $REF"
+if [ -n "$GITHUB_STEP_SUMMARY" ]; then
+	echo "Installed on an emulator and filed $REF" >> "$GITHUB_STEP_SUMMARY"
+fi

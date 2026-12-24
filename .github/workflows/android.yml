@@ -38,6 +38,10 @@ on:
         description: "Publish even though the APK is debug-signed. Only tick this if you accept that installers must uninstall before moving to a signed build."
         type: boolean
         default: false
+      file_report:
+        description: "File a real report from the installed app in the emulator job. Off for ordinary runs, so a pull request does not add a ticket to the project's group; on for a release run, where the ticket is the proof."
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -56,6 +60,10 @@ env:
   # Chaquopy builds with an interpreter of the same version it targets, which build.gradle
   # sets to 3.13, so this is 3.13 rather than the 3.11 the build.gradle comment still mentions.
   PYTHON_VERSION: "3.13"
+  # The key Report a bug files with. It is a public identifier (it is inside every APK), so it is
+  # a secret only in the sense that it is not in the source tree and can be replaced without a
+  # code change. See docs/update-channels.md.
+  NVDA_INGEST_KEY: ${{ secrets.NVDA_INGEST_KEY }}
 
 jobs:
   build:
@@ -225,7 +233,7 @@ jobs:
           for t in test_addon_api_version test_addon_library test_addons test_braille_louis test_bridge \
                    test_console test_displaystring test_espeak_files test_exit_codes test_gestures \
                    test_health test_inbox_gate test_menu test_own_strings test_package_name test_settings_panel \
-                   test_store test_v26_speech test_wx; do
+                   test_report test_store test_update test_v26_speech test_wx; do
             echo "== $t"
             python3 "tests/$t.py"
           done
@@ -233,19 +241,17 @@ jobs:
       # The app shows R.string.app_version_label and build.gradle carries versionName, which
       # cannot hold a space, so the number lives in two places. Checked here rather than trusted:
       # an APK that announces a version it is not is worse than no version at all.
-      - name: Check the version the app shows agrees with build.gradle
+      # The version is not only a label any more: the update check reads the channel out of it,
+      # and the release tag has to carry it. tools/check_version.py is the one place that knows
+      # the scheme, and it says which channel this build will follow. See docs/update-channels.md.
+      - name: Check the version, and say which update channel it puts this build on
         run: |
           VERSION=$(grep -oP 'versionName\s*=\s*"\K[^"]+' build.gradle)
           LABEL=$(grep -oP '<string name="app_version_label">\K[^<]+' src/main/res/values/strings.xml)
           test -n "$VERSION" || { echo "::error::no versionName in build.gradle"; exit 1; }
           test -n "$LABEL" || { echo "::error::no app_version_label in strings.xml"; exit 1; }
-          # 0.2.1+build.2 is semver build metadata: the number a reader should see is everything
-          # before the first "+" or "-", so both are stripped here.
-          NUM=${VERSION%%[+-]*}
-          case "$LABEL" in
-            "$NUM"*) echo "versionName $VERSION, shown to the user as \"$LABEL\"" ;;
-            *) echo "::error::build.gradle says versionName $VERSION but strings.xml app_version_label says \"$LABEL\": the app would announce a version it is not."; exit 1 ;;
-          esac
+          CHANNEL=$(python3 tools/check_version.py --version "$VERSION" --label "$LABEL")
+          echo "versionName $VERSION, shown as \"$LABEL\", on the $CHANNEL channel" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Java tests for the decision classes
         run: sh tests/java/run.sh
@@ -264,13 +270,26 @@ jobs:
 
       - name: Build a signed release
         if: env.signed == 'true'
-        run: ./gradlew --no-daemon assembleRelease -PrequireEspeak -PrequireBraille
+        run: ./gradlew --no-daemon assembleRelease -PrequireEspeak -PrequireBraille -PrequireIngest
 
       - name: Build a debug-signed APK (no keystore in this repository)
         if: env.signed != 'true'
         run: |
           echo "::notice::No ANDROID_KEYSTORE_BASE64 secret, so this APK is debug-signed and must not be published as a release."
-          ./gradlew --no-daemon assembleDebug -PrequireEspeak -PrequireBraille
+          ./gradlew --no-daemon assembleDebug -PrequireEspeak -PrequireBraille -PrequireIngest
+
+      # The report screen must stay unstartable from outside in release. The merged manifests
+      # are printed for both variants rather than asserted, so the rule is visible in the log.
+      - name: Show what each variant's manifest says about the report screen
+        run: |
+          # A release manifest only exists once a release task has run. Ask for the merge alone
+          # and fall back to a full (unsigned) release build if this AGP names the task otherwise.
+          # The project has a flavour, so the release variant is sidebysideRelease; try the
+          # names this AGP might use, and fall back to a full (unsigned) release build.
+          ./gradlew --no-daemon processSidebysideReleaseMainManifest \
+            || ./gradlew --no-daemon processReleaseMainManifest \
+            || ./gradlew --no-daemon assembleRelease -PrequireEspeak -PrequireBraille -PrequireIngest
+          sh tools/check-manifests.sh
 
       - name: Collect the APKs
         id: apks
@@ -340,13 +359,16 @@ jobs:
             exit 1
           fi
 
-      - name: Create the pre-release
+      - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
           INPUT_TAG: ${{ inputs.release_tag }}
         run: |
           VERSION=$(grep -oP 'versionName\s*=\s*"\K[^"]+' build.gradle)
-          TAG=${INPUT_TAG:-v${VERSION}-${GITHUB_RUN_NUMBER}}
+          # The tag is the version, and nothing else: the updater reads the channel out of it, so
+          # a tag that does not carry the version would put a build on the wrong path.
+          TAG=${INPUT_TAG:-v${VERSION}}
+          CHANNEL=$(python3 tools/check_version.py --version "$VERSION" --tag "$TAG")
           # Notes are written by hand, in the repository, per tag: a release that says what it
           # contains cannot be generated from commit subjects. The fallback is deliberately plain
           # rather than pretending to be a description.
@@ -359,13 +381,65 @@ jobs:
           # The title drops the tag's "v" and says pre-release, so it reads
           # "Nvidiator 0.2.1 pre-release" for the tag v0.2.1.
           TITLE_VERSION=${TAG#v}
-          # --prerelease and --latest=false both: a pre-release must never become the latest
-          # release, whatever the repository's default is.
+          # The GitHub pre-release flag follows the channel the tag names, so the release page
+          # and the app agree about what the build is. A pre-release must never become the
+          # latest release, whatever the repository's default is.
+          if [ "$CHANNEL" = "stable" ]; then
+            FLAGS=()
+            TITLE="Nvidiator ${TITLE_VERSION}"
+          else
+            FLAGS=(--prerelease --latest=false)
+            TITLE="Nvidiator ${TITLE_VERSION} ${CHANNEL}"
+          fi
           gh release create "$TAG" apks/*.apk \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
-            --title "Nvidiator ${TITLE_VERSION} pre-release" \
-            --prerelease \
-            --latest=false \
+            --title "$TITLE" \
+            "${FLAGS[@]}" \
             "${NOTES_ARGS[@]}"
-          echo "Published $TAG from $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          echo "Published $TAG from $GITHUB_SHA on the $CHANNEL channel" >> "$GITHUB_STEP_SUMMARY"
+
+  # Installs the built APK on an Android emulator and files a real report through the app, so
+  # "it installs" and "a report reaches the tracker" are things this workflow proves rather than
+  # claims. The report is filed by a debug build to the real tracker door and leaves a real
+  # ticket in the project's group, which is the point of the exercise; the ticket says it came
+  # from the emulator.
+  #
+  # The screen is driven by an intent that only a debug build honours (ReportActivity's
+  # autosend extra), so nothing here depends on typing into a screen reader app.
+  install:
+    name: Install on an emulator and file a report
+    needs: build
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: nvidiator-apks-sidebyside
+          path: apks
+
+      # The hosted runners have KVM; without this rule the emulator falls back to software
+      # rendering and takes long enough to time the job out.
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # Empty on a push, "true" only when a person ticked it on a dispatch.
+          FILE_REPORT: ${{ inputs.file_report }}
+        with:
+          api-level: 34
+          target: default
+          arch: x86_64
+          disable-animations: true
+          # The steps live in tools/emulator-install-check.sh: this action runs a multi-line
+          # script one line at a time, so loops and conditionals have to be in a file.
+          # The install check runs first because it is what installs the app; the update check
+          # starts a screen of the installed app and cannot run before that. Both run, and one
+          # failing does not hide the other's result.
+          script: sh tools/emulator-install-check.sh; REPORT=$?; sh tools/emulator-update-check.sh; UPDATE=$?; [ "$UPDATE" = "0" ] && [ "$REPORT" = "0" ]

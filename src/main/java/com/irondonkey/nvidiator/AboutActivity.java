@@ -3,6 +3,7 @@
 package com.irondonkey.nvidiator;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.os.Bundle;
 import android.widget.LinearLayout;
 
@@ -38,6 +39,9 @@ public class AboutActivity extends Activity {
         Ui.text(this, col, getString(R.string.about_text, getString(R.string.app_version_label)));
         String py = NvdaPy.ready() ? getString(R.string.about_python_ok, NvdaPy.locale()) : getString(R.string.about_python_not_started);
         Ui.text(this, col, py);
+        // Which update path this install follows, and the way to check it by hand.
+        Ui.text(this, col, getString(R.string.update_channel_line, Updater.channelName(this, Updater.channel())));
+        Ui.button(this, col, getString(R.string.update_check), v -> startActivity(new Intent(this, UpdateActivity.class)));
         Ui.button(this, col, UiText.get(this, "close"), v -> finish());
     }
 }

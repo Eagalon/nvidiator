@@ -19,11 +19,14 @@ import java.util.List;
 
 public class MainActivity extends Activity {
     private TextView status;
+    private android.widget.Button updateButton;
+    private LinearLayout column;
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         LinearLayout col = Ui.page(this, getString(R.string.app_name));
+        column = col;
         Ui.text(this, col, getString(R.string.main_intro));
         status = Ui.text(this, col, "");
         Ui.heading(this, col, getString(R.string.safety_heading), 20);
@@ -43,9 +46,55 @@ public class MainActivity extends Activity {
         Ui.heading(this, col, getString(R.string.talkback_heading), 20);
         Ui.text(this, col, getString(R.string.talkback_switch_setup, getPackageName()));
         Ui.button(this, col, UiText.get(this, "menuAbout"), v -> startActivity(new Intent(this, AboutActivity.class)));
+        Ui.heading(this, col, UiText.get(this, "menuHelp"), 20);
+        Ui.button(this, col, getString(R.string.menu_report_bug), v -> openReport("bug"));
+        Ui.button(this, col, getString(R.string.menu_send_feedback), v -> openReport("feedback"));
+        Ui.button(this, col, getString(R.string.update_check), v -> startActivity(new Intent(this, UpdateActivity.class)));
         askAddOnPermissions();
         maybeAskOverlay();
         maybeShowChangelog();
+        maybeCheckForUpdates();
+    }
+
+    /** The two ways to tell the app something. Both land on the same screen, one field apart. */
+    private void openReport(String kind) {
+        Intent i = new Intent(this, ReportActivity.class);
+        i.putExtra(ReportActivity.EXTRA_KIND, kind);
+        i.putExtra(ReportActivity.EXTRA_SCREEN, getString(R.string.app_name) + ", main screen");
+        startActivity(i);
+    }
+
+    /**
+     * A check on launch, at most every six hours, so an update is noticed without nagging. It is
+     * silent when there is nothing, and when there is something it adds one button to this screen
+     * and says so. A version the person skipped is not shown again; the next one is.
+     */
+    private void maybeCheckForUpdates() {
+        long last = 0;
+        try {
+            last = Long.parseLong(Prefs.s(this, Updater.LAST_CHECK, "0"));
+        } catch (Exception ignored) {
+        }
+        if (System.currentTimeMillis() - last < Updater.LAUNCH_INTERVAL_MS) return;
+        Prefs.put(this, Updater.LAST_CHECK, String.valueOf(System.currentTimeMillis()));
+        new Thread(() -> {
+            org.json.JSONObject o = Updater.check(this);
+            runOnUiThread(() -> showUpdate(o));
+        }).start();
+    }
+
+    private void showUpdate(org.json.JSONObject o) {
+        if (o == null || !o.optBoolean("available", false)) return;
+        String version = o.optString("version", "");
+        if (version.isEmpty() || Updater.dismissed(this, version)) return;
+        if (updateButton == null) {
+            updateButton = Ui.button(this, column, "", v ->
+                    startActivity(new Intent(this, UpdateActivity.class)));
+            updateButton.setVisibility(android.widget.Button.GONE);
+        }
+        updateButton.setText(getString(R.string.update_available_button, version));
+        updateButton.setVisibility(android.widget.Button.VISIBLE);
+        Ui.speak(getString(R.string.update_available_button, version));
     }
 
     /** When the app updates, the changelog shows once. */

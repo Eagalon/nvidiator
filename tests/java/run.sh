@@ -32,6 +32,7 @@ java "$HERE/Compile.java" "$OUT" \
 	"$SRC/CellPosition.java" \
 	"$SRC/HistoryTrim.java" \
 	"$SRC/PendingSpeech.java" \
+	"$SRC/CoreMode.java" \
 	"$HERE/com/irondonkey/nvidiator/DecisionTests.java"
 
 java -cp "$OUT" com.irondonkey.nvidiator.DecisionTests

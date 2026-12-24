@@ -1,0 +1,96 @@
+#!/bin/sh
+# Proves the update check from inside the installed app, without publishing a release.
+#
+# The app is started with a feed URL and told to run the check and the download by itself (both
+# are debug-build extras; a release build ignores them). The feed is a small HTTP server on the
+# machine running the emulator, serving a GitHub-shaped releases list whose one release is
+# 0.2.2+build.6 - newer than the installed 0.2.1+build.5, on the same channel - and an APK file
+# beside it. Reaching 10.0.2.2 is the emulator's way of reaching its host.
+#
+# What this proves: the app asks the feed, decides that build is an update for the version it is
+# running, offers it, downloads the APK and checks it is a real file. What it does not prove: a
+# real GitHub release being installed, because no newer release exists and publishing one is the
+# owner's decision, not a test's.
+set -e
+
+# The build offered by the feed has to be newer than the one installed, and the installed version
+# changes with every release, so it is worked out from build.gradle rather than hard-coded: the
+# next patch, on the stable path, which every channel can see.
+INSTALLED=$(grep -oP 'versionName\s*=\s*"\K[^"]+' build.gradle)
+NEXT=$(python3 - "$INSTALLED" <<'PY'
+import re, sys
+m = re.match(r"^(\d+)\.(\d+)\.(\d+)", sys.argv[1])
+print("%s.%s.%d" % (m.group(1), m.group(2), int(m.group(3)) + 1))
+PY
+)
+echo "Installed $INSTALLED; the feed will offer $NEXT."
+
+PORT=8099
+FEED_DIR=$(mktemp -d)
+APK=$(find apks -type f -name '*x86_64*.apk' | head -1)
+[ -n "$APK" ] || APK=$(find apks -type f -name '*.apk' | head -1)
+[ -n "$APK" ] || { echo "::error::no APK to serve as the update"; exit 1; }
+cp "$APK" "$FEED_DIR/update.apk"
+SIZE=$(wc -c < "$FEED_DIR/update.apk")
+cat > "$FEED_DIR/releases" <<JSON
+[
+  {
+    "tag_name": "v$NEXT",
+    "name": "Nvidiator $NEXT",
+    "draft": false,
+    "prerelease": false,
+    "body": "A build that exists only so the update check can be exercised.",
+    "published_at": "2026-12-24T00:00:00Z",
+    "assets": [
+      {
+        "name": "nvidiator-sidebyside-x86_64-debug.apk",
+        "browser_download_url": "http://10.0.2.2:$PORT/update.apk",
+        "size": $SIZE
+      }
+    ]
+  }
+]
+JSON
+
+python3 -m http.server "$PORT" --directory "$FEED_DIR" >/tmp/feed.log 2>&1 &
+FEED_PID=$!
+trap 'kill $FEED_PID 2>/dev/null || true' EXIT
+sleep 2
+echo "Feed serving $FEED_DIR on port $PORT, update APK is $SIZE bytes."
+
+adb logcat -c
+# Through the debug trampoline: UpdateActivity is unexported on purpose.
+adb shell am start -W -n \
+	com.irondonkey.nvidiator.sidebyside/com.irondonkey.nvidiator.DebugTrampoline \
+	--es target update \
+	--es feed "http://10.0.2.2:$PORT/releases" \
+	--ez autoupdate true
+
+OFFERED=""
+DOWNLOADED=""
+i=0
+while [ "$i" -lt 36 ]; do
+	OFFERED=$(adb logcat -d -s NvidiatorUpdate | grep -o 'UPDATE-OFFERED: [^ ]*' | head -1 || true)
+	DOWNLOADED=$(adb logcat -d -s NvidiatorUpdate | grep -o 'UPDATE-DOWNLOAD: bytes=[0-9]*' | head -1 || true)
+	if [ -n "$OFFERED" ] && [ -n "$DOWNLOADED" ]; then
+		break
+	fi
+	i=$((i + 1))
+	sleep 5
+done
+
+if [ -z "$OFFERED" ]; then
+	adb logcat -d -s NvidiatorUpdate || true
+	echo "::error::the app did not offer the newer build from the feed"
+	exit 1
+fi
+echo "Offered: $OFFERED"
+if [ -z "$DOWNLOADED" ]; then
+	adb logcat -d -s NvidiatorUpdate || true
+	echo "::error::the app offered the update but did not download it"
+	exit 1
+fi
+echo "Downloaded: $DOWNLOADED (the served APK is $SIZE bytes)"
+if [ -n "$GITHUB_STEP_SUMMARY" ]; then
+	echo "Update check: offered $OFFERED and $DOWNLOADED from a feed serving a 0.2.2 build" >> "$GITHUB_STEP_SUMMARY"
+fi

@@ -1,0 +1,182 @@
+// Nvidiator Android: Report a bug and Send feedback.
+// Both file a ticket with the project's tracker bot and show the reference back, so the person
+// has something to quote when they follow it up. A bug report carries what the app knows about
+// itself (version, build, Android version, device, the screen it was opened from); feedback
+// carries the person's own words and nothing else.
+// Not affiliated with or endorsed by NV Access. Licensed under the GNU GPL version 2.
+package com.irondonkey.nvidiator;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.os.Build;
+import android.os.Bundle;
+import android.text.InputType;
+import android.util.Log;
+import android.util.TypedValue;
+import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import org.json.JSONObject;
+
+public class ReportActivity extends Activity {
+    static final String EXTRA_KIND = "kind";
+    static final String EXTRA_SCREEN = "screen";
+
+    private static final String TAG = "NvidiatorReport";
+
+    private String kind = "bug";
+    private String screen = "";
+    private EditText subject, body, name;
+    private TextView status;
+    private Button send;
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        String k = getIntent().getStringExtra(EXTRA_KIND);
+        if ("feedback".equals(k)) kind = "feedback";
+        String s = getIntent().getStringExtra(EXTRA_SCREEN);
+        if (s != null) screen = s;
+        boolean bug = "bug".equals(kind);
+
+        LinearLayout col = Ui.page(this, getString(bug ? R.string.report_bug_title : R.string.feedback_title));
+        Ui.text(this, col, getString(bug ? R.string.report_intro_bug : R.string.report_intro_feedback));
+        Ui.text(this, col, getString(bug ? R.string.report_context_bug : R.string.report_context_feedback));
+
+        subject = field(col, getString(R.string.report_subject), false);
+        body = field(col, getString(R.string.report_details), true);
+        name = field(col, getString(R.string.report_name), false);
+
+        status = Ui.text(this, col, "");
+        send = Ui.button(this, col, getString(R.string.report_send), v -> sendNow());
+        Ui.button(this, col, getString(R.string.report_cancel), v -> finish());
+
+        if (BuildConfig.DEBUG && getIntent().getBooleanExtra("autosend", false)) {
+            // A debug build can file a report straight from an intent, with no typing, so the
+            // whole path can be exercised on a device or an emulator from a shell. Never in a
+            // release build: it would let any app on the phone file reports as the user.
+            subject.setText(value(getIntent().getStringExtra("subject"), "Emulator install check"));
+            body.setText(value(getIntent().getStringExtra("body"),
+                    "This report was filed by an installed debug build to prove the path works."));
+            send.post(this::sendNow);
+        }
+    }
+
+    private static String value(String v, String fallback) {
+        return v == null || v.trim().isEmpty() ? fallback : v;
+    }
+
+    /** A labelled single- or multi-line text field. */
+    private EditText field(LinearLayout col, String label, boolean multiline) {
+        Ui.heading(this, col, label, 18);
+        EditText e = new EditText(this);
+        e.setHint(label);
+        e.setTextColor(Ui.FG);
+        e.setHintTextColor(Ui.DIM);
+        e.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        e.setInputType(multiline
+                ? InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                : InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        if (multiline) {
+            e.setMinLines(5);
+            e.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
+        } else {
+            e.setSingleLine(true);
+        }
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        col.addView(e, lp);
+        return e;
+    }
+
+    /** What the app knows about itself, small and flat: the door drops a context over 4 KiB. */
+    private JSONObject context() {
+        JSONObject o = new JSONObject();
+        try {
+            o.put("app", "Nvidiator");
+            o.put("version", BuildConfig.VERSION_NAME);
+            o.put("build", BuildConfig.VERSION_CODE);
+            o.put("android", Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")");
+            o.put("device", (Build.MANUFACTURER + " " + Build.MODEL).trim());
+            if (!screen.isEmpty()) o.put("screen", screen);
+        } catch (Exception ignored) {
+        }
+        return o;
+    }
+
+    private void sendNow() {
+        String subj = subject.getText().toString().trim();
+        String text = body.getText().toString().trim();
+        if (subj.length() < 4) {
+            status.setText(getString(R.string.report_need_subject));
+            subject.requestFocus();
+            return;
+        }
+        if (text.length() < 10) {
+            status.setText(getString(R.string.report_need_body));
+            body.requestFocus();
+            return;
+        }
+        send.setEnabled(false);
+        status.setText(getString(R.string.report_sending));
+        Log.i(TAG, "REPORT-SENDING kind=" + kind);
+        final boolean bug = "bug".equals(kind);
+        final String ctx = bug ? context().toString() : "";
+        final String reporter = name.getText().toString().trim();
+        new Thread(() -> {
+            NvdaPy.ensure(this);
+            String answer = PyNet.call("nvidiator.reportClient", "submitJson",
+                    BuildConfig.INGEST_ENDPOINT, BuildConfig.INGEST_KEY, kind, subj, text, reporter, ctx);
+            runOnUiThread(() -> done(answer));
+        }).start();
+    }
+
+    /** The last outcome, for a device test: the app's own directory, readable with run-as. */
+    private void writeOutcome(String line) {
+        try (java.io.FileOutputStream f = new java.io.FileOutputStream(
+                new java.io.File(getFilesDir(), "last-report.txt"))) {
+            f.write((line + "\n").getBytes("UTF-8"));
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void done(String answer) {
+        send.setEnabled(true);
+        JSONObject o;
+        try {
+            o = new JSONObject(answer == null ? "{}" : answer);
+        } catch (Exception e) {
+            o = new JSONObject();
+        }
+        String ref = o.optString("ref", "");
+        if (!ref.isEmpty()) {
+            String message = getString(R.string.report_filed_message, ref);
+            status.setText(message);
+            // The marker line is what a device test reads back from the log to prove a report
+            // really reached the tracker, not just that the screen said so.
+            Log.i(TAG, "REPORT-REF: " + ref + " kind=" + kind);
+            writeOutcome("REF=" + ref + " kind=" + kind);
+            new AlertDialog.Builder(this)
+                    .setTitle(getString(R.string.report_filed_title))
+                    .setMessage(message)
+                    .setPositiveButton(android.R.string.ok, (d, w) -> finish())
+                    .setCancelable(false)
+                    .show();
+            return;
+        }
+        String error = o.optString("error", getString(R.string.report_failed_message));
+        status.setText(error);
+        // A failed report leaves a line too: a device test that only sees silence cannot tell a
+        // slow start from a refusal.
+        Log.i(TAG, "REPORT-FAILED: " + error);
+        writeOutcome("ERROR=" + error);
+        new AlertDialog.Builder(this)
+                .setTitle(getString(R.string.report_failed_title))
+                .setMessage(error)
+                .setPositiveButton(android.R.string.ok, null)
+                .show();
+    }
+}

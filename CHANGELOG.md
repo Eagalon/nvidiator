@@ -11,6 +11,20 @@ every push and in the publish job with the tag it is about to create, so a versi
 here, or a README section that has drifted from this file, fails the build and refuses the release.
 Write the entry in the commit that sets the version, before the tag.
 
+## [0.2.1+build.7] - 2026-12-24
+
+Pre-release candidate on the 0.2.1 line, versionCode 82, debug-signed. Only installs that follow
+pre-releases are offered it. Both fixes come from a tester's report, NVIDIATOR-16.
+
+### Fixed
+- An add-on no longer stops working because one of its commands failed. A command that raises is
+  reported ("That command failed: ...") and the add-on keeps running, as in NVDA; before, one
+  exception turned the whole add-on off and Reload plugins could not bring it back, because the
+  off-switch was saved.
+- An add-on command that only has a keyboard shortcut can be given a touch gesture again, from
+  Input gestures: tap the command, pick the gesture. The rework in build 2 had left the add-on
+  section of that screen as plain text, so the capability looked gone.
+
 ## [0.2.1+build.6] - 2026-12-24
 
 Pre-release candidate on the 0.2.1 line, versionCode 81, debug-signed. Only installs that follow

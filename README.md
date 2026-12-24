@@ -44,6 +44,10 @@ Keep your regular screen reader installed. Test Nvidiator alongside it. Report w
 
 <!-- CHANGELOG:START - generated from CHANGELOG.md by tools/changelog.py --write; do not edit by hand -->
 
+### 0.2.1 build 7 - 24 December 2026
+- An add-on no longer stops working because one of its commands failed.
+- An add-on command that only has a keyboard shortcut can be given a touch gesture again, from Input gestures: tap the command, pick the gesture.
+
 ### 0.2.1 build 6 - 24 December 2026
 - Report a bug and Send feedback, in Help, on the main screen and next to About.
 - Check for updates, in Help, in About and on the main screen, and once on launch at most every six hours.
@@ -55,12 +59,6 @@ Keep your regular screen reader installed. Test Nvidiator alongside it. Report w
 - Four more labels and the slider's speech are translatable: the add-on store's bundled and help labels, and "Set to", "Already at the top" and "Already at the bottom".
 - A slider keeps its value for add-ons, including a state description like "40 percent".
 - 3 more changes are in CHANGELOG.md.
-
-### 0.2.1 build 3 - 24 December 2026
-- Add-on scripts behave better under load: a gesture no longer queues behind a script that is already running, and a script that was slow last time gets a shorter wait.
-- Add-on updates are opt-in and off by default, instead of installing themselves at start before the reader had said anything.
-- The app's own speech and dialog text is translatable: the Actions dialog, the slider speech, the add-on store messages, the speech dictionary and the recovery screen read from the app's strings.
-- 10 more changes are in CHANGELOG.md.
 
 The full list, with the date of each build and what was not verified in it, is in [CHANGELOG.md](CHANGELOG.md).
 <!-- CHANGELOG:END -->

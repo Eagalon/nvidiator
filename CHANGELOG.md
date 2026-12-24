@@ -11,6 +11,34 @@ every push and in the publish job with the tag it is about to create, so a versi
 here, or a README section that has drifted from this file, fails the build and refuses the release.
 Write the entry in the commit that sets the version, before the tag.
 
+## [0.2.1+build.8] - 2026-12-24
+
+Pre-release candidate on the 0.2.1 line, versionCode 83, debug-signed. **Install this one by hand**
+if you are on build 7 or earlier: updates work from here on, but the build that would have offered
+you this one is the one you are running.
+
+### Added
+- The main screen speaks for itself while the reader is off. One line with Android's own voice says
+  what the screen is and what to do first, and stops the moment the reader starts. This is the way
+  in for someone who has no screen reader installed, who previously could not get past Android's
+  accessibility settings at all. Settings, Speech turns it off.
+
+### Changed
+- An install whose version carries no channel marker now follows the newest release of any kind,
+  pre-release included. Before, every release being flagged pre-release meant those installs were
+  offered nothing at all and could not update.
+
+### Fixed
+- The tutorial and the quick reference taught three gestures wrong: swipe up then down opens the
+  actions menu (the mode switch is three-finger double tap), three-finger swipe down scrolls
+  forward rather than reading to the end, and three-finger swipe up scrolls back rather than
+  reporting focus. Spell is now listed as having no key instead of naming one that binds nothing.
+- The app called NVDA's sounds and wording its own in the accessibility confirmation dialog, the
+  accessibility summary and the main screen's introduction. Those three say NVDA's again.
+- The changelog appeared on a first install, where it is history from before this app existed,
+  stacked above two permission dialogs. It now appears only when the app is updated.
+- About named a different repository as the source. It names this one.
+
 ## [0.2.1+build.7] - 2026-12-24
 
 Pre-release candidate on the 0.2.1 line, versionCode 82, debug-signed. Only installs that follow

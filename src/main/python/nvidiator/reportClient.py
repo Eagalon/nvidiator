@@ -39,10 +39,11 @@ class ReportError(Exception):
 	retry: sending it again may work. register: this phone's device token was refused, so the
 	app registers again and re-files rather than showing the person an error."""
 
-	def __init__(self, message, retry=False, register=False):
+	def __init__(self, message, retry=False, register=False, forbidden=False):
 		Exception.__init__(self, message)
 		self.retry = retry
 		self.register = register
+		self.forbidden = forbidden
 
 
 class _HttpsOnly(urllib.request.HTTPRedirectHandler):
@@ -160,8 +161,11 @@ def submit(endpoint, key, kind, subject, text, reporter="", context=None, timeou
 			raise ReportError("This phone is no longer recognised by the tracker. Registering again fixes it.",
 				retry=True, register=True)
 		if code == 403:
-			raise ReportError("The tracker refused this app's key, so the report was not filed. "
-				"The key may have been replaced; a newer build of Nvidiator would carry the new one.")
+			# A replaced shared key comes back with no sentence; a device the owner removed comes
+			# back with one, and that one is shown as it is. Neither is retried.
+			raise ReportError(detail or "The tracker refused this app's key, so the report was not filed. "
+				"The key may have been replaced; a newer build of Nvidiator would carry the new one.",
+				forbidden=True)
 		if code == 413:
 			raise ReportError("The report is too long for the tracker. Shorten it and try again.")
 		if code == 429:
@@ -206,6 +210,8 @@ def submitJson(endpoint, key, kind, subject, text, reporter="", contextJson="",
 		answer = {"error": str(e), "retry": bool(e.retry)}
 		if e.register:
 			answer["register"] = True
+		if e.forbidden:
+			answer["forbidden"] = True
 		return json.dumps(answer)
 	except Exception:
 		return json.dumps({"error": "The report could not be filed.", "retry": True})

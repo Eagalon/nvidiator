@@ -73,6 +73,23 @@ and takes the row back. That is accepted rather than worked around, for three re
 
 The app registers on a 401 at most once per screen, so a refused token cannot turn into a loop.
 
+## A device the owner removed
+
+Removing a device is the owner's call, and registering does not undo it: a removed installation is
+answered `403` with "this device was removed; the owner has to allow it again". The app shows that
+sentence as it is and stops. It does not register again, does not retry, and does not fall back to
+filing the report through the shared key - that would quietly ignore the owner's decision and tell
+the person their report was attributed when it was not. The token is kept, so if the owner allows
+the device back there is nothing to set up again.
+
+## Filing a report more than once
+
+Every report carries an idempotency key, a uuid made once for that report and kept with the draft
+while its words are unchanged. The door remembers the key for good: a retry of the same report
+files nothing and answers with the reference the first attempt got. The key is regenerated when the
+person edits the report, because the door's rule is that the key wins over the content - reusing a
+key for different words would mean the edited report was silently never filed.
+
 ## What still works without any of it
 
 A report with no token is still filed, through the shared key, and marked **unattributed**: it

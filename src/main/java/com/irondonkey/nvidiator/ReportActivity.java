@@ -182,6 +182,17 @@ public class ReportActivity extends Activity {
                 answer = PyNet.call("nvidiator.reportClient", "submitJson",
                         BuildConfig.INGEST_ENDPOINT, BuildConfig.INGEST_KEY, kind, subj, text, reporter, ctx,
                         fresh, idem);
+            } else if (!DeviceToken.lastError().isEmpty()) {
+                // Registering was refused - a device the owner removed answers 403 with a sentence.
+                // That is the thing to say, and filing again through the shared key would quietly
+                // ignore the owner's decision.
+                try {
+                    JSONObject refused = new JSONObject();
+                    refused.put("error", DeviceToken.lastError());
+                    refused.put("forbidden", true);
+                    return refused.toString();
+                } catch (Exception ignored) {
+                }
             }
         }
         return answer;

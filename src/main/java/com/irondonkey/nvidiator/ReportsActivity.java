@@ -62,7 +62,10 @@ public class ReportsActivity extends Activity {
             if (token.isEmpty()) {
                 answer = new JSONObject();
                 try {
-                    answer.put("error", getString(R.string.reports_not_registered));
+                    // The door's own sentence when it gave one: a device the owner removed has
+                    // something the person can act on, and a generic line would hide it.
+                    String why = DeviceToken.lastError();
+                    answer.put("error", why.isEmpty() ? getString(R.string.reports_not_registered) : why);
                 } catch (Exception ignored) {
                 }
             } else {

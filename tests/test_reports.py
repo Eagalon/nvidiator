@@ -132,6 +132,20 @@ check("and the idempotency key of this one report", 'head["x-idempotency-key"]' 
 check("a refused token on a report is a re-register, not an error to show",
       "register=True" in reportClient, True)
 
+# --- a device the owner removed ---------------------------------------------------------------
+
+check("the client marks a 403 as a refusal, not a retry", "forbidden=True" in client, True)
+check("a report refused that way is marked too", "forbidden=True" in reportClient, True)
+check("the app keeps the door's sentence from a failed registration",
+      "static String lastError()" in device, True)
+check("and shows it instead of a generic line", "DeviceToken.lastError()" in reports, True)
+check("on the ticket screen as well", "DeviceToken.lastError()" in ticket, True)
+check("a removed device is not sent round the re-register path", "forbidden" in report, True)
+check("and its report is not quietly filed through the shared key instead",
+      "refused.put(\"forbidden\", true);" in report, True)
+check("the idempotency key is never reused for different words",
+      "if (!signature.equals(pendingFor) || pendingKey.isEmpty())" in report, True)
+
 # --- a reinstall keeps the tickets, and the backup carries one thing --------------------------
 
 backup = read(os.path.join(ROOT, "src", "main", "res", "xml", "backup_rules.xml"))

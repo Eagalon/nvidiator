@@ -41,6 +41,11 @@ final class DeviceToken {
      *  list that is empty because the token was revoked. */
     static final String FILED = "filedRefs";
 
+    /** Why the last registration did not work, in the door's own words when it sent any. Shown to
+     *  the person instead of a generic line, because "this device was removed; the owner has to
+     *  allow it again" is something they can act on and "not registered" is not. */
+    private static volatile String lastError = "";
+
     private static final String KEYSTORE = "AndroidKeyStore";
     private static final String ALIAS = "nvidiator-device-token";
     private static final String TRANSFORM = "AES/GCM/NoPadding";
@@ -117,16 +122,24 @@ final class DeviceToken {
             String token = o.optString("token", "");
             if (token.isEmpty()) {
                 // Never the token in a log line, and there is none here to log: only the reason.
-                Log.w(TAG, "register failed: " + o.optString("error", "no answer"));
+                lastError = o.optString("error", "");
+                Log.w(TAG, "register failed: " + (lastError.isEmpty() ? "no answer" : lastError));
                 return "";
             }
+            lastError = "";
             save(c, token, o.optInt("device_id", 0));
             Log.i(TAG, "REGISTERED device=" + o.optInt("device_id", 0));
             return token;
         } catch (Throwable t) {
             Log.w(TAG, "register failed", t);
+            lastError = "";
             return "";
         }
+    }
+
+    /** Why the last registration failed, or "" when it has not, or when the door said nothing. */
+    static String lastError() {
+        return lastError;
     }
 
     /** Remembers a reference this app filed, so "nothing filed yet" can be told from a revoked

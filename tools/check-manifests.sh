@@ -39,14 +39,14 @@ show() {
 	# One line per activity of ours, with its exported attribute as the merger wrote it.
 	# Attributes may be written across lines, so flatten before matching.
 	tr '\n' ' ' < "$file" \
-		| grep -o '<activity[^>]*com\.irondonkey\.nvidiator\.\(ReportActivity\|DebugReportTrampoline\)[^>]*>' \
+		| grep -o '<activity[^>]*com\.irondonkey\.nvidiator\.\(ReportActivity\|DebugTrampoline\)[^>]*>' \
 		| sed 's/  */ /g' || true
 }
 
 show debug "$found_debug"
 show release "$found_release"
 
-if tr '\n' ' ' < "$found_release" | grep -q 'DebugReportTrampoline'; then
+if tr '\n' ' ' < "$found_release" | grep -q 'DebugTrampoline'; then
 	echo "::error::the release manifest carries the debug trampoline"
 	exit 1
 fi
@@ -54,7 +54,7 @@ if tr '\n' ' ' < "$found_release" | grep -o '<activity[^>]*ReportActivity[^>]*>'
 	echo "::error::ReportActivity is exported in the release manifest"
 	exit 1
 fi
-if ! tr '\n' ' ' < "$found_debug" | grep -o '<activity[^>]*DebugReportTrampoline[^>]*>' | grep -q 'android:exported="true"'; then
+if ! tr '\n' ' ' < "$found_debug" | grep -o '<activity[^>]*DebugTrampoline[^>]*>' | grep -q 'android:exported="true"'; then
 	echo "::error::the debug trampoline is missing or not exported, so the emulator test cannot start the screen"
 	exit 1
 fi

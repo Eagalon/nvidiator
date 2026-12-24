@@ -47,8 +47,10 @@ sleep 2
 echo "Feed serving $FEED_DIR on port $PORT, update APK is $SIZE bytes."
 
 adb logcat -c
+# Through the debug trampoline: UpdateActivity is unexported on purpose.
 adb shell am start -W -n \
-	com.irondonkey.nvidiator.sidebyside/com.irondonkey.nvidiator.UpdateActivity \
+	com.irondonkey.nvidiator.sidebyside/com.irondonkey.nvidiator.DebugTrampoline \
+	--es target update \
 	--es feed "http://10.0.2.2:$PORT/releases" \
 	--ez autoupdate true
 

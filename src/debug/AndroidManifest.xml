@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Debug builds only. ReportActivity is deliberately not exported: an activity that files a
-     report should not be a door another app on the phone can open. A device test still has to
-     start it, so debug builds get this trampoline, which forwards to it and exists nowhere else.
-     The release manifest has no such activity, and CI prints both merged manifests to show it. -->
+<!-- Debug builds only. The report and update screens are deliberately not exported: an activity
+     that files a report should not be a door another app on the phone can open. A device test
+     still has to start them, so debug builds get this trampoline, which forwards to either and
+     exists nowhere else. The release manifest has no such activity, and CI prints both merged
+     manifests to show it. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
-        <activity android:name=".DebugReportTrampoline" android:exported="true" />
+        <activity android:name=".DebugTrampoline" android:exported="true" />
     </application>
 </manifest>

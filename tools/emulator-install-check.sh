@@ -44,9 +44,9 @@ adb shell pm list packages | grep -q com.irondonkey.nvidiator.sidebyside || {
 echo "Installed: the package manager lists com.irondonkey.nvidiator.sidebyside."
 
 # The trampoline, not ReportActivity: that one is unexported on purpose, and only debug builds
-# carry a startable door (src/debug/AndroidManifest.xml).
+# carry a startable door (src/debug/AndroidManifest.xml). No target extra means the report screen.
 adb shell am start -W -n \
-	com.irondonkey.nvidiator.sidebyside/com.irondonkey.nvidiator.DebugReportTrampoline \
+	com.irondonkey.nvidiator.sidebyside/com.irondonkey.nvidiator.DebugTrampoline \
 	--es kind bug \
 	--es subject "Emulator install check" \
 	--es body "Filed by the CI emulator from an installed debug build, to prove the path from the app to the tracker." \

@@ -38,6 +38,7 @@ java "$HERE/Compile.java" "$OUT" \
 	"$SRC/ReportText.java" \
 	"$SRC/FlowLogic.java" \
 	"$SRC/StopLogic.java" \
+	"$SRC/WebRole.java" \
 	"$SRC/ReaderSwitch.java" \
 	"$HERE/com/irondonkey/nvidiator/DecisionTests.java"
 

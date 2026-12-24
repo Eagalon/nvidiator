@@ -130,7 +130,8 @@ _WEB_ROLES = {
 	"radiogroup": Role.GROUPING,
 	"separator": Role.SEPARATOR,
 	"splitter": Role.SEPARATOR,
-	"paragraph": Role.PARAGRAPH,
+	# NVDA's browse mode reads a paragraph and a label as text, without a role.
+	"paragraph": Role.STATICTEXT,
 	"blockquote": Role.BLOCKQUOTE,
 	"math": Role.MATH,
 	"rootwebarea": Role.DOCUMENT,
@@ -138,7 +139,9 @@ _WEB_ROLES = {
 	"document": Role.DOCUMENT,
 	"statictext": Role.STATICTEXT,
 	"inlinetextbox": Role.STATICTEXT,
-	"labeltext": Role.LABEL,
+	"labeltext": Role.STATICTEXT,
+	"iframe": Role.INTERNALFRAME,
+	"landmark": Role.LANDMARK,
 	"video": Role.VIDEO,
 	"audio": Role.AUDIO,
 	"status": Role.STATUSBAR,
@@ -358,7 +361,7 @@ def propertiesForNode(n: dict) -> dict:
 		value = n.get("stateDesc")
 	if role == Role.LANDMARK:
 		props["roleText"] = "%s %s" % (landmarkLabel(normWebRole(n.get("chromeRole"))), Role.LANDMARK.displayString)
-	elif n.get("roleDesc") and role not in (Role.TAB,):
+	elif n.get("roleDesc") and role not in (Role.TAB, Role.COMBOBOX):
 		props["roleText"] = n["roleDesc"]
 	if name:
 		props["name"] = name
@@ -396,7 +399,10 @@ def containerRoleText(c: dict) -> str:
 	"""The spoken role of a container, e.g. 'list', 'tool bar' or 'navigation landmark'."""
 	role = roleForNode(c)
 	if role == Role.LANDMARK:
-		return "%s %s" % (landmarkLabel(normWebRole(c.get("chromeRole"))), Role.LANDMARK.displayString)
+		webRole = normWebRole(c.get("chromeRole"))
+		# Firefox calls most landmarks only "landmark" and says which one in the role description.
+		label = c.get("roleDesc") if webRole == "landmark" else landmarkLabel(webRole)
+		return "%s %s" % (label, Role.LANDMARK.displayString) if label else Role.LANDMARK.displayString
 	if c.get("roleDesc") and role not in (Role.TAB, Role.TABCONTROL):
 		return c["roleDesc"]
 	if role in (Role.UNKNOWN, Role.STATICTEXT, Role.SCROLLPANE, Role.PANE):

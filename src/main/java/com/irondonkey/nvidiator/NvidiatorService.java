@@ -647,12 +647,21 @@ public class NvidiatorService extends AccessibilityService {
         refreshNodeActions(n);
         reviewText = textFor(n);
         reviewPos = 0;
+        // Speech first: the app that owns the item takes up to 16 ms to answer the focus request.
+        if (speakIt) announce(n, interrupt, "focus");
         if (!n.isAccessibilityFocused()) {
             ownFocusTarget = n;
             lastOwnFocusTime = SystemClock.uptimeMillis();   // events our own focus causes do not reset the stop list
             n.performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS);
         }
-        if (speakIt) announce(n, interrupt, "focus");
+    }
+
+    /** Lists the screen's items while the finger is still drawing its swipe, so the swipe does not
+     *  wait for that. A page too long to list in that time is left for the swipe itself. */
+    private void listStopsEarly() {
+        if (Nodes.lastWalkMs > 150) return;
+        AccessibilityNodeInfo root = navRoot();
+        if (root != null) Nodes.stops(root);
     }
 
     private String textFor(AccessibilityNodeInfo n) {
@@ -809,6 +818,8 @@ public class NvidiatorService extends AccessibilityService {
                 else if (speech != null && Prefs.tapInterrupt(this)) speech.cancel();
                 touchFirstNode = null;
                 hoverSpoken = false;
+                pageScrollGen++;
+                main.post(this::listStopsEarly);
                 // Hover state is per-touch: whatever the previous finger hovered - keyboard
                 // key or otherwise - is gone now. Without this, a flag left over from the
                 // keyboard makes lifts anywhere on screen act like key presses.
@@ -895,6 +906,12 @@ public class NvidiatorService extends AccessibilityService {
                 if (src.equals(ownFocusTarget) || src.equals(navigator)) { ownFocusTarget = null; break; }
                 // A late event for an item a fast swipe has already left.
                 if (!src.refresh() || !src.isAccessibilityFocused()) break;
+                // A list or a table the browser jumped to: its first item, as swipes would reach it.
+                if (Nodes.isWebWrapper(src)) {
+                    AccessibilityNodeInfo first = null;
+                    for (AccessibilityNodeInfo s : Nodes.stops(navRoot())) if (isInside(s, src)) { first = s; break; }
+                    if (first != null) { setNavigator(first, true, true); break; }
+                }
                 // Something else (an app, or the system) moved accessibility focus: follow it, like NVDA's navigator follows focus.
                 navigator = src;
                 reviewText = textFor(src);
@@ -1157,6 +1174,9 @@ public class NvidiatorService extends AccessibilityService {
         String before = e.getBeforeText() == null ? "" : e.getBeforeText().toString();
         int from = e.getFromIndex(), added = e.getAddedCount(), removed = e.getRemovedCount();
         if (from < 0) return;
+        // Firefox reports every text a page changes this way. Only text in a field was typed.
+        AccessibilityNodeInfo field = e.getSource();
+        if (field != null && Nodes.isWeb(field) && !field.isEditable()) return;
         if (e.isPassword()) {
             lastPasswordEvent = SystemClock.uptimeMillis();
             // The lock screen's PIN view sends a second event (1 removed, 1 added) when a digit it showed
@@ -1344,14 +1364,15 @@ public class NvidiatorService extends AccessibilityService {
             return;
         }
         // Live regions, like NVDA's ARIA live region support.
-        if (Prefs.b(this, Prefs.REPORT_DYNAMIC, true) && src.getLiveRegion() != 0 && (types & (AccessibilityEvent.CONTENT_CHANGE_TYPE_TEXT
-                | AccessibilityEvent.CONTENT_CHANGE_TYPE_SUBTREE)) != 0) {
+        int live = (types & (AccessibilityEvent.CONTENT_CHANGE_TYPE_TEXT | AccessibilityEvent.CONTENT_CHANGE_TYPE_SUBTREE)) == 0
+                || !Prefs.b(this, Prefs.REPORT_DYNAMIC, true) ? 0 : Nodes.liveSetting(src);
+        if (live != 0) {
             String t = Nodes.name(src);
             long now = SystemClock.uptimeMillis();
             if (!t.isEmpty() && (!t.equals(lastLive) || now - lastLiveTime > 2000)) {
                 lastLive = t;
                 lastLiveTime = now;
-                speak(t, src.getLiveRegion() == 2);
+                speak(t, live == 2);
             }
         }
     }
@@ -1370,7 +1391,8 @@ public class NvidiatorService extends AccessibilityService {
     void moveInFlow(int dir) { moveInFlow(dir, true); }
 
     void moveInFlow(int dir, boolean allowAutoScroll) {
-        AccessibilityNodeInfo root = navRoot();
+        AccessibilityNodeInfo root = Nodes.listedRoot(navigator);
+        if (root == null) root = navRoot();
         if (root == null) { speak(m("noFocus", "No focus")); Sounds.play("error"); return; }
         List<AccessibilityNodeInfo> stops = Nodes.stops(root);
         if (stops.isEmpty()) { speak(m("noFocus", "No focus")); return; }
@@ -1397,12 +1419,16 @@ public class NvidiatorService extends AccessibilityService {
             lastNavIdx = idx;
             lastNavSig = signature(stops.get(idx));
         }
+        if (allowAutoScroll && idx >= 0 && leavesPage(stops, idx, next) && scrollPage(stops.get(idx), dir, n -> {
+            if (n != null) setNavigator(n, true, true);
+            else moveInFlow(dir, false);
+        })) return;
         if (allowAutoScroll && autoScroll(stops, idx, next, dir)) return;
         if (next < 0 || next >= stops.size()) {
             // At the edge, scroll the list the navigator is in and look again - up to three
             // rounds, because long pages (web views) often need several scrolls before the
             // next item appears.
-            if (idx >= 0 && scrollContaining(stops.get(idx), dir)) {
+            if (idx >= 0 && !Nodes.isWeb(stops.get(idx)) && scrollContaining(stops.get(idx), dir)) {
                 scrollSeek(stops.get(idx), dir, 1);
                 return;
             }
@@ -1420,6 +1446,60 @@ public class NvidiatorService extends AccessibilityService {
             return;
         }
         setNavigator(stops.get(next), true, true);
+    }
+
+    /** The next item is not the page's next one: the page ends here, or goes on out of sight. */
+    private static boolean leavesPage(List<AccessibilityNodeInfo> stops, int idx, int next) {
+        return Nodes.isWeb(stops.get(idx)) && (next < 0 || next >= stops.size() || !Nodes.isWeb(stops.get(next))
+                || Nodes.skipped(idx, next, next - idx));
+    }
+
+    /** Counts page scrolls; a touch or a key raises it, and the scroll under way then says nothing. */
+    private int pageScrollGen;
+
+    /** Chrome lists only the part of a page that is on the screen. This scrolls the page and hands
+     *  over the item after (or before) {@code edge}, or null when the page has no more. False when
+     *  the page cannot scroll at all. */
+    private boolean scrollPage(AccessibilityNodeInfo edge, int dir, java.util.function.Consumer<AccessibilityNodeInfo> then) {
+        if (!Prefs.autoScroll(this)) return false;
+        AccessibilityNodeInfo p = edge;
+        for (int i = 0; i < 60 && p != null && Nodes.isWeb(p); i++, p = p.getParent()) {
+            if (!Nodes.hasAction(p, dir > 0 ? AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD
+                    : AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD) || p.getRangeInfo() != null) continue;
+            if (!p.performAction(dir > 0 ? AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
+                    : AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) continue;
+            lastScrollAt = SystemClock.uptimeMillis();
+            int gen = ++pageScrollGen;
+            long start = lastScrollAt;
+            main.postDelayed(() -> afterPageScroll(edge, dir, then, gen, start), 80);
+            return true;
+        }
+        return false;
+    }
+
+    private void afterPageScroll(AccessibilityNodeInfo edge, int dir, java.util.function.Consumer<AccessibilityNodeInfo> then,
+            int gen, long start) {
+        if (gen != pageScrollGen) return;
+        Nodes.invalidateStops();
+        List<AccessibilityNodeInfo> stops = Nodes.stops(navRoot());
+        int at = stops.indexOf(edge), next = at + dir;
+        if (at >= 0 && !leavesPage(stops, at, next)) { then.accept(stops.get(next)); return; }
+        // Firefox lists what came into sight only some time after it has scrolled.
+        if (SystemClock.uptimeMillis() - start < (lastScrollEventTime > start ? 2000 : 600)) {
+            main.postDelayed(() -> afterPageScroll(edge, dir, then, gen, start), 60);
+            return;
+        }
+        // The old edge is out of sight: go on with the first item that is in sight.
+        AccessibilityNodeInfo n = at < 0 ? pageEdge(stops, -dir) : next >= 0 && next < stops.size() ? stops.get(next) : null;
+        then.accept(n != null && Nodes.isWeb(n) ? n : null);
+    }
+
+    /** The page's first item (dir below 0) or last one in this list, or null without a page. */
+    private static AccessibilityNodeInfo pageEdge(List<AccessibilityNodeInfo> stops, int dir) {
+        for (int i = dir < 0 ? 0 : stops.size() - 1; i >= 0 && i < stops.size(); i -= dir) {
+            if (Nodes.isWeb(stops.get(i))) return stops.get(i);
+        }
+        return null;
     }
 
     /** Swiping past the edge of a window. The main app screen never leads into the status bar
@@ -1640,15 +1720,23 @@ public class NvidiatorService extends AccessibilityService {
         AccessibilityNodeInfo root = navRoot();
         if (root == null) return;
         List<AccessibilityNodeInfo> stops = Nodes.stops(root);
-        int idx = navigator == null ? 0 : Math.max(0, stops.indexOf(navigator));
-        final List<AccessibilityNodeInfo> list =
-                new ArrayList<>(stops.subList(idx, Math.min(stops.size(), idx + 300)));
+        speech.cancel();
+        int at = navigator == null ? -1 : stops.indexOf(navigator);
+        // An item that has been scrolled away: read from the top of what the page shows.
+        if (at < 0) at = Math.max(0, stops.indexOf(pageEdge(stops, -1)));
+        sayAllFrom(stops, at);
+    }
+
+    private void sayAllFrom(List<AccessibilityNodeInfo> stops, int idx) {
+        int end = idx;
+        // A page is read to its end, not on into the browser's own buttons.
+        while (end < stops.size() && (end == idx || !leavesPage(stops, end - 1, end))) end++;
+        final List<AccessibilityNodeInfo> list = new ArrayList<>(stops.subList(idx, end));
         if (list.isEmpty()) return;
         sayAllList = list;
         sayAllActive = true;
         final int gen = ++sayAllGen;
-        speech.cancel();
-        // Describing a stop is a synchronous call into Python, and there can be three hundred of
+        // Describing a stop is a synchronous call into Python, and there can be hundreds of
         // them: done up front, the reader said nothing at all until the last one was described,
         // so a long document was a long silence before the first word. The first few stops are
         // described now and the rest while the reading is going, which is what the user hears.
@@ -1706,9 +1794,23 @@ public class NvidiatorService extends AccessibilityService {
 
     private void onUtteranceDone(String id) {
         if (sayAllActive && sayAllList != null && ("sayall-" + (sayAllList.size() - 1)).equals(id)) {
-            sayAllActive = false;
+            final int gen = sayAllGen;
+            main.post(() -> sayAllNextPart(gen));
         }
         if (speech != null) speech.unduckIfIdle();
+    }
+
+    /** The part of the page on the screen has been read: scroll and read on, until the page ends. */
+    private void sayAllNextPart(int gen) {
+        if (gen != sayAllGen || !sayAllActive || sayAllList == null) return;
+        boolean scrolls = scrollPage(sayAllList.get(sayAllList.size() - 1), 1, n -> {
+            if (gen != sayAllGen || !sayAllActive) return;
+            List<AccessibilityNodeInfo> stops = Nodes.stops(navRoot());
+            int at = n == null ? -1 : stops.indexOf(n);
+            if (at >= 0) sayAllFrom(stops, at);
+            else sayAllActive = false;
+        });
+        if (!scrolls) sayAllActive = false;
     }
 
     // ------------------------------------------------------------------ commands
@@ -1943,6 +2045,10 @@ public class NvidiatorService extends AccessibilityService {
         AccessibilityNodeInfo n = Nodes.live(navigator);
         if (n == null) { if (navigator != null) { navigator = null; nodeActions.clear(); nodeActionIdx = -1; speak(m("itemGone", "That item changed. Swipe to find it again."), true); Sounds.play("error"); } return; }
         navigator = n;
+        if (Nodes.isWeb(n) && !n.isEditable()) {
+            String before = Nodes.name(n);
+            main.postDelayed(() -> speakNewName(n, before, true), 350);
+        }
         if (nodeActionIdx >= 0 && nodeActionIdx < nodeActions.size()) {
             AccessibilityNodeInfo.AccessibilityAction act = nodeActions.get(nodeActionIdx);
             nodeActionIdx = -1;
@@ -1974,6 +2080,19 @@ public class NvidiatorService extends AccessibilityService {
                 p = p.getParent();
             }
             Sounds.play("error");
+        }
+    }
+
+    /** A web button that is now called something else, such as Play that became Pause. */
+    private void speakNewName(AccessibilityNodeInfo n, String before, boolean again) {
+        if (!n.equals(navigator) || !n.refresh()) return;
+        String now = Nodes.name(n);
+        if (!now.isEmpty() && !now.equals(before)) {
+            reviewText = textFor(n);
+            reviewPos = 0;
+            speak(now, false);
+        } else if (again) {
+            main.postDelayed(() -> speakNewName(n, before, false), 900);
         }
     }
 
@@ -2691,7 +2810,7 @@ public class NvidiatorService extends AccessibilityService {
         if (idx < 0) return false;
         AccessibilityNodeInfo cur = stops.get(idx);
         AccessibilityNodeInfo list = scrollableAncestor(cur);
-        // A web page lists its off-screen items too, so scrolling reveals nothing to move to.
+        // scrollPage has done this for a page.
         if (list == null || Nodes.isWeb(list)) return false;
         boolean can = Nodes.hasAction(list, dir > 0 ? AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD
                 : AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD);
@@ -3109,6 +3228,7 @@ public class NvidiatorService extends AccessibilityService {
     private boolean handleKey(KeyEvent ev) {
         int code = ev.getKeyCode();
         boolean down = ev.getAction() == KeyEvent.ACTION_DOWN;
+        if (down) pageScrollGen++;
         // Volume keys: a finger held on the screen turns them into NVDA's own volume knob
         // (the keys are consumed); otherwise the phone changes its volume as usual and NVDA
         // announces the new level. Both keys together stay free for the accessibility shortcut.
@@ -3463,9 +3583,42 @@ public class NvidiatorService extends AccessibilityService {
         if (root == null) return;
         List<AccessibilityNodeInfo> stops = Nodes.stops(root);
         int idx = navigator == null ? -1 : stops.indexOf(navigator);
+        // In a page these keys stay in the page: the browser's own buttons come right after it.
+        boolean web = navigator != null && Nodes.isWeb(navigator);
+        if (quickNavFrom(stops, idx + dir, kind, dir, web)) return;
+        // From the browser's own buttons they mean the page, wherever its items come in the list.
+        if (!web) {
+            int page = dir > 0 ? 0 : stops.size() - 1;
+            while (page >= 0 && page < stops.size() && !Nodes.isWeb(stops.get(page))) page += dir;
+            if (quickNavFrom(stops, page, kind, dir, true)) return;
+        }
+        quickNavFurther(stops, kind, dir);
+    }
+
+    /** Nothing on the screen: the browser looks through the rest of the page, scrolls there and moves
+     *  accessibility focus, which the reader follows. */
+    private void quickNavFurther(List<AccessibilityNodeInfo> stops, String kind, int dir) {
+        AccessibilityNodeInfo before = navigator;
+        AccessibilityNodeInfo edge = before != null && Nodes.isWeb(before) && before.refresh() ? before : pageEdge(stops, dir);
+        String element = FlowLogic.htmlElement(kind);
+        Bundle b = new Bundle();
+        b.putString(AccessibilityNodeInfo.ACTION_ARGUMENT_HTML_ELEMENT_STRING, element);
+        boolean found = edge != null && element != null && edge.performAction(dir > 0
+                ? AccessibilityNodeInfo.ACTION_NEXT_HTML_ELEMENT : AccessibilityNodeInfo.ACTION_PREVIOUS_HTML_ELEMENT, b);
+        if (!found) { quickNavNone(kind, dir); return; }
+        int gen = ++pageScrollGen;
+        main.postDelayed(() -> { if (gen == pageScrollGen && navigator == before) quickNavNone(kind, dir); }, 900);
+    }
+
+    private void quickNavNone(String kind, int dir) {
+        speak(getString(dir > 0 ? R.string.no_next_fmt : R.string.no_previous_fmt, quickNavWords(kind)));
+    }
+
+    private boolean quickNavFrom(List<AccessibilityNodeInfo> stops, int from, String kind, int dir, boolean onlyWeb) {
         boolean containerKind = kind.equals("list") || kind.equals("landmark") || kind.equals("table");
-        for (int i = idx + dir; i >= 0 && i < stops.size(); i += dir) {
+        for (int i = from; i >= 0 && i < stops.size(); i += dir) {
             AccessibilityNodeInfo n = stops.get(i);
+            if (onlyWeb && !Nodes.isWeb(n)) continue;
             boolean hit;
             if (containerKind) {
                 List<AccessibilityNodeInfo> cs = Nodes.containers(n);
@@ -3486,10 +3639,10 @@ public class NvidiatorService extends AccessibilityService {
             }
             if (hit) {
                 setNavigator(n, true, true);
-                return;
+                return true;
             }
         }
-        speak(getString(dir > 0 ? R.string.no_next_fmt : R.string.no_previous_fmt, quickNavWords(kind)));
+        return false;
     }
 
     private static String quickNavRoleName(String kind) {

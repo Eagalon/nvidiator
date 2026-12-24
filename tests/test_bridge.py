@@ -42,6 +42,9 @@ check("progress", d(cls="android.widget.ProgressBar", range={"min":0,"max":200,"
 check("unavailable", d(cls="android.widget.Button", name="Send", enabled=False, clickable=True), "Send button unavailable")
 check("collapsed", d(cls="android.widget.Button", name="More", expand="collapsed", clickable=True), "More button collapsed")
 check("landmark", d(cls="android.view.View", chromeRole="navigation", name="Main menu"), "Main menu navigation landmark")
+check("web paragraph has no role", d(cls="android.view.View", chromeRole="paragraph", name="Some text."), "Some text.")
+check("web drop-down", d(cls="android.widget.Spinner", chromeRole="comboboxselect", roleDesc="menu pop-up button", name="Colour", stateDesc="Red", expand="collapsed", clickable=True), "Colour combo box Red collapsed")
+check("Firefox landmark", bridge.containerRoleText(json.dumps(dict(cls="android.view.View", chromeRole="landmark", roleDesc="main"))), "main landmark")
 check("tab selected", d(cls="android.widget.LinearLayout", roleDesc="Tab", name="Chats", selected=True, clickable=True, posIndex=1, posTotal=3), "Chats tab selected 1 of 3")
 check("focus with containers", bridge.describeFocus(json.dumps(dict(cls="android.widget.TextView", name="Inbox", isListItem=True, clickable=True, posIndex=1, posTotal=5)),
       json.dumps([dict(cls="androidx.recyclerview.widget.RecyclerView", collection={"items":5,"rows":5,"cols":1})]), json.dumps([dict(cls="android.widget.Toolbar")])),

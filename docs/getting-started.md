@@ -283,7 +283,8 @@ In a web page, while you are not typing in an edit box and not in focus mode, **
 Single letter navigation works while you are not typing in an edit box and not in focus mode:
 **H** heading, **K** link, **B** button, **E** edit field, **F** form field, **X** check box,
 **C** combo box, **R** radio button, **L** list, **I** list item, **G** graphic, **D** landmark,
-**T** table. Hold **Shift** to go back.
+**T** table. Hold **Shift** to go back. In a web page they search the whole page, also the part that is
+not on the screen, and swipes and say all scroll the page by themselves.
 
 ## Add-ons
 

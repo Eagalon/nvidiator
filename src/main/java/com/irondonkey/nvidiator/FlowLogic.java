@@ -10,6 +10,19 @@ import java.util.Set;
 public final class FlowLogic {
     private FlowLogic() {}
 
+    /** What Chromium and Firefox call the kind of item a letter key looks for. */
+    static String htmlElement(String kind) {
+        switch (kind) {
+            case "edit": return "TEXT_FIELD";
+            case "listitem": return "LIST_ITEM";
+            case "formfield": return "CONTROL";
+            case "heading": case "link": case "button": case "checkbox": case "combobox": case "radio":
+            case "list": case "graphic": case "landmark": case "table":
+                return kind.toUpperCase(java.util.Locale.ROOT);
+            default: return null;
+        }
+    }
+
     /**
      * The app window a swipe goes on to past the edge of the current one. A tablet shows Settings
      * as two windows, the categories and the open page, and swipes have to reach both.

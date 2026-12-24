@@ -42,7 +42,24 @@ public final class Nodes {
         }
     }
 
-    static String chromeRole(AccessibilityNodeInfo n) { return extra(n, "AccessibilityNodeInfo.chromeRole"); }
+    static String chromeRole(AccessibilityNodeInfo n) {
+        String r = extra(n, "AccessibilityNodeInfo.chromeRole");
+        if (!r.isEmpty()) return r;
+        Bundle b = n.getExtras();
+        if (b == null || !b.containsKey("AccessibilityNodeInfo.geckoRole")) return "";
+        return WebRole.fromGecko(extra(n, "AccessibilityNodeInfo.geckoRole"),
+                !roleDescription(n).isEmpty(), !str(n.getContentDescription()).isEmpty());
+    }
+    /** How urgent a change here is: 0 not live, 1 polite, 2 assertive. Firefox reports the new text
+     *  itself, and only the region around it is marked as live. */
+    static int liveSetting(AccessibilityNodeInfo n) {
+        int live = n.getLiveRegion();
+        if (live != 0 || extra(n, "AccessibilityNodeInfo.geckoRole").isEmpty()) return live;
+        AccessibilityNodeInfo p = n.getParent();
+        for (int i = 0; i < 12 && p != null && live == 0; i++, p = p.getParent()) live = p.getLiveRegion();
+        return live;
+    }
+
     static String roleDescription(AccessibilityNodeInfo n) { return extra(n, "AccessibilityNodeInfo.roleDescription"); }
 
     static boolean isActionable(AccessibilityNodeInfo n) {
@@ -61,8 +78,7 @@ public final class Nodes {
 
     /** A web page's content, in any browser: Chromium and Firefox each mark their nodes. */
     static boolean isWeb(AccessibilityNodeInfo n) {
-        return !chromeRole(n).isEmpty() || !extra(n, "AccessibilityNodeInfo.geckoRole").isEmpty()
-                || simpleClass(n).equals("WebView");
+        return !chromeRole(n).isEmpty() || simpleClass(n).equals("WebView");
     }
 
     /** The page itself. */
@@ -72,7 +88,9 @@ public final class Nodes {
 
     static boolean isWebWrapper(AccessibilityNodeInfo n) {
         return isWeb(n) && StopLogic.isWebWrapper(true, n.getChildCount(),
-                !ownText(n).isEmpty() || !supplemental(n).isEmpty(), hasOwnWidget(n), chromeRoleNorm(n));
+                !ownText(n).isEmpty() || !supplemental(n).isEmpty(), hasOwnWidget(n),
+                // The outermost node of a Firefox page has the title as its text, and no role.
+                simpleClass(n).equals("WebView") ? "rootwebarea" : chromeRoleNorm(n));
     }
 
     /** Chrome 150 and newer put a form field's label and the page's title here (Android 16). */
@@ -167,6 +185,26 @@ public final class Nodes {
     }
 
     static String name(AccessibilityNodeInfo n) {
+        String nm = nameWithoutCheck(n);
+        AccessibilityNodeInfo check = nm.isEmpty() ? rowCheck(n, 0) : null;
+        return check == null ? nm : ownText(check);
+    }
+
+    /** The check mark that is all a row consists of, as in Firefox's list of options: the row takes
+     *  the click, and the mark inside holds the text and the state. */
+    private static AccessibilityNodeInfo rowCheck(AccessibilityNodeInfo n, int depth) {
+        if (depth == 0 && (!n.isClickable() || n.isCheckable() || n.isEditable())) return null;
+        for (int i = 0; i < n.getChildCount() && depth < 3; i++) {
+            AccessibilityNodeInfo c = n.getChild(i);
+            if (c == null || c.isClickable()) continue;
+            if (c.isCheckable() && !ownText(c).isEmpty()) return c;
+            AccessibilityNodeInfo d = rowCheck(c, depth + 1);
+            if (d != null) return d;
+        }
+        return null;
+    }
+
+    private static String nameWithoutCheck(AccessibilityNodeInfo n) {
         String t = ownText(n);
         // A page is called by its title, never by all the text on it.
         if (isWebRoot(n)) return t.isEmpty() ? supplemental(n) : t;
@@ -207,6 +245,15 @@ public final class Nodes {
     private static volatile long cacheGen = 0, cacheBuiltGen = -1;
     private static long cacheTime = 0;
     public static volatile int lastWalkCount = 0;
+    static volatile long lastWalkMs = 0;
+    /** Where the last list left out something above or below the window: the index of the stop after it. */
+    private static java.util.Set<Integer> gapsAbove = new java.util.HashSet<>(), gapsBelow = new java.util.HashSet<>();
+
+    /** Whether scrolling that way would show more between a stop of the last list and its neighbour.
+     *  A bar fixed to the screen comes right after the visible text, but not after the whole text. */
+    static boolean skipped(int from, int to, int dir) {
+        return (dir > 0 ? gapsBelow : gapsAbove).contains(Math.max(from, to));
+    }
 
     // 2.6: ROOT CAUSE of wrong clicks after the 2.5 caching. The kept list held the same node
     // objects for up to 1.5 seconds, "same root" was judged by node id only (not content), the
@@ -275,6 +322,16 @@ public final class Nodes {
         return at < 0 ? null : fresh.get(at);
     }
 
+    /** The window root whose list is still good and holds this item, or null. Saves asking the
+     *  system for the window again on every swipe. */
+    static AccessibilityNodeInfo listedRoot(AccessibilityNodeInfo n) {
+        synchronized (Nodes.class) {
+            boolean good = n != null && cacheStops != null && cacheBuiltGen == cacheGen
+                    && android.os.SystemClock.uptimeMillis() - cacheTime < CACHE_MS;
+            return good && cacheStops.contains(n) ? cacheRoot : null;
+        }
+    }
+
     public static List<AccessibilityNodeInfo> stops(AccessibilityNodeInfo root) {
         if (root == null) return new ArrayList<>();
         long now = android.os.SystemClock.uptimeMillis();
@@ -286,8 +343,13 @@ public final class Nodes {
         }
         List<AccessibilityNodeInfo> out = new ArrayList<>();
         long gen = cacheGen;
-        collectStops(root, false, out, 0);
+        gapsAbove = new java.util.HashSet<>();
+        gapsBelow = new java.util.HashSet<>();
+        android.graphics.Rect window = new android.graphics.Rect();
+        root.getBoundsInScreen(window);
+        collectStops(root, false, out, 0, window);
         lastWalkCount = out.size();
+        lastWalkMs = android.os.SystemClock.uptimeMillis() - now;
         synchronized (Nodes.class) {
             cacheRoot = root;
             cacheStops = new ArrayList<>(out);
@@ -299,16 +361,46 @@ public final class Nodes {
         return out;
     }
 
-    private static void collectStops(AccessibilityNodeInfo n, boolean insideStop, List<AccessibilityNodeInfo> out, int depth) {
+    /** A part of a page that is out of sight with everything in it: a long article took seconds to
+     *  list without skipping these. A page's own box can be only one screen high and scroll away
+     *  while its content is in sight, so the first and the last child have to agree. */
+    private static int outOfWindow(AccessibilityNodeInfo n, android.graphics.Rect window) {
+        int side = sideOfWindow(n, window), kids = n.getChildCount();
+        for (int i = 0; side != 0 && i < kids; i += Math.max(1, kids - 1)) {
+            AccessibilityNodeInfo c = n.getChild(i);
+            if (c != null && sideOfWindow(c, window) != side) return 0;
+        }
+        return side;
+    }
+
+    private static int sideOfWindow(AccessibilityNodeInfo n, android.graphics.Rect window) {
+        Bundle b = n.getExtras();
+        if (b == null) return 0;
+        if (b.containsKey("AccessibilityNodeInfo.unclippedTop")) {
+            return StopLogic.sideOfWindow(b.getInt("AccessibilityNodeInfo.unclippedTop"),
+                    b.getInt("AccessibilityNodeInfo.unclippedBottom"), window.top, window.bottom);
+        }
+        if (!b.containsKey("AccessibilityNodeInfo.geckoRole")) return 0;
+        android.graphics.Rect r = new android.graphics.Rect();   // Firefox does not clip these
+        n.getBoundsInScreen(r);
+        return StopLogic.sideOfWindow(r.top, r.bottom, window.top, window.bottom);
+    }
+
+    private static void collectStops(AccessibilityNodeInfo n, boolean insideStop, List<AccessibilityNodeInfo> out, int depth,
+            android.graphics.Rect window) {
         if (n == null || depth > 60 || out.size() > 3000) return;
         boolean visible = n.isVisibleToUser();
+        if (!visible && depth > 0) {
+            int side = outOfWindow(n, window);
+            if (side != 0) { (side > 0 ? gapsBelow : gapsAbove).add(out.size()); return; }
+        }
         boolean stop = false;
         if (visible) {
             boolean act = isActionable(n);
             if (act && !isContainer(n) && !isWebWrapper(n)) {
                 stop = insideStop ? (hasOwnWidget(n) || !ownText(n).isEmpty() || hasSpeech(n)) : hasSpeech(n);
             } else if (!act && !insideStop && !ownText(n).isEmpty()) {
-                stop = true;
+                stop = !isWeb(n) || !(isWebWrapper(n) || StopLogic.isBullet(ownText(n)));
             }
         }
         if (stop) out.add(n);
@@ -320,7 +412,7 @@ public final class Nodes {
         if (!visible && depth > 0 && !mayHoldVisibleWebChildren) return;
         boolean inside = StopLogic.swallowsChildren(insideStop, stop, stop && isContainer(n));
         for (int i = 0; i < n.getChildCount(); i++) {
-            collectStops(n.getChild(i), inside, out, depth + 1);
+            collectStops(n.getChild(i), inside, out, depth + 1, window);
         }
     }
 
@@ -332,7 +424,8 @@ public final class Nodes {
             if (cur.isVisibleToUser() && isActionable(cur) && !isContainer(cur) && !isWebWrapper(cur) && hasSpeech(cur)) return cur;
             cur = cur.getParent();
         }
-        if (!ownText(n).isEmpty()) return n;
+        // A gap in a page belongs to the page or a section of it, which is not what the finger is on.
+        if (!ownText(n).isEmpty() && !isWebWrapper(n)) return n;
         return null;
     }
 
@@ -342,8 +435,10 @@ public final class Nodes {
             case "list": case "listbox": case "table": case "grid": case "toolbar": case "tablist":
             case "navigation": case "banner": case "main": case "contentinfo": case "complementary":
             case "search": case "form": case "dialog": case "alertdialog": case "menu": case "menubar":
-            case "tree": case "radiogroup": case "header": case "footer":
+            case "tree": case "radiogroup": case "header": case "footer": case "landmark":
                 return true;
+            case "region": case "group": case "figure": case "iframe":
+                return !containerName(n).isEmpty();   // without a name these say nothing useful
             default:
                 break;
         }
@@ -353,6 +448,40 @@ public final class Nodes {
         String s = simpleClass(n);
         return s.endsWith("Toolbar") || s.equals("TabLayout") || s.equals("TabWidget") || s.equals("RadioGroup")
                 || s.equals("BottomNavigationView") || s.equals("NavigationBarView");
+    }
+
+    static String containerName(AccessibilityNodeInfo n) {
+        String nm = str(n.getContentDescription());
+        if (nm.isEmpty() && Build.VERSION.SDK_INT >= 28) nm = str(n.getPaneTitle());
+        if (nm.isEmpty() && Build.VERSION.SDK_INT >= 34) nm = str(n.getContainerTitle());
+        if (nm.isEmpty() && isWeb(n)) nm = str(n.getText());
+        if (nm.isEmpty() && isWeb(n)) nm = supplemental(n);
+        return nm;
+    }
+
+    /** A web drop-down: its name and the chosen option. Chromium sends the option as the text and
+     *  the label apart; Firefox sends the label as the text and the option only as a child. */
+    private static void putChoice(AccessibilityNodeInfo n, JSONObject o) throws org.json.JSONException {
+        o.put("chromeRole", "comboboxselect");
+        String own = ownText(n), label = supplemental(n), chosen = chosenOption(n, 0, false);
+        // A closed list shows only the chosen option.
+        if (chosen.isEmpty()) chosen = chosenOption(n, 0, true);
+        AccessibilityNodeInfo by = label.isEmpty() ? n.getLabeledBy() : null;
+        if (by != null) label = ownText(by);
+        if (chosen.isEmpty() && !label.isEmpty()) chosen = own;
+        if (!label.isEmpty()) o.put("name", label);
+        if (!chosen.isEmpty() && !chosen.equals(o.optString("name"))) o.put("stateDesc", chosen);
+    }
+
+    private static String chosenOption(AccessibilityNodeInfo n, int depth, boolean shown) {
+        for (int i = 0; i < n.getChildCount() && depth < 3; i++) {
+            AccessibilityNodeInfo c = n.getChild(i);
+            if (c == null) continue;
+            if (shown ? c.isVisibleToUser() && chromeRoleNorm(c).equals("listboxoption") : c.isSelected()) return ownText(c);
+            String s = chosenOption(c, depth + 1, shown);
+            if (!s.isEmpty()) return s;
+        }
+        return "";
     }
 
     static String chromeRoleNorm(AccessibilityNodeInfo n) {
@@ -431,6 +560,12 @@ public final class Nodes {
                 }
                 o.put("checked", checked);
             }
+            AccessibilityNodeInfo check = nameWithoutCheck(n).isEmpty() ? rowCheck(n, 0) : null;
+            if (check != null) {
+                o.put("cls", str(check.getClassName()));
+                o.put("checkable", true);
+                o.put("checked", check.isChecked() ? 1 : 0);
+            }
             if (n.isSelected()) o.put("selected", true);
             if (n.isClickable()) o.put("clickable", true);
             if (n.isLongClickable()) o.put("longClickable", true);
@@ -471,6 +606,9 @@ public final class Nodes {
             if (Build.VERSION.SDK_INT >= 30) {
                 String sd = str(n.getStateDescription());
                 if (!sd.isEmpty()) o.put("stateDesc", sd);
+            }
+            if (isWeb(n) && !n.isEditable() && (simpleClass(n).equals("Spinner") || chromeRoleNorm(n).startsWith("combobox"))) {
+                putChoice(n, o);
             }
             if (Build.VERSION.SDK_INT >= 28) {
                 String tip = str(n.getTooltipText());
@@ -536,8 +674,7 @@ public final class Nodes {
             if (!cr.isEmpty()) o.put("chromeRole", cr);
             String rd = roleDescription(n);
             if (!rd.isEmpty()) o.put("roleDesc", rd);
-            String nm = str(n.getContentDescription());
-            if (nm.isEmpty() && Build.VERSION.SDK_INT >= 28) nm = str(n.getPaneTitle());
+            String nm = containerName(n);
             if (!nm.isEmpty()) o.put("name", nm);
             AccessibilityNodeInfo.CollectionInfo ci = n.getCollectionInfo();
             if (ci != null) {

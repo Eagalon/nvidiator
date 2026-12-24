@@ -381,9 +381,6 @@
     <string name="perm_message">Add-ons can use the microphone (voice input), Bluetooth audio and notifications. Allow these so add-ons that need them work.</string>
     <string name="perm_allow">Allow</string>
     <string name="perm_later">Not now</string>
-    <string name="overlay_title">Open the menu anywhere</string>
-    <string name="overlay_message">The Nvidiator menu opens over other apps only with the Display over other apps permission. Allow it for Nvidiator.</string>
-    <string name="overlay_allow">Open settings</string>
     <string name="addon_word">add-on</string>
     <string name="addon_settings_failed">These settings could not open. Try again, or turn the add-on off and on.</string>
     <string name="menu_settings_items">Add-on settings</string>

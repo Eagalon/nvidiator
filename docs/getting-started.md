@@ -88,9 +88,9 @@ It says Nvidiator can read everything on the screen and perform actions for you,
 accessibility shortcut (hold both volume keys) still works while it is on, and that it turns itself
 off if no speech starts within 15 seconds. Allow it.
 
-The first time this happens, the app also asks Android for the Display over other apps permission if
-you skipped it on the main screen. Without it the Nvidiator menu still opens, but inside the app
-instead of over whatever you were doing.
+The Nvidiator menu opens over other apps without any extra permission: it uses the accessibility
+overlay window type, which an accessibility service may use by itself. If a phone refuses to draw
+it over a particular app, the menu opens inside Nvidiator instead.
 
 ## What you hear when it starts
 

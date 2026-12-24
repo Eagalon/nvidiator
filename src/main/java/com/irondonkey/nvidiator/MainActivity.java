@@ -53,7 +53,6 @@ public class MainActivity extends Activity {
         Ui.button(this, col, getString(R.string.menu_send_feedback), v -> openReport("feedback"));
         Ui.button(this, col, getString(R.string.update_check), v -> startActivity(new Intent(this, UpdateActivity.class)));
         askAddOnPermissions();
-        maybeAskOverlay();
         maybeShowChangelog();
         maybeCheckForUpdates();
         maybeSpeakStartup();
@@ -189,26 +188,6 @@ public class MainActivity extends Activity {
                 .setPositiveButton(R.string.perm_allow,
                         (d, w) -> requestPermissions(need.toArray(new String[0]), 42))
                 .setNegativeButton(R.string.perm_later, null)
-                .show();
-    }
-
-    /** The NVDA menu only opens over other apps with this permission; ask once. */
-    private void maybeAskOverlay() {
-        if (Settings.canDrawOverlays(this)) return;
-        if (getPreferences(MODE_PRIVATE).getBoolean("overlayAsked", false)) return;
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.overlay_title)
-                .setMessage(R.string.overlay_message)
-                .setPositiveButton(R.string.overlay_allow, (d, w) -> {
-                    getPreferences(MODE_PRIVATE).edit().putBoolean("overlayAsked", true).apply();
-                    try {
-                        startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                android.net.Uri.parse("package:" + getPackageName())));
-                    } catch (Exception ignored) {
-                    }
-                })
-                .setNegativeButton(R.string.perm_later, (d, w) ->
-                        getPreferences(MODE_PRIVATE).edit().putBoolean("overlayAsked", true).apply())
                 .show();
     }
 

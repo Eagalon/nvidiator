@@ -1927,9 +1927,9 @@ public class NvidiatorService extends AccessibilityService {
                         .setNegativeButton("Cancel", null)
                         .create();
                 if (dlg.getWindow() != null) {
-                    dlg.getWindow().setType(Build.VERSION.SDK_INT >= 26
-                            ? android.view.WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
-                            : android.view.WindowManager.LayoutParams.TYPE_SYSTEM_ALERT);
+                    // The accessibility overlay type works from API 22 and needs no permission, so
+                    // it replaces the SYSTEM_ALERT_WINDOW fallback this used to need below 26.
+                    dlg.getWindow().setType(android.view.WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY);
                 }
                 dlg.show();
             } catch (Throwable t) {

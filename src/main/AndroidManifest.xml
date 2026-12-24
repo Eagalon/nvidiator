@@ -36,9 +36,8 @@
         android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="29" />
-    <!-- Lets the NVDA menu (and any add-on's dialog) open while another app is on screen. -->
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"
-        tools:ignore="ProtectedPermissions" />
+    <!-- The NVDA menu opens over another app with the accessibility overlay window type, which
+         needs no permission. Display over other apps was asked for and never needed. -->
     <!-- Direct boot: the service starts before the first unlock, so the reader is
          already talking at the boot screen. This permission is what delivers
          ACTION_BOOT_COMPLETED, and directBootAware is what lets the accessibility

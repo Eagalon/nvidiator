@@ -13,6 +13,18 @@
 # owner's decision, not a test's.
 set -e
 
+# The build offered by the feed has to be newer than the one installed, and the installed version
+# changes with every release, so it is worked out from build.gradle rather than hard-coded: the
+# next patch, on the stable path, which every channel can see.
+INSTALLED=$(grep -oP 'versionName\s*=\s*"\K[^"]+' build.gradle)
+NEXT=$(python3 - "$INSTALLED" <<'PY'
+import re, sys
+m = re.match(r"^(\d+)\.(\d+)\.(\d+)", sys.argv[1])
+print("%s.%s.%d" % (m.group(1), m.group(2), int(m.group(3)) + 1))
+PY
+)
+echo "Installed $INSTALLED; the feed will offer $NEXT."
+
 PORT=8099
 FEED_DIR=$(mktemp -d)
 APK=$(find apks -type f -name '*x86_64*.apk' | head -1)
@@ -23,8 +35,8 @@ SIZE=$(wc -c < "$FEED_DIR/update.apk")
 cat > "$FEED_DIR/releases" <<JSON
 [
   {
-    "tag_name": "v0.2.2+build.6",
-    "name": "Nvidiator 0.2.2 build 6",
+    "tag_name": "v$NEXT",
+    "name": "Nvidiator $NEXT",
     "draft": false,
     "prerelease": false,
     "body": "A build that exists only so the update check can be exercised.",

@@ -55,7 +55,9 @@ public class NvidiatorApp extends Application {
         try {
             if (!isUnlocked(this)) return;
             if (!DeviceToken.token(this).isEmpty()) return;
-            Thread t = new Thread(() -> DeviceToken.register(this), "nvidiator-register");
+            // ensure(), not register(): if the first screen asks for a token while this is in
+            // flight, it waits for this one instead of starting a second registration.
+            Thread t = new Thread(() -> DeviceToken.ensure(this), "nvidiator-register");
             t.setDaemon(true);
             t.start();
         } catch (Throwable ignored) {

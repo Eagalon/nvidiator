@@ -85,6 +85,11 @@ That is accepted rather than worked around, for three reasons:
 
 The app registers on a 401 at most once per screen, so a refused token cannot turn into a loop.
 
+The project's own CI installs the app on an emulator, and the emulator is wiped between runs, so
+every run would register a fresh device. `tools/emulator-install-check.sh` writes one fixed CI
+install id into the app's settings before its first launch instead, which keeps CI to a single
+device row at the tracker; the run fails if the app replaced that id.
+
 ## A device the owner removed
 
 Removing a device is the owner's call, and registering does not undo it: a removed installation is

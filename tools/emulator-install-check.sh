@@ -37,11 +37,32 @@ fi
 echo "Installing $APK"
 adb install -r "$APK"
 
-adb shell pm list packages | grep -q com.irondonkey.nvidiator.sidebyside || {
+PKG=com.irondonkey.nvidiator.sidebyside
+adb shell pm list packages | grep -q "$PKG" || {
 	echo "::error::the app is not installed"
 	exit 1
 }
-echo "Installed: the package manager lists com.irondonkey.nvidiator.sidebyside."
+echo "Installed: the package manager lists $PKG."
+
+# One install id for every CI run, written before the app's first launch, so the tracker sees one
+# device for CI instead of a new one per run. It is a CI value and never a person's: the emulator
+# is wiped between runs, so without this every run registers a fresh device, leaves a row on the
+# door and posts another line into the developers' group. The app registers as soon as it starts,
+# which is why this has to be in place before the first launch.
+CI_INSTALL_ID="${CI_INSTALL_ID:-c1c1c1c1-0000-4000-8000-000000000001}"
+PREFS=/data/user_de/0/$PKG/shared_prefs/nvidiator.xml
+adb shell run-as "$PKG" sh -c "mkdir -p /data/user_de/0/$PKG/shared_prefs && cat > $PREFS" <<XML
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="installId">$CI_INSTALL_ID</string>
+</map>
+XML
+SEEDED=$(adb shell run-as "$PKG" cat "$PREFS" 2>/dev/null | tr -d '\r' | grep -o "$CI_INSTALL_ID" | head -1)
+if [ "$SEEDED" != "$CI_INSTALL_ID" ]; then
+	echo "::error::could not give the CI run a fixed install id: the app would register a new device on every run"
+	exit 1
+fi
+echo "The CI install id is in place, so every run is the same device at the tracker."
 
 # The trampoline, not ReportActivity: that one is unexported on purpose, and only debug builds
 # carry a startable door (src/debug/AndroidManifest.xml). No target extra means the report screen.
@@ -61,6 +82,16 @@ adb shell am start -W -n \
 	--es body "Filed by the CI emulator from an installed debug build, to prove the path from the app to the tracker." \
 	--ez autosend "$AUTOSEND"
 
+# The app registers as soon as it starts; if it ignored the id seeded above it would have written
+# its own, and every run would be a new device at the tracker again.
+sleep 3
+AFTER=$(adb shell run-as "$PKG" cat "$PREFS" 2>/dev/null | tr -d '\r' | grep -o "$CI_INSTALL_ID" | head -1)
+if [ "$AFTER" != "$CI_INSTALL_ID" ]; then
+	echo "::error::the app replaced the CI install id, so this run registered a new device"
+	adb shell run-as "$PKG" cat "$PREFS" 2>/dev/null | tr -d '\r' | head -20 || true
+	exit 1
+fi
+
 if [ "$AUTOSEND" = "false" ]; then
 	# The screen has to be the one in front, or the app did not open it at all.
 	adb shell dumpsys activity activities | grep -m1 'ResumedActivity' || true
@@ -75,7 +106,6 @@ if [ "$AUTOSEND" = "false" ]; then
 	exit 0
 fi
 
-PKG=com.irondonkey.nvidiator.sidebyside
 OUTCOME=""
 REF=""
 i=0

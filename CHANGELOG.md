@@ -13,10 +13,10 @@ Write the entry in the commit that sets the version, before the tag.
 
 ## [0.2.1+build.8] - 2026-12-24
 
-versionCode 83, debug-signed. Published as a normal release rather than a pre-release, which is
-what makes it reachable: an install on build 7 runs the old rule and is offered a release that is
-not flagged, so the app offers this one itself. From here on, an install follows the newest release
-of any kind.
+Pre-release candidate on the 0.2.1 line, versionCode 83, debug-signed, published as a pre-release
+like every build of this app. An install on build 7 or earlier follows the stable path and is not
+offered it, so this one has to be installed by hand; from this build on, an install follows the
+newest release of any kind and the next one reaches it through the app.
 
 ### Added
 - The main screen speaks for itself while the reader is off. One line with Android's own voice says

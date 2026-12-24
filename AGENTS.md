@@ -14,6 +14,13 @@ has been deliberately put there, and nothing lands on it by accident or by defau
 Publishing a release requires the owner's explicit approval, every time. Approval for one release
 is not approval for the next. Every release is a pre-release candidate.
 
+Every release is published **as a pre-release**. A normal release needs the owner's word for that
+release, in so many words: "publish the next build" is not it, and neither is a reason that sounds
+like it implies one. The flag is not cosmetic - a flagged release is offered only to installs that
+follow pre-releases, so it decides who can update, and that is his decision every time. Build 8 was
+published as a normal release on the reasoning that it would then reach the people on build 7. It
+did, and it was still wrong: it changed the channel without his word.
+
 ## Publishing is manual only
 
 The publish job runs only from `workflow_dispatch` with the publish box ticked. It must be

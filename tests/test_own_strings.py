@@ -61,5 +61,25 @@ check("nor a hardcoded set-to prefix", '"Set to " + t' in service, False)
 check("nor hardcoded end-of-slider messages",
       '"Already at the top"' in service or '"Already at the bottom"' in service, False)
 
+# --- what a brand-new user reads -----------------------------------------------------------------
+# The accessibility confirmation dialog (service_description) is the first text a new user meets.
+# Three strings called NVDA's sounds and wording Nvidiator's, because UiText.brand() rewrites NVDA
+# to Nvidiator in everything it reads; these three are about NVDA itself, so they are exempt.
+ui_text = read("UiText.java")
+main = read("MainActivity.java")
+check("the accessibility summary keeps NVDA's name",
+      "Unofficial screen reader with NVDA\\'s sounds" in strings, True)
+check("the accessibility description keeps it too",
+      "brings NVDA\\'s sounds, wording, translations" in strings, True)
+check("so does the main screen's introduction",
+      "An unofficial port of NVDA\\'s sound and soul" in strings, True)
+for key in ("service_summary", "service_description", "main_intro"):
+	check("brand() leaves " + key + " alone", '"' + key + '"' in ui_text, True)
+check("About names this repository as the source",
+      "Source: https://github.com/Eagalon/nvidiator" in strings, True)
+check("and not the old upstream address", "m83384682-coder" in strings, False)
+check("the changelog waits for an update, not a first install",
+      "if (previous.isEmpty() || previous.equals(current)) return;" in main, True)
+
 print("%d failed" % fails)
 sys.exit(1 if fails else 0)

@@ -115,5 +115,39 @@ check("the Add-ons screen uses the same picker", "AddonGesturePicker.pick(" in r
 check("the picker refuses to offer the menu gesture", '"menu".equals(cmd)) continue' in picker, True)
 check("and it says so in words", 'name="gesture_addon_assign_hint"' in strings_xml, True)
 
+# 7. The tutorial and the quick reference must teach the gesture that really runs the command.
+# Three of them did not (NVIDIATOR-16 follow-up): swipe up then down was called the mode switch
+# when it opens the actions menu, three-finger swipe down was called say all when it scrolls, and
+# "Nvidiator+L twice spells" named a key that binds nothing. The claims are checked against
+# GestureMap.DEFAULTS itself, so a line cannot drift away from the binding again.
+defaults = dict(re.findall(r'DEFAULTS\.put\("([^"]+)", "([^"]+)"\)', gestures))
+claimed = [
+	("swipeUpDown", "nodeActions", "swipe up then down opens the actions menu"),
+	("3fingerDoubleTap", "touchMode", "three-finger double tap switches mode"),
+	("swipeDownUp", "sayAll", "swipe down then up is say all"),
+	("3fingerSwipeDown", "scrollForward", "three-finger swipe down scrolls forward"),
+	("3fingerSwipeUp", "scrollBackward", "three-finger swipe up scrolls back"),
+	("swipeDownRight", "menu", "swipe down then right opens the menu"),
+	("swipeDownLeft", "back", "swipe down then left is Back"),
+]
+for key, want, label in claimed:
+	check(label, defaults.get(key), want)
+check("the tutorial does not call swipe up then down the mode switch",
+	"swipe up then down to switch" in strings_xml, False)
+check("the tutorial names three-finger double tap for the mode switch",
+	"double tap with three fingers to switch between object mode and text mode" in strings_xml, True)
+check("the quick reference does not call swipe up then down the mode switch",
+	"Swipe up then down, or three-finger double tap" in strings_xml, False)
+check("the quick reference does not call three-finger swipe down say all",
+	"Three-finger swipe down, or swipe down then up" in strings_xml, False)
+check("the quick reference does not call three-finger swipe up report focus",
+	"Three-finger swipe up: report focus" in strings_xml, False)
+service_java = read("NvidiatorService.java")
+key_method = service_java[service_java.index("private String nvdaKeyCommand"):]
+key_method = key_method[:key_method.index("\n    private ")]
+check("the spell command has no key of its own", '"spell"' in key_method, False)
+check("and the quick reference no longer says it does",
+	"Nvidiator+L twice: spell" in strings_xml, False)
+
 print("%d failed" % fails)
 sys.exit(1 if fails else 0)

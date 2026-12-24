@@ -126,6 +126,16 @@ public final class UiText {
 
     private UiText() {}
 
+    /** Keys whose wording is about NVDA itself, so the word NVDA is left as it is.
+     *
+     * brand() rewrites NVDA to Nvidiator because most of NVDA's own strings are about this app.
+     * These three are not: they describe what Nvidiator is built on, and the accessibility
+     * confirmation dialog (service_description) is the first thing a new user reads. Without this
+     * list they say "Nvidiator's sounds, wording and Python console", which is not true - the
+     * sounds and wording are NVDA's. */
+    private static final java.util.Set<String> UNBRANDED = new java.util.HashSet<>(java.util.Arrays.asList(
+            "service_summary", "service_description", "main_intro"));
+
     /** NVDA's wording for key, in NVDA's current language. */
     public static synchronized String get(Context c, String key) {
         if (NvdaPy.ready()) {
@@ -139,11 +149,16 @@ public final class UiText {
             }
             if (loaded != null) {
                 String v = loaded.optString(key, "");
-                if (!v.isEmpty()) return brand(v);
+                if (!v.isEmpty()) return keep(key, v);
             }
         }
         String v = EN.get(key);
-        return v == null ? key : brand(v);
+        return v == null ? key : keep(key, v);
+    }
+
+    /** brand(), except for the keys that talk about NVDA itself. */
+    private static String keep(String key, String text) {
+        return UNBRANDED.contains(key) ? text : brand(text);
     }
 
     public static String get(Context c, String key, String def) {

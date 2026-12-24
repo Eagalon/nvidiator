@@ -45,12 +45,35 @@ echo "Installed: the package manager lists com.irondonkey.nvidiator.sidebyside."
 
 # The trampoline, not ReportActivity: that one is unexported on purpose, and only debug builds
 # carry a startable door (src/debug/AndroidManifest.xml). No target extra means the report screen.
+# Filing a report leaves a ticket in the project's group, so an ordinary run does not file one:
+# it opens the screen and checks that it is there. Only a release run, dispatched with
+# file_report ticked, files.
+if [ "${FILE_REPORT:-false}" = "true" ]; then
+	AUTOSEND=true
+else
+	AUTOSEND=false
+fi
+
 adb shell am start -W -n \
 	com.irondonkey.nvidiator.sidebyside/com.irondonkey.nvidiator.DebugTrampoline \
 	--es kind bug \
 	--es subject "Emulator install check" \
 	--es body "Filed by the CI emulator from an installed debug build, to prove the path from the app to the tracker." \
-	--ez autosend true
+	--ez autosend "$AUTOSEND"
+
+if [ "$AUTOSEND" = "false" ]; then
+	# The screen has to be the one in front, or the app did not open it at all.
+	adb shell dumpsys activity activities | grep -m1 'ResumedActivity' || true
+	if ! adb shell dumpsys activity activities | grep -q 'com.irondonkey.nvidiator.ReportActivity'; then
+		echo "::error::the report screen did not open in the installed app"
+		exit 1
+	fi
+	echo "Installed, and the report screen opened; nothing filed (file_report is off)."
+	if [ -n "$GITHUB_STEP_SUMMARY" ]; then
+		echo "Installed on an emulator and opened the report screen; no report filed (file_report off)" >> "$GITHUB_STEP_SUMMARY"
+	fi
+	exit 0
+fi
 
 PKG=com.irondonkey.nvidiator.sidebyside
 OUTCOME=""

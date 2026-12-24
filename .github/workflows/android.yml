@@ -38,6 +38,10 @@ on:
         description: "Publish even though the APK is debug-signed. Only tick this if you accept that installers must uninstall before moving to a signed build."
         type: boolean
         default: false
+      file_report:
+        description: "File a real report from the installed app in the emulator job. Off for ordinary runs, so a pull request does not add a ticket to the project's group; on for a release run, where the ticket is the proof."
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -425,6 +429,9 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # Empty on a push, "true" only when a person ticked it on a dispatch.
+          FILE_REPORT: ${{ inputs.file_report }}
         with:
           api-level: 34
           target: default

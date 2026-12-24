@@ -34,6 +34,7 @@ public class DecisionTests {
 		inboxPolicy();
 		gestureAvailability();
 		gestureGroups();
+		gestureCommands();
 		gestureReset();
 		keyMap();
 		brailleKeyboard();
@@ -70,6 +71,25 @@ public class DecisionTests {
 		check("no command is in two groups", dupes, 0);
 		check("none has no group", GestureMap.groupOf(GestureMap.NONE), null);
 		check("the menu is under menus", GestureMap.groupOf("menu"), "menus");
+	}
+
+	private static void gestureCommands() {
+		// Six commands the service already ran were missing from this list, so no touch gesture
+		// could be given to them: object navigation in its four directions (the numpad and
+		// NVDA+shift+arrow keys ran them, Input gestures did not), focus mode, which a phone with
+		// no keyboard could therefore not reach at all, and gaming mode.
+		GestureMap.apiLevel = 30;
+		for (String c : new String[]{"objNext", "objPrevious", "objParent", "objChild", "passThrough", "addGame"}) {
+			check(c + " is a command", GestureMap.isCommand(c), true);
+			check(c + " has a group", GestureMap.groupOf(c) != null, true);
+		}
+		check("object navigation is under navigation", GestureMap.groupOf("objNext"), "navigation");
+		check("focus mode is under reading", GestureMap.groupOf("passThrough"), "reading");
+		check("gaming mode is under system", GestureMap.groupOf("addGame"), "system");
+		Map<String, String> ov = new LinkedHashMap<>();
+		GestureMap.assign(ov, "3fingerDoubleTap", "passThrough");
+		check("focus mode takes a touch gesture",
+			GestureMap.gesturesFor("passThrough", ov), java.util.Collections.singletonList("3fingerDoubleTap"));
 	}
 
 	private static void gestureReset() {

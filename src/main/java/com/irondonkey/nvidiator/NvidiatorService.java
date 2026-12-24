@@ -1676,10 +1676,10 @@ public class NvidiatorService extends AccessibilityService {
         commands.put("bottom", new Cmd(getString(R.string.cmd_bottom), this::goBottom));
         commands.put("nextWord", new Cmd(getString(R.string.cmd_next_word), () -> moveText(AccessibilityNodeInfo.MOVEMENT_GRANULARITY_WORD, 1)));
         commands.put("previousWord", new Cmd(getString(R.string.cmd_previous_word), () -> moveText(AccessibilityNodeInfo.MOVEMENT_GRANULARITY_WORD, -1)));
-        commands.put("objNext", new Cmd(getString(R.string.cmd_next), () -> moveInFlow(1)));
-        commands.put("objPrevious", new Cmd(getString(R.string.cmd_previous), () -> moveInFlow(-1)));
-        commands.put("objParent", new Cmd(getString(R.string.cmd_up), this::moveToParent));
-        commands.put("objChild", new Cmd(getString(R.string.cmd_down), this::moveToFirstChild));
+        commands.put("objNext", new Cmd(getString(R.string.cmd_obj_next), () -> moveInFlow(1)));
+        commands.put("objPrevious", new Cmd(getString(R.string.cmd_obj_previous), () -> moveInFlow(-1)));
+        commands.put("objParent", new Cmd(getString(R.string.cmd_obj_parent), this::moveToParent));
+        commands.put("objChild", new Cmd(getString(R.string.cmd_obj_child), this::moveToFirstChild));
         commands.put("menu", new Cmd(getString(R.string.cmd_menu), this::openMenu));
         commands.put("healthScan", new Cmd(getString(R.string.menu_health_scan), this::runHealthScanService));
         commands.put("touchMode", new Cmd(getString(R.string.cmd_touch_mode), this::toggleTouchMode));

@@ -98,6 +98,8 @@ Touch gestures were rebindable and keyboard commands were not; a gesture that al
 
 **Done when:** commands are grouped by what they do; a command can be reset alone or all at once; a conflict names the command it would displace and the user chooses; a command left with nothing says "unbound" instead of disappearing; keys are rebound in the same screen with the same rules; a gesture the phone cannot send is never offered, counted or accepted; and the NVDA menu always keeps a way in across both kinds of binding.
 **Status:** done on `dev`. `tests/test_gestures.py` checks the shape and `tests/java` checks the rules on a plain JVM (reset in both directions, conflict arithmetic, the menu check at each API level). Not run on a device.
+
+**Six commands that were not in the list, 24 December 2026.** The service ran object navigation in its four directions (the numpad and NVDA+shift+arrow keys), focus mode (NVDA+space) and gaming mode, but none of the six was in the table Input gestures walks, so no touch gesture could be given to any of them and a phone with no keyboard could not reach focus mode at all. They are listed now: the four object moves under navigation, focus mode under reading because it changes how the page is read rather than where the navigator is, gaming mode under system. The four object moves get NVDA's own numpad wording, because their existing label described the touch command that follows the touch mode.
 **Size:** S.
 
 ### 0.10 Install beside the original author's build

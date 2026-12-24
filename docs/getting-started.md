@@ -273,6 +273,9 @@ default and either can be turned off in Settings, Keyboard.
 - **Nvidiator+Ctrl+G**: Settings. **Nvidiator+Ctrl+Z**: the Python console.
 - **Control** on its own: stop speech.
 
+In a web page, while you are not typing in an edit box and not in focus mode, **Down arrow** and
+**Up arrow** go to the next and previous item, and **Enter** or **Space** activates the current one.
+
 Single letter navigation works while you are not typing in an edit box and not in focus mode:
 **H** heading, **K** link, **B** button, **E** edit field, **F** form field, **X** check box,
 **C** combo box, **R** radio button, **L** list, **I** list item, **G** graphic, **D** landmark,

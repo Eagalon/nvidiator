@@ -26,6 +26,7 @@ check("switch off", d(cls="android.widget.Switch", name="Bluetooth", checkable=T
 check("empty edit", d(cls="android.widget.EditText", label="Search", editable=True, focusable=True, clickable=True), "Search edit blank")
 check("edit with hint", d(cls="android.widget.EditText", editable=True, hint="Type a message", text="Type a message", showingHint=True, clickable=True), "edit Type a message")
 check("edit with text", d(cls="android.widget.EditText", label="Name", editable=True, text="Iron Donkey", clickable=True), "Name edit Iron Donkey")
+check("filled edit keeps the label its hint gives", d(cls="android.widget.EditText", editable=True, hint="Email", text="a@b.c", clickable=True), "Email edit a@b.c")
 check("password", d(cls="android.widget.EditText", label="Password", editable=True, password=True, text="\u2022\u2022\u2022", clickable=True), "Password edit protected \u2022\u2022\u2022".replace("protected \u2022\u2022\u2022","\u2022\u2022\u2022 protected"))
 check("list item position", d(cls="android.widget.LinearLayout", name="Settings", isListItem=True, clickable=True, posIndex=2, posTotal=7), "Settings 2 of 7")
 # A table cell says where it is, in NVDA's words, which Nodes.toJson sends as rowNumber and

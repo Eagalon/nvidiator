@@ -33,7 +33,7 @@ public final class Prefs {
     public static final String REPORT_DYNAMIC = "reportDynamic";
     // v0.2
     public static final String AUTO_SCROLL = "autoScroll";              // scroll lists at the end, Android only
-    public static final String TAP_INTERRUPT = "tapInterrupt";          // stop speech on double tap / double tap and hold
+    public static final String TAP_INTERRUPT = "tapInterrupt";          // stop speech when a finger lands, and on double tap / double tap and hold
     public static final String SAY_CAP = "sayCap";                      // NVDA sayCapForCapitals, default off
     public static final String BEEP_CAPS = "beepCaps";                  // NVDA beepForCapitals, default off
     public static final String CAP_PITCH = "capPitch";                  // NVDA capPitchChange, default 30
@@ -58,6 +58,7 @@ public final class Prefs {
     public static final String ADDON_WARNING = "addonStoreWarning";     // NVDA showWarning for add-on store
     public static final String AUTO_UPDATE_ADDONS = "autoUpdateAddons"; // add-on updates install themselves at start
     public static final String GAMING_MODE = "gamingMode";              // go quiet in the apps marked as games
+    public static final String LAST_TALKBACK = "lastTalkBack";           // the TalkBack that was on before the switch
     public static final String GAMES = "gamesList";                     // package names of the user's games
     public static final String SLEEPING_APPS = "sleepingApps";           // package names the user put to sleep (NVDA sleep mode)
     public static final String BRAILLE_CONTRACTED = "brailleContracted"; // braille keyboard: contracted input, not computer braille

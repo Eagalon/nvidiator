@@ -345,6 +345,8 @@ def propertiesForNode(n: dict) -> dict:
 		text = "" if n.get("showingHint") else (n.get("text") or "")
 		if text:
 			value = text
+			# Firefox, and Chrome before 150, send a field's label as its hint.
+			name = name or n.get("hint") or ""
 		else:
 			hint = n.get("hint") or (n.get("text") if n.get("showingHint") else "")
 			if hint and hint != name:

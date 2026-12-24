@@ -156,6 +156,23 @@ pre-release"; the CI check strips at the first `+` or `-` before comparing, whic
 The notes are `docs/release-notes/v0.2.1+build.2.md`. Nothing is published.
 **Size:** S.
 
+### 0.13 Touch, tablet Settings and web pages on a real tablet
+Reported from a Galaxy Tab S10+ on Android 17: touch dead, Settings categories without names, and web
+pages that skip text. Four causes. The TalkBack switch turned off the first installed service with
+"talkback" in its name, which is Select to Speak where Google's suite is installed. TalkBack takes
+gesture detection from Android and Android does not take it back when TalkBack goes off. A row's state
+was used as its name. Focusable parts of a web page swallowed the text inside them.
+
+**Done when:** after TalkBack was turned off with Nvidiator on, touch, swipes and double tap work;
+every category in two-pane Settings says its title, and swipes go from one pane to the other; a page
+in Chrome is read item by item, with field labels, by touch and by keyboard.
+**Status:** done on `dev`. `tests/java` covers the switch, naming, pane order and browse keys, and
+`tests/test_bridge.py` covers field labels. Taking gesture detection back needs a device: its test
+would turn TalkBack on and off and check that a touch moves the navigator. A touch also silences the last
+item at once: on the same tablet, stopping the engine only when the next item was ready added about
+190 ms to every touch and swipe made while it was still speaking.
+**Size:** M.
+
 ## Phase 1: make the tests a test suite
 
 Phase 0 makes the suite honest. This phase makes it capable, because speech correctness and reliability both need machinery that does not exist: a way to capture what the app says, a way to drive the Java half, and a way to run the whole thing in CI.

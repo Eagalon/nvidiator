@@ -141,6 +141,14 @@
         <activity android:name=".ReportActivity" android:exported="false"
             android:label="@string/report_bug_title"
             android:windowSoftInputMode="adjustResize" />
+        <!-- My reports and one report's thread. Both read and write through this phone's own
+             token, and neither is reachable from outside the app: a door onto the tracker that any
+             app on the phone could open would hand it the person's reports. -->
+        <activity android:name=".ReportsActivity" android:exported="false"
+            android:label="@string/reports_title" />
+        <activity android:name=".TicketActivity" android:exported="false"
+            android:label="@string/ticket_title"
+            android:windowSoftInputMode="adjustResize" />
         <activity android:name=".UpdateActivity" android:exported="false"
             android:label="@string/update_title" />
         <!-- Serves the downloaded update APK to Android's package installer, and nothing else. -->

@@ -34,11 +34,15 @@ _allowInsecure = False
 
 
 class ReportError(Exception):
-	"""Something went wrong filing a report. The message is fit to show a person."""
+	"""Something went wrong filing a report. The message is fit to show a person.
 
-	def __init__(self, message, retry=False):
+	retry: sending it again may work. register: this phone's device token was refused, so the
+	app registers again and re-files rather than showing the person an error."""
+
+	def __init__(self, message, retry=False, register=False):
 		Exception.__init__(self, message)
 		self.retry = retry
+		self.register = register
 
 
 class _HttpsOnly(urllib.request.HTTPRedirectHandler):
@@ -109,11 +113,19 @@ def _serverError(e):
 	return str(data.get("error") or "") if isinstance(data, dict) else ""
 
 
-def submit(endpoint, key, kind, subject, text, reporter="", context=None, timeout=30):
+def submit(endpoint, key, kind, subject, text, reporter="", context=None, timeout=30,
+		token="", idempotencyKey=""):
 	"""Files one report. Returns {"ref": "NVIDIATOR-7"} on success and raises ReportError with a
-	message fit to show a person otherwise. `retry` says whether sending it again is safe: the
-	door stores on the first 202 and has no de-duplication, so a retried success is a second
-	ticket, and only a failure may be retried."""
+	message fit to show a person otherwise.
+
+	`token` is this phone's device token when it has one (docs/device-api.md): with it the report
+	is attributed to this phone and appears in its own list of reports. Without it - the phone has
+	not registered yet, or registration failed - the shared key still files the report, and it is
+	unattributed, which is better than a report the person could not send.
+
+	`idempotencyKey` is a uuid for this one report, reused when the same report is sent again, so
+	the door can tell a retry from a second report. `retry` says whether sending it again is safe;
+	with the key, a retry of the same report is not a second ticket."""
 	endpoint = endpoint or DEFAULT_ENDPOINT
 	if not _allowInsecure and not endpoint.lower().startswith("https://"):
 		raise ReportError("Reports are only sent to a secure (https) address.")
@@ -124,12 +136,18 @@ def submit(endpoint, key, kind, subject, text, reporter="", context=None, timeou
 	data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
 	if len(data) > REQUEST_MAX:
 		raise ReportError("The report is too long to send. Shorten it and try again.")
-	req = urllib.request.Request(endpoint, data=data, method="POST", headers={
+	head = {
 		"Content-Type": "application/json",
 		"x-ingest-key": key,
 		"User-Agent": _USER_AGENT,
 		"Accept": "application/json",
-	})
+	}
+	# The token is a secret: a header, never the URL, and never a log line.
+	if token:
+		head["x-device-token"] = str(token).strip()
+	if idempotencyKey:
+		head["x-idempotency-key"] = str(idempotencyKey).strip()
+	req = urllib.request.Request(endpoint, data=data, method="POST", headers=head)
 	try:
 		with _opener().open(req, timeout=timeout) as r:
 			raw = r.read(4096).decode("utf-8", "replace")
@@ -138,6 +156,9 @@ def submit(endpoint, key, kind, subject, text, reporter="", context=None, timeou
 		detail = _serverError(e)
 		if code == 400:
 			raise ReportError(detail or "The tracker did not accept the report as written.")
+		if code == 401:
+			raise ReportError("This phone is no longer recognised by the tracker. Registering again fixes it.",
+				retry=True, register=True)
 		if code == 403:
 			raise ReportError("The tracker refused this app's key, so the report was not filed. "
 				"The key may have been replaced; a newer build of Nvidiator would carry the new one.")
@@ -169,8 +190,9 @@ def submit(endpoint, key, kind, subject, text, reporter="", context=None, timeou
 # --- for the Java side: never raise, always JSON ----------------------------------------------
 
 
-def submitJson(endpoint, key, kind, subject, text, reporter="", contextJson="") -> str:
-	"""submit, as {"ref": ...} or {"error": message, "retry": bool}."""
+def submitJson(endpoint, key, kind, subject, text, reporter="", contextJson="",
+		token="", idempotencyKey="") -> str:
+	"""submit, as {"ref": ...} or {"error": message, "retry": bool, "register": bool}."""
 	context = None
 	if contextJson:
 		try:
@@ -178,8 +200,12 @@ def submitJson(endpoint, key, kind, subject, text, reporter="", contextJson="") 
 		except ValueError:
 			context = None
 	try:
-		return json.dumps(submit(endpoint, key, kind, subject, text, reporter, context))
+		return json.dumps(submit(endpoint, key, kind, subject, text, reporter, context,
+			token=token, idempotencyKey=idempotencyKey))
 	except ReportError as e:
-		return json.dumps({"error": str(e), "retry": bool(e.retry)})
+		answer = {"error": str(e), "retry": bool(e.retry)}
+		if e.register:
+			answer["register"] = True
+		return json.dumps(answer)
 	except Exception:
 		return json.dumps({"error": "The report could not be filed.", "retry": True})

@@ -35,6 +35,7 @@ java "$HERE/Compile.java" "$OUT" \
 	"$SRC/CoreMode.java" \
 	"$SRC/StartupSpeech.java" \
 	"$SRC/NotificationSpeech.java" \
+	"$SRC/ReportText.java" \
 	"$HERE/com/irondonkey/nvidiator/DecisionTests.java"
 
 java -cp "$OUT" com.irondonkey.nvidiator.DecisionTests

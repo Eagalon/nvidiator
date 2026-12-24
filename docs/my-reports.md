@@ -1,0 +1,69 @@
+# My reports: a person's own tickets, in the app
+
+A report filed from the app used to end at the reference on the screen. Now the app knows which
+tickets are its own, so a person can come back, see where each one stands, read the replies, and
+reply themselves while it is open.
+
+## What the person gets
+
+- **My reports**, on the main screen under Help. Every ticket this phone filed, newest first, each
+  one a button that reads its reference, subject, status and how many replies. An empty list says
+  plainly that nothing has been filed from this phone yet.
+- **A ticket screen**: the report as it was filed, the status, when it was filed, and every reply
+  in order with who wrote it and when. A reply written from the app reads as "You, from the app".
+- **A reply box** while the ticket is open. Once it is fixed or closed the box closes, the door's
+  own sentence takes its place, and the typed text is kept so it can become a new report instead
+  of being lost.
+
+Everything is built the way the rest of the app is: plain buttons and text in a scrolling page, so
+a screen reader reads a list of reports as a list of buttons and a thread as headings and text. A
+failure is a sentence and a button that tries again, never a bare error.
+
+## How a ticket becomes this phone's
+
+The tracker's device API is the contract; it lives in the tracker repository as
+`docs/device-api.md`, and this app codes against it rather than inventing shapes.
+
+1. On first run the app makes a random **install id** (a UUID). It is not a device serial and not
+   an Android id: it only has to be stable and unique, not identifying.
+2. It **registers** that install id once, with the shared ingest key every APK carries, and the
+   door answers with a **per-device token**. Only the token's hash is kept on the server, so a lost
+   token cannot be recovered, only replaced by registering again with the same install id.
+3. Reports are filed with the token in a header, so the door stores which device filed them.
+4. **My reports** and the ticket screen read with the same token. Another phone's ticket answers
+   `404`, exactly like a reference that never existed.
+
+Registering again rotates the token and kills the old one, so the app registers on install, when a
+call answers `401`, and never on a launch. The install id lives in the app's settings; the token is
+kept encrypted with a key the Android keystore holds (`DeviceToken`), and it is never logged, never
+put in a URL, and never written into a report.
+
+If the keystore cannot be used on a phone at all, the token is kept in the app's private settings
+instead, because losing it would mean losing the person's list of reports. That fallback is the one
+place the token is not encrypted, and it is written here so it is not a surprise later.
+
+## What still works without any of it
+
+A report with no token is still filed, through the shared key, and marked **unattributed**: it
+appears in the group as before, it just will not appear in anybody's My reports. A report the
+person could not send is worse than one the tracker cannot attribute, so registration failing never
+blocks filing.
+
+## The closed-while-open case
+
+The app cannot know a ticket closed while it was sitting on the screen, so it does not guess: it
+posts the reply, and the door answers `409` with the current status and a sentence. The app then
+takes the status from that answer, closes the box, shows the sentence as it was sent, and keeps the
+typed text. Nothing was stored and nothing reached the group - the door is explicit that there is
+no half state.
+
+## Verified, and not
+
+- **Verified here (a computer):** the client against a local server that answers the way the door
+  does (`tests/test_ticket_client.py`), the wording of every line (`tests/java`, `ReportText`), and
+  the shape of the screens in the source (`tests/test_reports.py`). CI runs all three.
+- **Not verified:** none of this has run on a phone. What a phone still has to show is that the
+  keystore gives the token back after a restart, that a ticket list reads properly with TalkBack,
+  and that a reply typed while the ticket closes is kept in the box.
+- The door's own contract is tested on its side; this document does not claim to have tested the
+  server.

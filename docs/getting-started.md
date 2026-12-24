@@ -73,7 +73,8 @@ Under the dialogs is the screen itself, in this order:
 - Heading **Switching with TalkBack**, then the `adb` command that grants that permission and lets
   Exit switch readers in one step.
 - Heading **About...**, then the About button.
-- Heading **Help**, then **Report a bug...**, **Send feedback...** and **Check for updates**.
+- Heading **Help**, then **My reports**, **Report a bug...**, **Send feedback...** and **Check for
+  updates**.
 
 What to do next: read the safety points, then **Open Accessibility settings**. If you would rather
 learn the gestures first, open **Tutorial** now: it works before the reader is on, and its practice
@@ -323,6 +324,28 @@ Feedback sends only your words.
 When it goes through you get "Filed as NVIDIATOR-16. Quote that reference if you follow it up." Keep
 that reference: it is what the project tracks your report under. If it cannot be filed, the screen
 says so and you can try again.
+
+## My reports
+
+Every report this phone has filed is in one place: **My reports**, on the main screen under Help.
+Each ticket is a button that reads its reference, its subject, where it stands - open, fixed or
+closed - and how many replies it has, newest first. If nothing has been filed from this phone yet,
+the screen says so instead of showing an empty list.
+
+Open one and you get the report as you sent it, its status, when it was filed, and every reply in
+order, each headed with who wrote it and when. Your own replies read as "You, from the app"; a
+developer's reply carries their name.
+
+While a ticket is open there is a box at the bottom to add a reply. A reply from here reaches the
+developers on that report, so it is worth keeping it to the point. Once the ticket is fixed or
+closed the box closes and a sentence says to file a new report instead; anything you had typed is
+kept in the box, and one button starts a new report with it already filled in, so nothing is
+retyped.
+
+Tickets belong to the phone, not to a name: a report filed from this phone appears here, and a
+report from another phone does not, whatever you type in the name field. Reinstalling the app, or
+clearing its data, starts a new installation, and reports filed before that stay with the old one.
+If the tracker cannot be reached, the screen says what happened and **Check again** tries again.
 
 ## Updates
 

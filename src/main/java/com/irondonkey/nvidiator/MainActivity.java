@@ -47,6 +47,8 @@ public class MainActivity extends Activity {
         Ui.text(this, col, getString(R.string.talkback_switch_setup, getPackageName()));
         Ui.button(this, col, UiText.get(this, "menuAbout"), v -> startActivity(new Intent(this, AboutActivity.class)));
         Ui.heading(this, col, UiText.get(this, "menuHelp"), 20);
+        Ui.button(this, col, getString(R.string.reports_title), v ->
+                startActivity(new Intent(this, ReportsActivity.class)));
         Ui.button(this, col, getString(R.string.menu_report_bug), v -> openReport("bug"));
         Ui.button(this, col, getString(R.string.menu_send_feedback), v -> openReport("feedback"));
         Ui.button(this, col, getString(R.string.update_check), v -> startActivity(new Intent(this, UpdateActivity.class)));

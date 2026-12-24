@@ -53,6 +53,7 @@ public class DecisionTests {
 		coreMode();
 		startupSpeech();
 		notificationSpeech();
+		reportText();
 		System.out.println(fails + " failed");
 		System.exit(fails == 0 ? 0 : 1);
 	}
@@ -78,6 +79,69 @@ public class DecisionTests {
 			StartupSpeech.shouldSpeakAgain(false, true), false);
 		check("and a fresh screen with the reader off does speak",
 			StartupSpeech.shouldSpeakAgain(false, false), true);
+	}
+
+	/** The words a person hears about their own reports (ReportText). New-code tests: the wording
+	 *  did not exist before My reports did, so they cannot fail on an older tree. */
+	private static void reportText() {
+		java.util.TimeZone utc = java.util.TimeZone.getTimeZone("UTC");
+		java.util.TimeZone karachi = java.util.TimeZone.getTimeZone("Asia/Karachi");
+		check("a ticket in a list is its ref, subject, status and replies",
+			ReportText.ticketLabel("NVIDIATOR-24", "Notification shows no app name", "open", 1),
+			"NVIDIATOR-24, Notification shows no app name, open, 1 reply");
+		check("more than one reply is plural",
+			ReportText.ticketLabel("NVIDIATOR-24", "Subject", "fixed", 3),
+			"NVIDIATOR-24, Subject, fixed, 3 replies");
+		check("a ticket with no replies does not say zero",
+			ReportText.ticketLabel("NVIDIATOR-21", "The rate slider is lovely", "closed", 0),
+			"NVIDIATOR-21, The rate slider is lovely, closed");
+		check("a ticket with no subject is still identifiable",
+			ReportText.ticketLabel("NVIDIATOR-9", "", "open", 0), "NVIDIATOR-9, open");
+		check("a status the app cannot read is left out rather than guessed",
+			ReportText.ticketLabel("NVIDIATOR-9", "Subject", "weird", 0), "NVIDIATOR-9, Subject");
+		check("an empty ticket is an empty line, not a crash", ReportText.ticketLabel(null, null, null, 0), "");
+		check("a status is said in the app's own words", ReportText.statusWord(" OPEN "), "open");
+		check("and an unknown one says nothing", ReportText.statusWord("gone"), "");
+		check("the status line names the status", ReportText.statusLine("fixed"), "Status: fixed");
+		check("an unknown status has no line", ReportText.statusLine("gone"), "");
+		check("one report is singular", ReportText.summaryLine(1), "1 report from this phone.");
+		check("more than one is plural", ReportText.summaryLine(3), "3 reports from this phone.");
+		check("no reports is not a summary", ReportText.summaryLine(0), "");
+		check("an empty list says where a report would come from",
+			ReportText.emptyLine().contains("Nothing has been filed from this phone yet."), true);
+		check("a filed time is said in this phone's time",
+			ReportText.when("2026-12-24T16:58:02+00:00", utc), "24 December 2026, 4:58 PM");
+		check("the door's offset is honoured",
+			ReportText.when("2026-12-24T16:58:02+05:00", utc), "24 December 2026, 11:58 AM");
+		check("and the phone's own zone is used for the line the person reads",
+			ReportText.when("2026-12-24T16:58:02+00:00", karachi), "24 December 2026, 9:58 PM");
+		check("midnight is twelve, not zero", ReportText.when("2026-12-24T00:05:00Z", utc), "24 December 2026, 12:05 AM");
+		check("noon is twelve", ReportText.when("2026-12-24T12:05:00Z", utc), "24 December 2026, 12:05 PM");
+		check("fractional seconds are read", ReportText.when("2026-12-24T16:58:02.250Z", utc), "24 December 2026, 4:58 PM");
+		check("a missing time is an empty line", ReportText.when("", utc), "");
+		check("an unreadable time is not guessed at", ReportText.when("yesterday", utc), "");
+		check("a month that is not a month is refused", ReportText.parseIso("2026-13-24T16:58:02Z"), -1L);
+		check("a day that is not a day is refused", ReportText.parseIso("2026-12-40T16:58:02Z"), -1L);
+		check("the filed line is labelled", ReportText.filedLine("2026-12-24T16:58:02+00:00").startsWith("Filed "), true);
+		check("a reply is headed with who wrote it and when",
+			ReportText.replyHeading("Eagalon", "telegram", "2026-12-24T16:58:02+00:00", utc), "Eagalon, 24 December 2026, 4:58 PM");
+		check("a reply from this app is the person's own",
+			ReportText.replyHeading("app device 3", "app", "2026-12-24T16:58:02+00:00", utc),
+			"You, from the app, 24 December 2026, 4:58 PM");
+		check("a reply with nothing known is an empty heading",
+			ReportText.replyHeading("", "", "", utc), "");
+		check("a reply can be sent while the ticket is open", ReportText.composerOpen("open"), true);
+		check("not once it is fixed", ReportText.composerOpen("fixed"), false);
+		check("not once it is closed", ReportText.composerOpen("closed"), false);
+		check("and not on a status the app cannot read", ReportText.composerOpen("weird"), false);
+		check("a fixed ticket says to file a new report",
+			ReportText.composerHint("fixed", ""), ReportText.HINT_FIXED);
+		check("a closed ticket says the same",
+			ReportText.composerHint("closed", ""), ReportText.HINT_CLOSED);
+		check("the door's own sentence wins when it sent one",
+			ReportText.composerHint("fixed", "This ticket is fixed. File a new report instead."),
+			"This ticket is fixed. File a new report instead.");
+		check("an open ticket has no hint", ReportText.composerHint("open", ""), "");
 	}
 
 	private static void notificationSpeech() {

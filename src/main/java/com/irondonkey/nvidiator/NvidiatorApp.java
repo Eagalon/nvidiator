@@ -43,6 +43,23 @@ public class NvidiatorApp extends Application {
     public void onCreate() {
         super.onCreate();
         migrateIfUnlocked(this);
+        registerIfNeeded();
+    }
+
+    /** Registers this installation with the tracker once, so reports filed from the app carry the
+     *  token that makes them this phone's own and can be read back in My reports. Off the main
+     *  thread, and only once the phone is unlocked: the token is kept under a keystore key that
+     *  cannot be read before the first unlock. A phone with no network keeps trying on later
+     *  launches, and reports filed meanwhile are unattributed rather than refused. */
+    private void registerIfNeeded() {
+        try {
+            if (!isUnlocked(this)) return;
+            if (!DeviceToken.token(this).isEmpty()) return;
+            Thread t = new Thread(() -> DeviceToken.register(this), "nvidiator-register");
+            t.setDaemon(true);
+            t.start();
+        } catch (Throwable ignored) {
+        }
     }
 
     public static boolean isUnlocked(Context c) {

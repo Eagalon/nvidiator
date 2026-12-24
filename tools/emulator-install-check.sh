@@ -54,7 +54,7 @@ adb shell am start -W -n \
 
 REF=""
 i=0
-while [ "$i" -lt 36 ]; do
+while [ "$i" -lt 60 ]; do
 	REF=$(adb logcat -d -s NvidiatorReport | grep -o 'REPORT-REF: [A-Z-]*[0-9]*' | head -1 || true)
 	if [ -n "$REF" ]; then
 		break
@@ -64,7 +64,10 @@ while [ "$i" -lt 36 ]; do
 done
 
 if [ -z "$REF" ]; then
+	echo "The report screen's own log:"
 	adb logcat -d -s NvidiatorReport || true
+	echo "Anything that crashed:"
+	adb logcat -d -s AndroidRuntime:E || true
 	echo "::error::no report reference came back: the installed app did not file a report"
 	exit 1
 fi

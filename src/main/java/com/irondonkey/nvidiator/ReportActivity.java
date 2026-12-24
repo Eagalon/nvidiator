@@ -122,6 +122,7 @@ public class ReportActivity extends Activity {
         }
         send.setEnabled(false);
         status.setText(getString(R.string.report_sending));
+        Log.i(TAG, "REPORT-SENDING kind=" + kind);
         final boolean bug = "bug".equals(kind);
         final String ctx = bug ? context().toString() : "";
         final String reporter = name.getText().toString().trim();
@@ -158,6 +159,9 @@ public class ReportActivity extends Activity {
         }
         String error = o.optString("error", getString(R.string.report_failed_message));
         status.setText(error);
+        // A failed report leaves a line too: a device test that only sees silence cannot tell a
+        // slow start from a refusal.
+        Log.i(TAG, "REPORT-FAILED: " + error);
         new AlertDialog.Builder(this)
                 .setTitle(getString(R.string.report_failed_title))
                 .setMessage(error)

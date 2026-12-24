@@ -40,12 +40,37 @@ A screen reader is not a toy app. People depend on it for everything, so the bar
 
 Keep your regular screen reader installed. Test Nvidiator alongside it. Report what you find. That is how this gets better.
 
+## Latest changes
+
+<!-- CHANGELOG:START - generated from CHANGELOG.md by tools/changelog.py --write; do not edit by hand -->
+
+### 0.2.1 build 6 - 24 December 2026
+- Report a bug and Send feedback, in Help, on the main screen and next to About.
+- Check for updates, in Help, in About and on the main screen, and once on launch at most every six hours.
+- The braille keyboard types the dot the key shows.
+- 1 more change is in CHANGELOG.md.
+
+### 0.2.1 build 4 - 24 December 2026
+- Six more commands can be put on a gesture: the commands the service runs are listed in Input gestures, so object navigation, focus mode and gaming mode are no longer keyboard-only.
+- Four more labels and the slider's speech are translatable: the add-on store's bundled and help labels, and "Set to", "Already at the top" and "Already at the bottom".
+- A slider keeps its value for add-ons, including a state description like "40 percent".
+- 3 more changes are in CHANGELOG.md.
+
+### 0.2.1 build 3 - 24 December 2026
+- Add-on scripts behave better under load: a gesture no longer queues behind a script that is already running, and a script that was slow last time gets a shorter wait.
+- Add-on updates are opt-in and off by default, instead of installing themselves at start before the reader had said anything.
+- The app's own speech and dialog text is translatable: the Actions dialog, the slider speech, the add-on store messages, the speech dictionary and the recovery screen read from the app's strings.
+- 10 more changes are in CHANGELOG.md.
+
+The full list, with the date of each build and what was not verified in it, is in [CHANGELOG.md](CHANGELOG.md).
+<!-- CHANGELOG:END -->
+
 ## Where to go next
 
 - **[docs/BUILD.md](docs/BUILD.md)** - building it, running the tests, and installing it beside
   the original Nvidiator.
-- **[docs/CHANGELOG.md](docs/CHANGELOG.md)** - what changed in each build, back through the
-  original author's releases.
+- **[CHANGELOG.md](CHANGELOG.md)** - what changed in every build, back through the original
+  author's releases.
 - **[docs/update-channels.md](docs/update-channels.md)** - the version scheme, and which builds
   each install is offered.
 - **[LICENSING.md](LICENSING.md)** - GPL version 3 or later, because every APK carries eSpeak NG

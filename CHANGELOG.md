@@ -1,0 +1,201 @@
+# Changelog
+
+What changed in each published build, newest first, with the two builds that were withdrawn or never
+published kept where they came in the timeline. The form is
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions are semver with build
+metadata, as `docs/update-channels.md` describes.
+
+The README's "Latest changes" section is generated from the top of this file by
+`tools/changelog.py --write` and is never edited by hand. `tools/changelog.py --check` runs in CI on
+every push and in the publish job with the tag it is about to create, so a version with no entry
+here, or a README section that has drifted from this file, fails the build and refuses the release.
+Write the entry in the commit that sets the version, before the tag.
+
+## [0.2.1+build.6] - 2026-12-24
+
+Pre-release candidate on the 0.2.1 line, versionCode 81, debug-signed. Only installs that follow
+pre-releases are offered it, so a phone on build 5 or on any stable build stays where it is.
+
+### Added
+- Report a bug and Send feedback, in Help, on the main screen and next to About. A report is filed
+  with the project's tracker and the ticket reference is shown back, so it can be quoted when
+  following it up. A bug report carries the app version, build number, Android version, phone model
+  and the screen it was opened from; feedback carries the person's own words and nothing else.
+- Check for updates, in Help, in About and on the main screen, and once on launch at most every six
+  hours. Which channel an install follows comes from its own version, a skipped version stays
+  skipped, and the download is handed to Android's own installer.
+
+### Fixed
+- The braille keyboard types the dot the key shows. The keys were laid out across the rows while
+  everything else read them down the columns, so the key labelled 4 typed dot 2 and dots 3 and 6
+  could not be typed at all.
+- Core mode ends when the core finally answers, instead of a slow first start leaving the reader on
+  the bundled voice for the rest of the session.
+
+## [0.3.0] - 2026-12-24, withdrawn
+
+Published that morning and deleted with its tag the same day: it moved the version line before the
+build was ready for one. Nothing was ever offered it, no release or tag for it exists now, and the
+next build carried the same contents on the 0.2.1 line instead. What it contained is in the build 5
+entry below, which it was published from.
+
+## [0.2.1+build.5] - 2026-12-24, never published
+
+Written, built and documented, then overtaken: the next release moved the version line to 0.3.0, and
+when that was withdrawn the build that followed was 0.2.1 build 6. No release or tag ever carried
+this version and no install was offered it. Its notes are in
+`docs/release-notes/v0.2.1+build.5.md`.
+
+### Added
+- Report a bug and Send feedback, in Help and on the main screen, with the ticket reference shown
+  back after filing.
+- Check for updates, in Help, in About and on the main screen, and once on launch at most every six
+  hours.
+
+## [0.2.1+build.4] - 2026-12-24
+
+VersionCode 78. Everything in build 3, plus six more that arrived the same day.
+
+### Added
+- Six more commands can be put on a gesture: the commands the service runs are listed in Input
+  gestures, so object navigation, focus mode and gaming mode are no longer keyboard-only.
+
+### Changed
+- Four more labels and the slider's speech are translatable: the add-on store's bundled and help
+  labels, and "Set to", "Already at the top" and "Already at the bottom".
+
+### Fixed
+- A slider keeps its value for add-ons, including a state description like "40 percent".
+- Braille punctuation and a doubled "cap" are announced correctly.
+- A table cell says where it is: "row 2 column 3". Lists are unchanged.
+- Single-letter navigation says "No next form field" instead of "No next unknown".
+
+## [0.2.1+build.3] - 2026-12-24
+
+VersionCode 77. Everything here is about the reader staying useful when something goes wrong.
+
+### Changed
+- Add-on scripts behave better under load: a gesture no longer queues behind a script that is
+  already running, and a script that was slow last time gets a shorter wait.
+- Add-on updates are opt-in and off by default, instead of installing themselves at start before the
+  reader had said anything.
+- The app's own speech and dialog text is translatable: the Actions dialog, the slider speech, the
+  add-on store messages, the speech dictionary and the recovery screen read from the app's strings.
+  Nothing is translated yet; this is the step that makes translation possible.
+
+### Fixed
+- Turning the reader off no longer hangs when the Python core is wedged, which is often why someone
+  is turning it off.
+- The reader talks at the boot screen, through the bundled voice, instead of staying silent until
+  the first unlock.
+- Sleep mode is remembered across a restart.
+- An add-on in the NVDA folder is never ignored in silence: a package is marked as seen only once
+  the install confirmation actually opened.
+- Your chosen voice is kept: a failing engine falls back to the phone's voice for the session, says
+  one sentence about it, and your choice is tried again at the next start.
+- The Recovery screen speaks with its own engine, lists the add-ons it can remove, and its reboot
+  button says plainly that it cannot reboot.
+- Say All and Read window start speaking at once instead of describing every stop before the first
+  word.
+- Speech history is written on its own thread and trimmed to the newest 500 lines at start.
+- A restart drops phrases from before the engine came back, instead of dumping the whole pile.
+- Chat ticks are reported honestly: "consent" is no longer announced as "sent", and "already read"
+  is no longer a read tick.
+
+## [0.2.1+build.2] - 2026-12-22
+
+VersionCode 76, and the first build under the side-by-side package name
+`com.irondonkey.nvidiator.sidebyside`, so it installs beside the original Nvidiator and beside the
+0.2.1 pre-release that used the old package name.
+
+### Added
+- A braille keyboard: six dots in two columns with space, delete and enter beside them, usable in
+  any app, saying each letter as it is written.
+- Contracted braille input, as an option: a word's cells go through liblouis, the translation
+  library NVDA uses, so a few cells can stand for a whole word.
+- Add-on Store filters: channel, a category, a sort order, and an "include incompatible add-ons"
+  switch. Add-ons built for another NVDA version are marked and explained instead of hidden.
+
+### Changed
+- "Scan for problems" checks fourteen things rather than seven, runs each check separately so one
+  failure does not hide the others, and opens a report screen saying what was fixed and what still
+  needs you, with a button to the phone screen that fixes it.
+- Four-finger swipe up restarts the reader on Android 11 and newer, where it never worked before.
+- The add-on API version matches the app (2025.3), so an add-on is not told it is supported and then
+  refused by the store.
+
+### Fixed
+- Add-on settings save when you press OK, instead of being lost if Android closed the app.
+- The build fails if the bundled braille library or its tables are missing, as it already did for
+  the voice, and several test files that printed their failures and then exited successfully now
+  fail properly.
+
+## [0.2.1] - 2026-12-21
+
+VersionCode 75, the first published pre-release of this port, on the original package name
+`com.irondonkey.nvidiator`.
+
+### Changed
+- Roles and states are spoken with NVDA's 156 translated role labels and 51 state labels, instead of
+  the enum member's name, so a checkbox is announced as "checkbox" in the phone's language.
+- Nothing under `/sdcard/NVDA/addons` installs itself: the folder scan opens the same confirmation
+  the "open with" route uses.
+- Add-on scripts no longer run on the UI thread, so a script that loops cannot freeze the reader.
+- eSpeak NG is built in CI from source rather than committed, and the libraries and voice data are
+  checked before the APK is made.
+
+### Fixed
+- A phone speech engine that dies after it has started is restarted, and if it does not come back
+  the reader says so out loud using eSpeak instead of going silent.
+
+## Earlier builds, from the original author
+
+These came before the fork and are kept as they were written. This repository records no date for
+them.
+
+### 7.4
+
+- Removed the spoken All files access prompt at startup. Nothing is spoken and no settings screen
+  opens when the screen reader starts. All files access is now an optional button in Settings,
+  Add-ons, needed only for the NVDA folder in the file manager.
+- At startup, Nvidiator says "Welcome to Nvidiator", using NVDA's welcome wording.
+- The interface says Nvidiator instead of NVDA: the Nvidiator menu, Exit Nvidiator, Nvidiator
+  Settings, the welcome and exit dialogs, spoken messages and the translations. Internal modules,
+  gestures (kb:NVDA+...) and the add-on compatibility layer are unchanged, so NVDA add-ons keep
+  working.
+- Fixed Weather Plus failing to load: the Windows message-sound constants it uses (such as
+  MB_ICONEXCLAMATION) are now provided by winsound, and a sound that cannot play no longer stops an
+  add-on.
+- Help now has NVDA's What's new and Welcome dialog items.
+- The in-app changelog is up to date again, and the permissions note and NVDA folder messages are in
+  English.
+
+### 7.3
+
+- NVDA menu now matches NVDA on Windows. Preferences: Settings..., Speech dictionaries, Input
+  gestures..., then add-on entries. Tools: View log, Speech viewer, Add-on store..., Python console,
+  Reload plugins, then every entry add-ons put under Tools, with sub-menus kept as sub-menus. Help:
+  NVDA's entries, then add-on entries.
+- Add-on settings panels show only as categories in NVDA's Settings; the separate add-on lists
+  (Tools add-ons, Add-on commands, Health scan) are gone from the NVDA menu.
+- New Tools > View log (NVDA's log viewer). Reload plugins says "Plugins reloaded".
+- Removed the Wine-based DLL synthesizer bridge (wineSynth, Wine DLL proxy) and the Windows Games
+  Runner add-on, its file picker mode, Winlator setup screen and install-packages permission.
+  Leftover files from them are deleted on first start.
+
+### 5.0
+
+- **Custom Actions Double-Tap Fixed**: NVDA now handles double-tap directly on Android 11+, so
+  swiping up or down to pick an action (such as Uninstall, Reply, or Add to Home screen) and
+  double-tapping executes that action instead of opening the app or item.
+- **Classic Windows NVDA eSpeak & 44+ Voices**: Built-in eSpeak now defaults to the classic Windows
+  NVDA Max (`en+max`) voice with real inflection, clean audio startup/teardown, and 44+ selectable
+  voices and variants in Speech settings.
+- **Smoother, Faster Scrolling Without Jumping to Window Title**: Scrolling stays inside the active
+  list or page instead of snapping focus back to the window title, with faster swipe response.
+- **Improved Direct Boot Mode**: Hardened pre-unlock startup and eSpeak initialization so Direct
+  Boot speaks reliably before first unlock.
+- **Resource Monitor, NVDA Battery Report & Day of the Week Fixed**: Resource Monitor reports
+  Windows 11 23H2 (`22631.4529`) with no missing revision error, NVDA Battery Report's Generate
+  button creates and parses a real HTML battery report from Android battery data, and Day of the
+  Week passes the picked date cleanly so it always speaks the right weekday.

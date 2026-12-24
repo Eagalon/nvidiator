@@ -134,5 +134,6 @@ checkTrue("the current version passes", not refuses(["--check"]))
 
 if fails:
 	print("\n%d check(s) failed" % fails)
-	sys.exit(1)
-print("\nAll checks passed")
+else:
+	print("\nAll checks passed")
+sys.exit(1 if fails else 0)

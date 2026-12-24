@@ -33,6 +33,7 @@ public final class Prefs {
     public static final String REPORT_DYNAMIC = "reportDynamic";
     // v0.2
     public static final String AUTO_SCROLL = "autoScroll";              // scroll lists at the end, Android only
+    public static final String SPLIT_TAP = "splitTap";                  // read gestures from the fingers, which split tap needs
     public static final String TAP_INTERRUPT = "tapInterrupt";          // stop speech when a finger lands, and on double tap / double tap and hold
     public static final String SAY_CAP = "sayCap";                      // NVDA sayCapForCapitals, default off
     public static final String BEEP_CAPS = "beepCaps";                  // NVDA beepForCapitals, default off
@@ -164,6 +165,7 @@ public final class Prefs {
     public static boolean liftToType(Context c) { return b(c, LIFT_TO_TYPE, true); }
     public static boolean reportDynamic(Context c) { return b(c, REPORT_DYNAMIC, true); }
     public static boolean autoScroll(Context c) { return b(c, AUTO_SCROLL, true); }
+    public static boolean splitTap(Context c) { return b(c, SPLIT_TAP, true); }
     public static boolean tapInterrupt(Context c) { return b(c, TAP_INTERRUPT, true); }
     public static boolean sayCap(Context c) { return b(c, SAY_CAP, false); }
     public static boolean beepCaps(Context c) { return b(c, BEEP_CAPS, false); }

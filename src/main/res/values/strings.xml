@@ -561,6 +561,7 @@
     <string name="set_report_tooltips">Say tooltips</string>
     <string name="set_formatting_note">These change what is said when you move to a heading, a link or an item with a tooltip.</string>
     <string name="set_auto_scroll">Scroll lists by itself at the end of the screen</string>
+    <string name="set_split_tap">Split tap: keep one finger on an item and tap with another. If touch gestures misbehave, turn this off to leave them to Android</string>
     <string name="set_tap_interrupt">Stop speech when a finger lands, and with a double tap</string>
     <string name="set_sound_follows">Nvidiator sounds follow the voice volume</string>
     <string name="menu_submenu">submenu</string>

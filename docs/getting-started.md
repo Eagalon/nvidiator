@@ -214,6 +214,10 @@ One finger, every Android version:
 
 - **Slide one finger**: explore by touch. Each item is announced as you reach it.
 - **Double tap**: activate the item you last heard.
+- **Split tap**: keep one finger on an item and tap anywhere with another finger, once or twice, to
+  activate that item (Android 13 and newer). The first finger can stay down: tap again, or slide to
+  another item and tap there. Settings, Touch Interaction has a switch for it. With the switch off,
+  Android recognises the touch gestures instead of Nvidiator.
 - **Swipe right**: next item. In text mode, next character.
 - **Swipe left**: previous item. In text mode, previous character.
 - **Swipe up**: the item that contains this one. In text mode, the previous line.

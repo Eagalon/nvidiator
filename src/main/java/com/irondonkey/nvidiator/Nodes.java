@@ -455,6 +455,12 @@ public final class Nodes {
                         o.put("posIndex", cii.getColumnIndex() + 1);
                         o.put("posTotal", cols);
                     }
+                    // A real table says where the cell is, in NVDA's words: "row 2 column 3".
+                    int[] cell = CellPosition.forCell(rows, cols, cii.getRowIndex(), cii.getColumnIndex());
+                    if (cell != null) {
+                        o.put("rowNumber", cell[0]);
+                        o.put("columnNumber", cell[1]);
+                    }
                 }
                 if (cii.isSelected()) o.put("selected", true);
             }

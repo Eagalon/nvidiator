@@ -246,6 +246,7 @@ The rules that make an announcement sound like NVDA rather than like a list: nam
 **Size:** L.
 
 **A slider's value through the add-on API, 24 December 2026.** `androidApi._nodeToProps` reads a node for `api.getFocusObject()` and the Python console, and it put a range in under the key `value` while `androidRoles._rangeValue` reads `cur`. The number was therefore dropped and a slider came back as "Volume slider" with no value; a state description ("40 percent") was not read at all. Both now go in under the keys the speech reads, so the object an add-on sees says what the reader says.
+**Table coordinates, 24 December 2026.** A list reports "2 of 7" and a table reports "row 2 column 3", and `Nodes.toJson` sent a position only when the collection had one row or one column, which is a list. A real table therefore sent nothing and a cell was announced with no idea where it was. The rule now lives in `CellPosition`, so a cell in a table carries `rowNumber` and `columnNumber`, and `propertiesForNode` hands them to NVDA's own "row %s" and "column %s". Lists are unchanged. The JVM test covers the rule and a Python test covers the words; what a phone announces needs a device.
 
 ### 2.9 Keyboard echo and command keys
 Typed characters and words, `speakCommandKeys`, input help mode, the NVDA key on Insert and Caps Lock, single-letter navigation.

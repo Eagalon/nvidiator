@@ -45,6 +45,7 @@ public class DecisionTests {
 		sleepList();
 		voiceFallback();
 		tickWord();
+		cellPosition();
 		historyTrim();
 		pendingSpeech();
 		directBootVoice();
@@ -536,6 +537,19 @@ public class DecisionTests {
 		// A description that names the status among other words is not a tick either: a missing
 		// word is quieter than a wrong one.
 		check("a sentence about delivery is not a tick", TickWord.from("Message delivered"), "");
+	}
+
+	private static void cellPosition() {
+		// A table cell says where it is: "row 2 column 3". Nodes.toJson sent a position only for a
+		// collection with one row or one column, so a real table sent none and a cell was announced
+		// with no idea where it was.
+		check("a cell in a 3 by 3 table", java.util.Arrays.toString(CellPosition.forCell(3, 3, 1, 2)), "[2, 3]");
+		check("the first cell", java.util.Arrays.toString(CellPosition.forCell(2, 2, 0, 0)), "[1, 1]");
+		check("a list is not a table", CellPosition.forCell(7, 1, 4, 0), null);
+		check("nor is a row", CellPosition.forCell(1, 5, 0, 3), null);
+		check("an unknown size says nothing", CellPosition.forCell(-1, -1, 0, 0), null);
+		check("an unknown index says nothing", CellPosition.forCell(3, 3, -1, 1), null);
+		check("an index outside the table says nothing", CellPosition.forCell(3, 3, 3, 0), null);
 	}
 
 	static void historyTrim() {

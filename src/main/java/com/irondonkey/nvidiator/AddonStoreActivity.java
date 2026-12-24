@@ -34,7 +34,7 @@ public class AddonStoreActivity extends Activity {
         Ui.text(this, col, getString(R.string.addon_not_supported));
         Ui.button(this, col, getString(R.string.addon_browse_online), v -> startActivity(new Intent(this, OnlineAddonsActivity.class)));
         Ui.button(this, col, t("installExternal"), v -> chooseFile());
-        Ui.button(this, col, "Add-ons inside the app, work without internet", v -> showLibrary());
+        Ui.button(this, col, getString(R.string.addon_bundled), v -> showLibrary());
         Ui.heading(this, col, t("installedAddons"), 20);
         list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
@@ -93,8 +93,8 @@ public class AddonStoreActivity extends Activity {
             Ui.button(this, list, disabled ? t("addonEnable") : t("addonDisable"), v -> {
                 new Thread(() -> { Addons.setEnabled(name, disabled); changed = true; runOnUiThread(this::fillAsync); }).start();
             }).setContentDescription((disabled ? t("addonEnable") : t("addonDisable")) + ", " + summary);
-            Ui.button(this, list, "Help", v -> openAddonHelp(name, summary))
-                    .setContentDescription("Help, " + summary);
+            Ui.button(this, list, getString(R.string.addon_help), v -> openAddonHelp(name, summary))
+                    .setContentDescription(getString(R.string.addon_help) + ", " + summary);
                         Ui.button(this, list, t("addonRemove"), v -> new AlertDialog.Builder(this)
                     .setTitle(t("removeTitle"))
                     .setMessage(t("removeQuestion").replace("{addon}", summary))

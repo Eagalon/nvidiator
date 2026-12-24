@@ -1,0 +1,65 @@
+"""The app's own words live in strings.xml, not in the Java.
+
+Run with Python 3:  python3 tests/test_own_strings.py
+
+The interface has one place for its own English: src/main/res/values/strings.xml. Four things had
+been written into the Java instead, so they could not be translated with the rest: the usage-hints
+setting, the store's "add-ons inside the app" button and its "Help" button, and the percentage a
+slider drag speaks while a translated one already existed beside it.
+
+This checks that the words are in the file, that the screens use them from there, and that the
+English text is no longer in the code, so a later edit cannot quietly put it back.
+"""
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.join(HERE, "..")
+JAVA = os.path.join(ROOT, "src", "main", "java", "com", "irondonkey", "nvidiator")
+STRINGS = os.path.join(ROOT, "src", "main", "res", "values", "strings.xml")
+
+fails = 0
+
+
+def check(label, got, want):
+	global fails
+	ok = got == want
+	if not ok:
+		fails += 1
+	print(("PASS " if ok else "FAIL ") + label + ": " + repr(got) + ("" if ok else "  wanted " + repr(want)))
+
+
+def read(name):
+	with open(os.path.join(JAVA, name), encoding="utf-8") as f:
+		return f.read()
+
+
+strings = open(STRINGS, encoding="utf-8").read()
+
+check("the settings label is a string", 'name="set_usage_hints"' in strings, True)
+check("the store's bundled-add-ons button is a string", 'name="addon_bundled"' in strings, True)
+check("the store's help button is a string", 'name="addon_help"' in strings, True)
+
+settings = read("SettingsActivity.java")
+check("the settings screen uses its string", "R.string.set_usage_hints" in settings, True)
+check("and the English text is gone from it", "Report usage hints" in settings, False)
+
+store = read("AddonStoreActivity.java")
+check("the store uses its two strings",
+      "R.string.addon_bundled" in store and "R.string.addon_help" in store, True)
+check("and the English label is gone from it", "Add-ons inside the app" in store, False)
+check("nor is there a bare Help button left", 'Ui.button(this, list, "Help"' in store, False)
+
+service = read("NvidiatorService.java")
+check("the slider's percentage comes from the strings file",
+      "R.string.slider_percent_fmt, pct" in service, True)
+check("the words around it are strings too",
+      "R.string.slider_set_fmt" in service
+      and "R.string.slider_at_top" in service and "R.string.slider_at_bottom" in service, True)
+check("no hardcoded percentage is left", 'pct + " percent"' in service, False)
+check("nor a hardcoded set-to prefix", '"Set to " + t' in service, False)
+check("nor hardcoded end-of-slider messages",
+      '"Already at the top"' in service or '"Already at the bottom"' in service, False)
+
+print("%d failed" % fails)
+sys.exit(1 if fails else 0)

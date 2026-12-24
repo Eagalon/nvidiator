@@ -919,7 +919,7 @@ public class NvidiatorService extends AccessibilityService {
                 String t = joinText(e);
                 // A notification with no text still came from somewhere: name the app, so the
                 // person knows something arrived even when the content is empty or private.
-                String app = isToast ? "" : appLabel(e.getPackageName());
+                String app = isToast || e.getPackageName() == null ? "" : appLabel(e.getPackageName().toString());
                 if (t.isEmpty() && app.isEmpty()) break;
                 if (!NotificationSpeech.shouldSpeak(isToast, Prefs.notifications(this))) break;
                 speak(NotificationSpeech.announce(app, t), false);

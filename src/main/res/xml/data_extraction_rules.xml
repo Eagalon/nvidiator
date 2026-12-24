@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Auto backup, Android 12 and later (the dataExtractionRules format).
+     The same rule as backup_rules.xml, which older versions read: the shared preferences travel,
+     because they hold the install id that keeps this phone's reports its own, and the files
+     directory does not, because it holds unpacked Python, eSpeak voice data and add-ons - far more
+     than auto backup's 25 MB quota, and a backup over the quota fails as a whole.
+     Device-to-device transfer follows the same rule so a new phone is set up the same way; there
+     is no quota there, but carrying an add-on library across is the app's own business, not
+     something to do behind the person's back. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="sharedpref" path="." />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="sharedpref" path="." />
+    </device-transfer>
+</data-extraction-rules>

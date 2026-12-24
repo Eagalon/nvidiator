@@ -40,13 +40,16 @@ class TicketError(Exception):
 
 	retry: sending the same request again may work.
 	register: the device token was refused, so registering again is what fixes it.
-	missing: the ticket is not on this device's list (unknown ref, or another phone's)."""
+	missing: the ticket is not on this device's list (unknown ref, or another phone's).
+	forbidden: the owner removed this device. Registering does not undo that, so the app shows
+	the door's sentence and stops rather than trying again."""
 
-	def __init__(self, message, retry=False, register=False, missing=False):
+	def __init__(self, message, retry=False, register=False, missing=False, forbidden=False):
 		Exception.__init__(self, message)
 		self.retry = retry
 		self.register = register
 		self.missing = missing
+		self.forbidden = forbidden
 
 
 class _HttpsOnly(urllib.request.HTTPRedirectHandler):
@@ -140,7 +143,11 @@ def _request(url, method="GET", body=None, headers=None, timeout=30):
 			raise TicketError("This phone is no longer recognised by the tracker. Registering again fixes it.",
 				retry=True, register=True)
 		if code == 403:
-			raise TicketError("The tracker refused this app's key. A newer build of Nvidiator carries the new one.")
+			# Either the shared key was replaced (a registration with no sentence to explain it),
+			# or the owner removed this device - which arrives with a sentence, and is shown as it
+			# is. Registering does not undo a removal, so nothing here asks for a re-register.
+			raise TicketError(detail or "The tracker refused this app's key. A newer build of Nvidiator carries the new one.",
+				forbidden=True)
 		if code == 404:
 			raise TicketError("That report is not on this phone's list.", missing=True)
 		if code == 409:
@@ -238,6 +245,8 @@ def _errorJson(e):
 		out["register"] = True
 	if getattr(e, "missing", False):
 		out["missing"] = True
+	if getattr(e, "forbidden", False):
+		out["forbidden"] = True
 	return out
 
 

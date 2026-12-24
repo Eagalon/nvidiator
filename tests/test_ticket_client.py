@@ -189,6 +189,26 @@ reset(tickets=(503, {}))
 answer = json.loads(ticketClient.ticketsJson(BASE, TOKEN))
 check("a broken door is retryable", answer.get("retry"), True)
 
+# --- a device the owner removed ---------------------------------------------------------------
+
+reset(register=(403, {"error": "this device was removed; the owner has to allow it again"}))
+answer = json.loads(ticketClient.registerJson(BASE, KEY, "9f0c8d2e-1111-2222-3333-444455556666"))
+check("a removed device is told so in the door's own words", answer.get("error"),
+	"this device was removed; the owner has to allow it again")
+check("and is marked as refused, not as something to retry", answer.get("forbidden"), True)
+check("registering again is not offered", answer.get("register"), None)
+check("and no retry is offered either", bool(answer.get("retry")), False)
+
+reset(register=(403, None))
+answer = json.loads(ticketClient.registerJson(BASE, KEY, "9f0c8d2e-1111-2222-3333-444455556666"))
+ok("a bare 403 still says something a person can read", answer.get("error"))
+check("and is a refusal, not a retry", bool(answer.get("retry")), False)
+
+reset(tickets=(403, {"error": "this device was removed; the owner has to allow it again"}))
+answer = json.loads(ticketClient.ticketsJson(BASE, TOKEN))
+check("a removed device reading its list is told, not asked to register", answer.get("forbidden"), True)
+check("and is not sent round the 401 path", answer.get("register"), None)
+
 # --- one ticket -------------------------------------------------------------------------------
 
 reset()

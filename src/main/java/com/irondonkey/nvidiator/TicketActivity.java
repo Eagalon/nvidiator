@@ -65,7 +65,7 @@ public class TicketActivity extends Activity {
         new Thread(() -> {
             String token = DeviceToken.ensure(this);
             JSONObject answer = token.isEmpty()
-                    ? error(getString(R.string.reports_not_registered))
+                    ? error(notRegistered())
                     : parse(PyNet.call("nvidiator.ticketClient", "threadJson",
                             BuildConfig.INGEST_ENDPOINT, token, ref));
             runOnUiThread(() -> show(answer));
@@ -173,7 +173,7 @@ public class TicketActivity extends Activity {
         new Thread(() -> {
             String token = DeviceToken.ensure(this);
             String answer = token.isEmpty()
-                    ? error(getString(R.string.reports_not_registered)).toString()
+                    ? error(notRegistered()).toString()
                     : PyNet.call("nvidiator.ticketClient", "noteJson",
                             BuildConfig.INGEST_ENDPOINT, token, ref, text);
             runOnUiThread(() -> replyDone(parse(answer)));
@@ -238,6 +238,12 @@ public class TicketActivity extends Activity {
         body.addView(e, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         return e;
+    }
+
+    /** The door's own sentence when registration failed with one, else the app's line. */
+    private String notRegistered() {
+        String why = DeviceToken.lastError();
+        return why.isEmpty() ? getString(R.string.reports_not_registered) : why;
     }
 
     private static JSONObject error(String message) {

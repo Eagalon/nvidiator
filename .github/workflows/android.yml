@@ -432,5 +432,7 @@ jobs:
           disable-animations: true
           # The steps live in tools/emulator-install-check.sh: this action runs a multi-line
           # script one line at a time, so loops and conditionals have to be in a file.
-          # Both proofs in one run, and one failing does not hide the other's result.
-          script: sh tools/emulator-update-check.sh; UPDATE=$?; sh tools/emulator-install-check.sh; REPORT=$?; [ "$UPDATE" = "0" ] && [ "$REPORT" = "0" ]
+          # The install check runs first because it is what installs the app; the update check
+          # starts a screen of the installed app and cannot run before that. Both run, and one
+          # failing does not hide the other's result.
+          script: sh tools/emulator-install-check.sh; REPORT=$?; sh tools/emulator-update-check.sh; UPDATE=$?; [ "$UPDATE" = "0" ] && [ "$REPORT" = "0" ]

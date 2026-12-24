@@ -144,6 +144,10 @@ public final class Prefs {
     public static int volume(Context c) { return i(c, VOLUME, 100); }
     public static String speechMode(Context c) { return s(c, SPEECH_MODE, "talk"); }
     public static int symbolLevel(Context c) { return i(c, SYMBOL_LEVEL, 100); }
+    /** Speak the main screen with Android's own voice while the reader is off (on by default). */
+    public static final String SPEAK_BEFORE_READER = "speakBeforeReader";
+    public static boolean speakBeforeReader(Context c) { return b(c, SPEAK_BEFORE_READER, true); }
+
     public static boolean sounds(Context c) { return b(c, SOUNDS, true); }
     public static boolean modeSounds(Context c) { return b(c, MODE_SOUNDS, true); }
     public static boolean typedChars(Context c) { return b(c, TYPED_CHARS, true); }

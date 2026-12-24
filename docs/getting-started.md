@@ -378,16 +378,17 @@ Nvidiator+F1: everything Nvidiator has spoken, newest at the bottom, with Clear 
 is not enough. Allow Display pop-up windows while running in the background in the app's settings.
 When the menu cannot be drawn over the app, it opens inside the app instead and says why.
 
-## Known mismatches in build 7
+## Three lines that were wrong in build 7
 
-Three lines in the app's own reference are wrong. Reading the source for this page turned them up;
-Input gestures is right, and these are the differences:
+Three lines in build 7's own reference did not match its bindings. Reading the source for this page
+turned them up, and they are fixed in the build after it. If you are on build 7, this page's own
+gesture list above is right and the app's is wrong in these three places:
 
-- The Tutorial (step 3) and Commands Quick Reference say **swipe up then down** switches between
+- The Tutorial (step 3) and Commands Quick Reference said **swipe up then down** switches between
   object mode and text mode. It opens the actions menu. **Three-finger double tap** switches mode.
-- They say **three-finger swipe down** reads from here to the end. It scrolls the page forward. **Swipe
-  down then up** reads from here to the end.
-- The Keyboard list says **Nvidiator+L twice** spells the current item. No key runs Spell in this
+- They said **three-finger swipe down** reads from here to the end. It scrolls the page forward.
+  **Swipe down then up** reads from here to the end.
+- The Keyboard list said **Nvidiator+L twice** spells the current item. No key runs Spell in that
   build. You can give it one in Input gestures.
 
 ## How this page was checked

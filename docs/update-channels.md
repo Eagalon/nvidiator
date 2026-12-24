@@ -41,7 +41,7 @@ An install on a channel accepts a release from that channel or any quieter one:
 
 | This install | Is offered |
 | --- | --- |
-| stable `0.2.1` | stable only |
+| stable `0.2.1` | every channel, pre-release included (proposed change, see below) |
 | pre-release `0.3.0-rc.1` | pre-release, stable |
 | beta `0.3.0-beta.2` | beta, pre-release, stable |
 | dev `0.3.0-dev.5` | dev, beta, pre-release, stable |

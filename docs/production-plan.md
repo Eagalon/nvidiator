@@ -241,6 +241,8 @@ The rules that make an announcement sound like NVDA rather than like a list: nam
 **Done when:** a device walkthrough of Settings, Messages, Phone, Chrome and YouTube produces announcements he would accept as NVDA's, recorded in the corpus.
 **Size:** L.
 
+**Table coordinates, 24 December 2026.** A list reports "2 of 7" and a table reports "row 2 column 3", and `Nodes.toJson` sent a position only when the collection had one row or one column, which is a list. A real table therefore sent nothing and a cell was announced with no idea where it was. The rule now lives in `CellPosition`, so a cell in a table carries `rowNumber` and `columnNumber`, and `propertiesForNode` hands them to NVDA's own "row %s" and "column %s". Lists are unchanged. The JVM test covers the rule and a Python test covers the words; what a phone announces needs a device.
+
 ### 2.9 Keyboard echo and command keys
 Typed characters and words, `speakCommandKeys`, input help mode, the NVDA key on Insert and Caps Lock, single-letter navigation.
 

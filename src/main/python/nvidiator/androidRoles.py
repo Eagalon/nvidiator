@@ -373,6 +373,12 @@ def propertiesForNode(n: dict) -> dict:
 	if idx and total:
 		props["positionInfo_indexInGroup"] = idx
 		props["positionInfo_similarItemsInGroup"] = total
+	# A table cell says where it is in NVDA's own words, "row 2 column 3", which
+	# speechPort.getPropertiesSpeech builds from these two.
+	row, column = n.get("rowNumber", 0), n.get("columnNumber", 0)
+	if row and column:
+		props["rowNumber"] = row
+		props["columnNumber"] = column
 	if role == Role.HEADING and n.get("headingLevel"):
 		props["positionInfo_level"] = n["headingLevel"]
 	elif n.get("level"):

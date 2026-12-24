@@ -28,6 +28,9 @@ check("edit with hint", d(cls="android.widget.EditText", editable=True, hint="Ty
 check("edit with text", d(cls="android.widget.EditText", label="Name", editable=True, text="Iron Donkey", clickable=True), "Name edit Iron Donkey")
 check("password", d(cls="android.widget.EditText", label="Password", editable=True, password=True, text="\u2022\u2022\u2022", clickable=True), "Password edit protected \u2022\u2022\u2022".replace("protected \u2022\u2022\u2022","\u2022\u2022\u2022 protected"))
 check("list item position", d(cls="android.widget.LinearLayout", name="Settings", isListItem=True, clickable=True, posIndex=2, posTotal=7), "Settings 2 of 7")
+# A table cell says where it is, in NVDA's words, which Nodes.toJson sends as rowNumber and
+# columnNumber; a real table used to send neither, so a cell was announced with no position.
+check("table cell position", d(cls="android.view.View", chromeRole="cell", name="Total", rowNumber=2, columnNumber=3), "Total row 2 column 3")
 check("text clickable", d(cls="android.view.View", name="Open", clickable=True), "Open clickable")
 check("static text", d(cls="android.widget.TextView", name="Hello"), "Hello")
 check("link visited", d(cls="android.view.View", chromeRole="link", name="NV Access", clickable=True, visited=True), "NV Access link visited")

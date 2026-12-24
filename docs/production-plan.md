@@ -173,6 +173,20 @@ item at once: on the same tablet, stopping the engine only when the next item wa
 190 ms to every touch and swipe made while it was still speaking.
 **Size:** M.
 
+### 0.14 Split tap
+Reported from a tablet on Android 17: one finger on an item and a tap with another did nothing.
+Android's own second-finger tap only works with both fingers almost in the same place, and after a
+second finger it reports nothing until every finger has lifted. So on Android 13 and newer the reader
+takes the fingers from `TouchInteractionController`, and `Fingers` works out every gesture from them.
+A switch in the touch settings, and older Android, leave the gestures to Android.
+**Done when:** resting on a button and tapping once or twice with another finger presses it once, again
+and again without lifting the first finger, and every other touch gesture still works.
+**Status:** done. `tests/java` plays fingers into `Fingers` for each gesture. Handing the fingers over
+needs a device: its test would rest one finger on a counting button, tap with another, slide to a second
+button, tap again, and check both counts; then a scroll, and a key of the on-screen keyboard, which has
+to type once.
+**Size:** S.
+
 ## Phase 1: make the tests a test suite
 
 Phase 0 makes the suite honest. This phase makes it capable, because speech correctness and reliability both need machinery that does not exist: a way to capture what the app says, a way to drive the Java half, and a way to run the whole thing in CI.

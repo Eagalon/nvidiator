@@ -373,6 +373,7 @@ public class NvidiatorService extends AccessibilityService {
         shutdownDone = true;
         unregisterV02Receivers();
         main.removeCallbacks(releaseGesturesLater);
+        followFingers(false);
         if (Build.VERSION.SDK_INT >= 33 && readersListener != null) {
             ((AccessibilityManager) getSystemService(Context.ACCESSIBILITY_SERVICE)).removeAccessibilityServicesStateChangeListener(readersListener);
         }
@@ -803,6 +804,7 @@ public class NvidiatorService extends AccessibilityService {
                 fingerDown = true;
                 touchExploring = false;
                 gestureInProgress = false;
+                exploreAt = null;
                 if (sayAllActive) stopSayAll();
                 // Silence the last item now, while Android is still working out the gesture. An engine
                 // can take 200 ms to stop, and the next item had to wait for that.
@@ -879,6 +881,7 @@ public class NvidiatorService extends AccessibilityService {
                     }
                 }
                 touchExploring = false;
+                followFingers(true);   // the setting may have changed
                 tapTracker.onEnd(SystemClock.uptimeMillis());
                 main.removeCallbacks(holdCheck);
                 touchFirstNode = null;
@@ -971,7 +974,6 @@ public class NvidiatorService extends AccessibilityService {
             if (touchFirstNode == null) touchFirstNode = stop;
             else if (!touchFirstNode.equals(stop)) tapTracker.onMoved();
         }
-        if (holdGuardActive() && stop.equals(holdGuardNode)) return;
         long nowHover = SystemClock.uptimeMillis();
         if (lastHoverIme && lastHover != null && !stop.equals(lastHover) && (nowHover - lastHoverAt >= 45L)) {
             prevImeHover = lastHover;
@@ -982,6 +984,7 @@ public class NvidiatorService extends AccessibilityService {
         lastHoverIme = false;
         AccessibilityWindowInfo w = stop.getWindow();
         if (w != null && w.getType() == AccessibilityWindowInfo.TYPE_INPUT_METHOD) lastHoverIme = true;
+        if (holdGuardActive() && stop.equals(holdGuardNode)) return;
         // The item the navigator is already on is still said once for each new touch.
         if (stop.equals(navigator) && hoverSpoken) return;
         hoverSpoken = true;
@@ -2225,7 +2228,9 @@ public class NvidiatorService extends AccessibilityService {
                 android.content.ComponentName cn = android.content.ComponentName.unflattenFromString(s.getId());
                 exploring.add(cn == null ? s.getId() : cn.flattenToString());
             }
-            if (ReaderSwitch.touchTaken(exploring, self(this).flattenToString())) return;
+            followFingers(false);
+            otherReaderTouches = ReaderSwitch.touchTaken(exploring, self(this).flattenToString());
+            if (otherReaderTouches) return;
             android.accessibilityservice.TouchInteractionController touch =
                     getTouchInteractionController(android.view.Display.DEFAULT_DISPLAY);
             touch.registerCallback(null, new android.accessibilityservice.TouchInteractionController.Callback() {
@@ -2233,9 +2238,108 @@ public class NvidiatorService extends AccessibilityService {
                 @Override public void onStateChanged(int state) { }
             });
             touch.unregisterAllCallbacks();
+            followFingers(true);
         } catch (Throwable t) {
             Log.w(TAG, "release gestures", t);
         }
+    }
+
+    private boolean otherReaderTouches;
+    private android.accessibilityservice.TouchInteractionController fingerSource;
+    private android.graphics.PointF exploreAt;   // where exploring began
+    private final Runnable fingersTick = this::tickFingers;
+
+    /** Reads touch gestures from the fingers, or leaves them to Android. */
+    private void followFingers(boolean follow) {
+        if (Build.VERSION.SDK_INT < 33) return;
+        follow = follow && !shutdownDone && !otherReaderTouches && Prefs.splitTap(this);
+        if (follow == (fingerSource != null)) return;
+        try {
+            if (!follow) {
+                android.accessibilityservice.TouchInteractionController was = fingerSource;
+                fingerSource = null;
+                main.removeCallbacks(fingersTick);
+                fingers.reset();
+                was.unregisterAllCallbacks();
+                return;
+            }
+            fingerSource = getTouchInteractionController(android.view.Display.DEFAULT_DISPLAY);
+            fingerSource.registerCallback(null, new android.accessibilityservice.TouchInteractionController.Callback() {
+                @Override public void onMotionEvent(android.view.MotionEvent e) { onFingers(e); }
+                @Override public void onStateChanged(int state) {
+                    if (state == android.accessibilityservice.TouchInteractionController.STATE_DELEGATING) fingers.reset();
+                }
+            });
+        } catch (Throwable t) {
+            fingerSource = null;
+            Log.w(TAG, "follow fingers", t);
+        }
+    }
+
+    private void onFingers(android.view.MotionEvent e) {
+        if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) {   // the screen may have been turned
+            android.util.DisplayMetrics dm = new android.util.DisplayMetrics();
+            getSystemService(android.view.WindowManager.class).getDefaultDisplay().getRealMetrics(dm);
+            android.view.ViewConfiguration vc = android.view.ViewConfiguration.get(this);
+            fingers.screen(dm.densityDpi / 2.54f, vc.getScaledTouchSlop(), vc.getScaledDoubleTapSlop(), dm.heightPixels);
+        }
+        int n = e.getPointerCount();
+        int[] ids = new int[n];
+        float[] xs = new float[n], ys = new float[n];
+        for (int i = 0; i < n; i++) { ids[i] = e.getPointerId(i); xs[i] = e.getX(i); ys[i] = e.getY(i); }
+        fingers.event(e.getActionMasked(), e.getEventTime(), e.getPointerId(e.getActionIndex()), n, ids, xs, ys);
+        waitForFingers();
+    }
+
+    private void tickFingers() {
+        fingers.tick(SystemClock.uptimeMillis());
+        waitForFingers();
+    }
+
+    private void waitForFingers() {
+        main.removeCallbacks(fingersTick);
+        long at = fingers.deadline();
+        // After a busy moment, events that already wait are read before the time is up.
+        if (at >= 0) main.postAtTime(() -> { if (fingers.deadline() == at) main.post(fingersTick); }, at);
+    }
+
+    private final Fingers fingers = new Fingers(new Fingers.Out() {
+        /** Android refuses a request that comes too late, when the touch has just ended. */
+        private void ask(Runnable request) {
+            try { if (fingerSource != null) request.run(); } catch (IllegalStateException e) { Log.w(TAG, "touch", e); }
+        }
+        @Override public void explore() {
+            if (exploreAt == null) exploreAt = new android.graphics.PointF(fingers.x(), fingers.y());
+            ask(() -> fingerSource.requestTouchExploration());
+        }
+        @Override public void gesture(String key) {
+            gestureInProgress = true;
+            tapTracker.onMoved();   // a swipe never interrupts speech by itself
+            handleGesture(key);
+        }
+        @Override public void click() { ask(() -> fingerSource.performClick()); }
+        @Override public void longClick() { ask(() -> fingerSource.performLongClickAndStartDrag()); }
+        @Override public void splitTap() { pressUnderFinger(); }
+        @Override public void drag(int finger) { ask(() -> fingerSource.requestDragging(finger)); }
+        @Override public void passThrough() { ask(() -> fingerSource.requestDelegating()); }
+    });
+
+    /** A split tap: one finger rests on an item and another one taps. */
+    private void pressUnderFinger() {
+        // The keyboard typed the key when exploring ended: lifting the finger must not type it again.
+        if (lastHoverIme && Prefs.liftToType(this)) { lastHover = null; return; }
+        if (navigator == null) return;
+        if (lastHover != null ? !navigator.equals(lastHover) : hoverSpoken || !touchedAgain()) return;
+        interruptForTap();
+        activate();
+    }
+
+    /** Chrome does not report a touch on the item it reported last, only one on the page. */
+    private boolean touchedAgain() {
+        if (exploreAt == null || !Nodes.isWeb(navigator) || !navigator.refresh()) return false;
+        android.graphics.Rect r = new android.graphics.Rect();
+        navigator.getBoundsInScreen(r);
+        return r.contains((int) exploreAt.x, (int) exploreAt.y);
     }
 
     /** The screen was handed to a sleeping app when touch was last set up. */
@@ -2994,10 +3098,15 @@ public class NvidiatorService extends AccessibilityService {
     }
 
     private boolean handleGesture(int id) {
+        String key = gestureKey(id);
+        return key != null && handleGesture(key);
+    }
+
+    private boolean handleGesture(String key) {
         // Four swipes up within three seconds hard reboot the Python core. This used to live in
         // onGesture(int), which Android 11 and newer never call, so on those versions the swipe
         // did nothing while 4fingerSwipeUp was also bound to "top".
-        if (id == GESTURE_4_FINGER_SWIPE_UP && restartGesture.swipe(SystemClock.uptimeMillis())) {
+        if ("4fingerSwipeUp".equals(key) && restartGesture.swipe(SystemClock.uptimeMillis())) {
             Sounds.play("exit");
             speakDirect("Hard rebooting Nvidiator", true);
             main.postDelayed(() -> {
@@ -3005,8 +3114,6 @@ public class NvidiatorService extends AccessibilityService {
             }, 350);
             return true;
         }
-        String key = gestureKey(id);
-        if (key == null) return false;
         if (sayAllActive && !"swipeDownRight".equals(key)) stopSayAll();
         // Add-on scripts bound to this gesture run first, like NVDA's global plugins.
         Addons.GestureResult ar = Addons.gesture(Addons.tsIdentifier(key), GestureMap.gestureName(key));

@@ -48,7 +48,8 @@ check("toasts and notifications are gated in one place",
       "public static boolean shouldSpeak(boolean isToast, boolean notificationsEnabled)" in speech, True)
 
 check("the service names the app from the event's package",
-      "appLabel(e.getPackageName())" in service, True)
+      "appLabel(e.getPackageName().toString())" in service, True)
+check("and handles an event with no package", "e.getPackageName() == null" in service, True)
 check("and speaks through the rule", "NotificationSpeech.announce(app, t)" in service, True)
 check("it no longer speaks the bare event text",
       "else if (Prefs.notifications(this)) speak(t, false);" in service, False)

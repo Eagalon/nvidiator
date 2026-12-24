@@ -51,15 +51,22 @@ echo "Installed: the package manager lists $PKG."
 # which is why this has to be in place before the first launch.
 CI_INSTALL_ID="${CI_INSTALL_ID:-c1c1c1c1-0000-4000-8000-000000000001}"
 PREFS=/data/user_de/0/$PKG/shared_prefs/nvidiator.xml
-adb shell run-as "$PKG" sh -c "mkdir -p /data/user_de/0/$PKG/shared_prefs && cat > $PREFS" <<XML
+# Written with tee rather than "sh -c 'cat > file'": adb hands the device one command string, and
+# the quotes in the second form were eaten by the device's shell, which then tried to run mkdir
+# with no arguments. tee takes the file from stdin and needs no quoting at all.
+set +e
+adb shell run-as "$PKG" mkdir -p "/data/user_de/0/$PKG/shared_prefs"
+adb shell run-as "$PKG" tee "$PREFS" >/dev/null <<XML
 <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
 <map>
     <string name="installId">$CI_INSTALL_ID</string>
 </map>
 XML
+set -e
 SEEDED=$(adb shell run-as "$PKG" cat "$PREFS" 2>/dev/null | tr -d '\r' | grep -o "$CI_INSTALL_ID" | head -1)
 if [ "$SEEDED" != "$CI_INSTALL_ID" ]; then
 	echo "::error::could not give the CI run a fixed install id: the app would register a new device on every run"
+	adb shell run-as "$PKG" ls -l "/data/user_de/0/$PKG/shared_prefs" 2>&1 | head -5 || true
 	exit 1
 fi
 echo "The CI install id is in place, so every run is the same device at the tracker."

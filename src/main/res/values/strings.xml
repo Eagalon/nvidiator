@@ -9,7 +9,7 @@
 -->
 <resources>
     <string name="app_name">Nvidiator</string>
-    <string name="app_version_label">0.2.1 build 8 pre-release</string>
+    <string name="app_version_label">0.2.1 build 8</string>
     <string name="service_label">Nvidiator (Android port)</string>
     <string name="service_summary">Unofficial screen reader with NVDA\'s sounds, wording and Python console</string>
     <string name="service_description">Nvidiator is an unofficial screen reader that brings NVDA\'s sounds, wording, translations and Python console to Android. It is not made or endorsed by NV Access.\n\nBefore you turn it on: the accessibility shortcut (hold both volume keys) still works while Nvidiator is on, so you can always turn TalkBack back on. If no speech starts within 15 seconds, Nvidiator turns itself off.\n\nNvidiator can read everything on the screen and perform actions for you, like any screen reader.</string>
@@ -547,7 +547,7 @@
     <string name="set_usage_hints">Report usage hints (off by default)</string>
     <string name="set_speak_before_reader">Speak this screen before the reader is on</string>
     <string name="startup_speak_status">Nvidiator is not reading the screen yet.</string>
-    <string name="startup_speak_action">Open Accessibility settings to turn it on. The Tutorial button explains the gestures.</string>
+    <string name="startup_speak_action">Turn it on in Android Settings, Accessibility. Once it is reading, the Tutorial button on this screen explains the gestures.</string>
     <string name="set_rate_boost">Speak faster (rate boost)</string>
     <string name="set_capitals_heading">Capital letters</string>
     <string name="set_say_cap">Say "cap" before capital letters</string>

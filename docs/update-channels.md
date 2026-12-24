@@ -24,6 +24,11 @@ MAJOR.MINOR.PATCH[-CHANNEL.N][+build.N]
 
 No prerelease part means **stable**. The marker decides the channel:
 
+The label the app announces, `app_version_label` in `strings.xml`, is the version and the build
+number only ("0.2.1 build 8"). It does not say "pre-release": whether a build is a pre-release
+is decided by the release flag and the tag, and a label that repeats it goes stale the moment a
+build is published differently from the way it was expected to be.
+
 | Marker | Channel | Who follows it |
 | --- | --- | --- |
 | none | stable | stable, pre-release, beta, dev |

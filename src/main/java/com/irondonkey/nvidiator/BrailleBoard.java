@@ -58,9 +58,12 @@ public class BrailleBoard extends View {
 
     @Override protected void onDraw(Canvas c) {
         super.onDraw(c);
-        String[] labels = {"1", "4", getString(R.string.braille_key_space),
-            "2", "5", getString(R.string.braille_key_delete),
-            "3", "6", getString(R.string.braille_key_enter)};
+        // The labels follow the key indices: dots 1, 2 and 3 down the left column, 4, 5 and 6
+        // down the middle, space, delete and enter down the right. Written column by column to
+        // match BrailleLayout.rects, which places each key by its column and row.
+        String[] labels = {"1", "2", "3",
+            "4", "5", "6", getString(R.string.braille_key_space),
+            getString(R.string.braille_key_delete), getString(R.string.braille_key_enter)};
         for (int i = 0; i < KEYS; i++) {
             RectF r = rects[i];
             fill.setColor(pressed[i] ? 0xFF3A6EA5 : 0xFF202020);

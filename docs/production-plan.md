@@ -36,6 +36,11 @@ Two decisions from him and one study changed this document. What moved:
   the installed version, with the scheme written down in `update-channels.md`, and Report a bug /
   Send feedback filing to the project's tracker bot. 0.12 still holds: a rebuild is build
   metadata, not a new version, and the label follows it.
+- **A person can follow their own report from inside the app.** The app registers the installation
+  once, files reports with that phone's own token, and reads back its tickets - status, thread, and
+  a reply box while the ticket is open. The token is what makes a ticket this phone's, and it is
+  also what closes the forged-report hole the shared key left open: see `my-reports.md` and the
+  tracker's `docs/device-api.md`, which is the contract.
 
 ---
 

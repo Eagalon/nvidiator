@@ -3,6 +3,9 @@
 // has something to quote when they follow it up. A bug report carries what the app knows about
 // itself (version, build, Android version, device, the screen it was opened from); feedback
 // carries the person's own words and nothing else.
+// The report is filed with this phone's device token when it has one, so it turns up in My
+// reports; without one it is still filed through the shared key, unattributed, because a report
+// the person could not send is worse than one the tracker cannot attribute.
 // Not affiliated with or endorsed by NV Access. Licensed under the GNU GPL version 2.
 package com.irondonkey.nvidiator;
 
@@ -24,6 +27,9 @@ import org.json.JSONObject;
 public class ReportActivity extends Activity {
     static final String EXTRA_KIND = "kind";
     static final String EXTRA_SCREEN = "screen";
+    /** A report started from a ticket that closed under the person, carrying their typed words. */
+    static final String EXTRA_SUBJECT = "subject";
+    static final String EXTRA_BODY = "body";
 
     private static final String TAG = "NvidiatorReport";
 
@@ -32,6 +38,10 @@ public class ReportActivity extends Activity {
     private EditText subject, body, name;
     private TextView status;
     private Button send;
+    /** The idempotency key of the report in the box, so pressing Send again after a failure is a
+     *  retry of the same report rather than a second ticket. */
+    private String pendingKey = "";
+    private String pendingFor = "";
 
     @Override
     protected void onCreate(Bundle b) {
@@ -53,6 +63,13 @@ public class ReportActivity extends Activity {
         status = Ui.text(this, col, "");
         send = Ui.button(this, col, getString(R.string.report_send), v -> sendNow());
         Ui.button(this, col, getString(R.string.report_cancel), v -> finish());
+
+        // A new report can start with words already in it: that is how a reply typed into a ticket
+        // that closed becomes a report instead of being retyped.
+        String preSubject = getIntent().getStringExtra(EXTRA_SUBJECT);
+        String preBody = getIntent().getStringExtra(EXTRA_BODY);
+        if (preSubject != null && !preSubject.trim().isEmpty()) subject.setText(preSubject);
+        if (preBody != null && !preBody.trim().isEmpty()) body.setText(preBody);
 
         if (BuildConfig.DEBUG && getIntent().getBooleanExtra("autosend", false)) {
             // A debug build can file a report straight from an intent, with no typing, so the
@@ -126,12 +143,48 @@ public class ReportActivity extends Activity {
         final boolean bug = "bug".equals(kind);
         final String ctx = bug ? context().toString() : "";
         final String reporter = name.getText().toString().trim();
+        final String idem = idempotencyKey(kind, subj, text);
         new Thread(() -> {
             NvdaPy.ensure(this);
-            String answer = PyNet.call("nvidiator.reportClient", "submitJson",
-                    BuildConfig.INGEST_ENDPOINT, BuildConfig.INGEST_KEY, kind, subj, text, reporter, ctx);
+            String answer = file(subj, text, reporter, ctx, idem);
             runOnUiThread(() -> done(answer));
         }).start();
+    }
+
+    /** The key for this report, kept while the content is unchanged so a second Send is a retry. */
+    private String idempotencyKey(String kind, String subj, String text) {
+        String signature = kind + "\n" + subj + "\n" + text;
+        if (!signature.equals(pendingFor) || pendingKey.isEmpty()) {
+            pendingFor = signature;
+            pendingKey = java.util.UUID.randomUUID().toString();
+        }
+        return pendingKey;
+    }
+
+    /** Files the report with this phone's token, and once more with a fresh one if the door says
+     *  the token is not recognised. With no token at all it is still filed, unattributed. */
+    private String file(String subj, String text, String reporter, String ctx, String idem) {
+        String token = DeviceToken.ensure(this);
+        String answer = PyNet.call("nvidiator.reportClient", "submitJson",
+                BuildConfig.INGEST_ENDPOINT, BuildConfig.INGEST_KEY, kind, subj, text, reporter, ctx,
+                token, idem);
+        JSONObject o;
+        try {
+            o = new JSONObject(answer == null ? "{}" : answer);
+        } catch (Exception e) {
+            o = new JSONObject();
+        }
+        if (o.optBoolean("register", false)) {
+            // The token was refused: register again and file the same report once more. The
+            // idempotency key is the same, so the door cannot turn the retry into a second ticket.
+            String fresh = DeviceToken.register(this);
+            if (!fresh.isEmpty()) {
+                answer = PyNet.call("nvidiator.reportClient", "submitJson",
+                        BuildConfig.INGEST_ENDPOINT, BuildConfig.INGEST_KEY, kind, subj, text, reporter, ctx,
+                        fresh, idem);
+            }
+        }
+        return answer;
     }
 
     /** The last outcome, for a device test: the app's own directory, readable with run-as. */
@@ -159,10 +212,16 @@ public class ReportActivity extends Activity {
             // really reached the tracker, not just that the screen said so.
             Log.i(TAG, "REPORT-REF: " + ref + " kind=" + kind);
             writeOutcome("REF=" + ref + " kind=" + kind);
+            // Remembered so the list can tell "nothing filed yet" from a token that went away.
+            DeviceToken.noteFiled(this, ref);
             new AlertDialog.Builder(this)
                     .setTitle(getString(R.string.report_filed_title))
                     .setMessage(message)
                     .setPositiveButton(android.R.string.ok, (d, w) -> finish())
+                    .setNeutralButton(getString(R.string.report_see_mine), (d, w) -> {
+                        startActivity(new android.content.Intent(this, ReportsActivity.class));
+                        finish();
+                    })
                     .setCancelable(false)
                     .show();
             return;

@@ -47,6 +47,10 @@ check("symbols all", bridge.processSymbols("a.b", 300), "a dot b")
 check("symbols none", bridge.processSymbols("Hello, world!", 0), "Hello, world!")
 check("char dot", bridge.speakCharacter("."), "dot")
 check("char cap", bridge.speakCharacter("A"), "cap A")
+# The typed-character echo asks for the character without the "cap" word, because the "Say cap
+# before capitals" setting adds that word in Java; asking for both said "cap cap A".
+check("char cap left to the setting when typing", bridge.speakCharacter("A", capitals=False), "A")
+check("a typed symbol is still its name", bridge.speakCharacter(".", capitals=False), "dot")
 check("char space", bridge.speakCharacter(" "), "space")
 check("phonetic", bridge.characterDescription("a"), "Alfa")
 m = json.loads(bridge.messages())

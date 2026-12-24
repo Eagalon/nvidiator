@@ -229,6 +229,8 @@ NVDA's `characterDescriptions.dic`, the spelling commands, delayed character des
 **Done when:** spelling a word with mixed case and punctuation in German and in Chinese produces what NVDA produces, verified by a speaker.
 **Size:** M.
 
+**Typed capitals, 24 December 2026.** The typed-character echo asked the Python side for NVDA's spelling wording, which is "cap A", and `Speech.speakCharacter` then added the "Say cap before capitals" prefix on top of it: with the setting on a typed capital was spoken as "cap cap A", and with it off the setting did nothing and every capital was still spoken with "cap". The echo now asks for the character without that word (`NvdaPy.spokenCharacter`), so the setting decides it once; spelling and reading the character at the caret keep NVDA's wording. What a phone says is unverified: that needs a device and an ear.
+
 ### 2.7 Numbers, dates, times, currency, units
 Android formats these with the phone's locale; NVDA formats them with its own rules. Where they disagree (digit grouping, decimal separators, 12/24 hour, RTL numerals), that is a decision, not an accident.
 

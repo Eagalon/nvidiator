@@ -52,10 +52,18 @@ adb shell am start -W -n \
 	--es body "Filed by the CI emulator from an installed debug build, to prove the path from the app to the tracker." \
 	--ez autosend true
 
+PKG=com.irondonkey.nvidiator.sidebyside
+OUTCOME=""
 REF=""
 i=0
 while [ "$i" -lt 60 ]; do
-	REF=$(adb logcat -d -s NvidiatorReport | grep -o 'REPORT-REF: [A-Z-]*[0-9]*' | head -1 || true)
+	# The app writes its outcome to a file as well as the log, so this does not depend on logcat.
+	OUTCOME=$(adb shell run-as "$PKG" cat files/last-report.txt 2>/dev/null | tr -d '\r' | head -1 || true)
+	if [ -z "$OUTCOME" ]; then
+		REF=$(adb logcat -d | grep -o 'REPORT-REF: [A-Z-]*[0-9]*' | head -1 || true)
+	else
+		REF=$(echo "$OUTCOME" | grep -o 'REF=[A-Z-]*[0-9]*' | head -1 || true)
+	fi
 	if [ -n "$REF" ]; then
 		break
 	fi
@@ -64,10 +72,11 @@ while [ "$i" -lt 60 ]; do
 done
 
 if [ -z "$REF" ]; then
-	echo "The report screen's own log:"
-	adb logcat -d -s NvidiatorReport || true
+	echo "What the app wrote: [${OUTCOME}]"
+	echo "Lines from the app in the whole log:"
+	adb logcat -d | grep -i -E 'nvidiator|trampoline' | tail -40 || true
 	echo "Anything that crashed:"
-	adb logcat -d -s AndroidRuntime:E || true
+	adb logcat -d | grep -A5 'FATAL EXCEPTION' | tail -30 || true
 	echo "::error::no report reference came back: the installed app did not file a report"
 	exit 1
 fi

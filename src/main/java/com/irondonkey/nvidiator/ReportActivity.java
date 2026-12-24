@@ -134,6 +134,15 @@ public class ReportActivity extends Activity {
         }).start();
     }
 
+    /** The last outcome, for a device test: the app's own directory, readable with run-as. */
+    private void writeOutcome(String line) {
+        try (java.io.FileOutputStream f = new java.io.FileOutputStream(
+                new java.io.File(getFilesDir(), "last-report.txt"))) {
+            f.write((line + "\n").getBytes("UTF-8"));
+        } catch (Exception ignored) {
+        }
+    }
+
     private void done(String answer) {
         send.setEnabled(true);
         JSONObject o;
@@ -149,6 +158,7 @@ public class ReportActivity extends Activity {
             // The marker line is what a device test reads back from the log to prove a report
             // really reached the tracker, not just that the screen said so.
             Log.i(TAG, "REPORT-REF: " + ref + " kind=" + kind);
+            writeOutcome("REF=" + ref + " kind=" + kind);
             new AlertDialog.Builder(this)
                     .setTitle(getString(R.string.report_filed_title))
                     .setMessage(message)
@@ -162,6 +172,7 @@ public class ReportActivity extends Activity {
         // A failed report leaves a line too: a device test that only sees silence cannot tell a
         // slow start from a refusal.
         Log.i(TAG, "REPORT-FAILED: " + error);
+        writeOutcome("ERROR=" + error);
         new AlertDialog.Builder(this)
                 .setTitle(getString(R.string.report_failed_title))
                 .setMessage(error)

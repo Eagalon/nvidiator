@@ -419,7 +419,20 @@ jobs:
           disable-animations: true
           script: |
             set -e
-            APK=$(ls apks/*x86_64*.apk | head -1)
+            adb wait-for-device
+            # The emulator is up when the framework says it finished booting.
+            for i in $(seq 1 60); do
+              [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
+              sleep 5
+            done
+            echo "Downloaded artifacts:"
+            find apks -type f | sort
+            # The APK for this emulator: its own ABI, else the universal one, else whatever is
+            # there. The build names them nvidiator-<flavour>-<abi>-<type>[-DEBUG-SIGNED...].apk.
+            APK=$(find apks -type f -name '*x86_64*.apk' | head -1)
+            [ -n "$APK" ] || APK=$(find apks -type f -name '*universal*.apk' | head -1)
+            [ -n "$APK" ] || APK=$(find apks -type f -name '*.apk' | head -1)
+            [ -n "$APK" ] || { echo "::error::no APK in the downloaded artifact"; exit 1; }
             echo "Installing $APK"
             adb install -r "$APK"
             adb shell pm list packages | grep -q com.irondonkey.nvidiator.sidebyside \

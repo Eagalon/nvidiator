@@ -8,6 +8,13 @@ import java.util.List;
 final class StopLogic {
 	private StopLogic() {}
 
+	/** The words in a view's id: "app:id/btnCloseDialog" is "btn close dialog". */
+	static String nameFromId(String id) {
+		if (id == null || id.contains("obfuscated")) return "";   // Google's apps hide theirs
+		return id.substring(id.lastIndexOf('/') + 1).replaceAll("([a-z])([A-Z])", "$1 $2")
+				.replaceAll("[^\\p{L}\\p{N}]+", " ").trim().toLowerCase(java.util.Locale.ROOT);
+	}
+
 	/** An item's name. A state or a tooltip names it only when nothing else does: a Settings row
 	 *  keeps its title in its children, and "Selected" must not replace it. */
 	static String pickName(String own, String supplemental, String descendants, String extra) {

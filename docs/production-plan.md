@@ -173,6 +173,14 @@ item at once: on the same tablet, stopping the engine only when the next item wa
 190 ms to every touch and swipe made while it was still speaking.
 **Size:** M.
 
+### 0.15 Buttons without a name
+Reported from Plex: its "Can't Reach Server" screen could not be left. Its Retry and Close buttons hide
+their text from screen readers, and a button without a name was skipped by swipes and by touch.
+**Done when:** a button that has no name but has an id is reached, and says the words in its id.
+**Status:** done. `tests/java` covers the words. Reaching the button needs a device: its test would show
+two clickable views without text, one with an id, and swipe to it.
+**Size:** S.
+
 ## Phase 1: make the tests a test suite
 
 Phase 0 makes the suite honest. This phase makes it capable, because speech correctness and reliability both need machinery that does not exist: a way to capture what the app says, a way to drive the Java half, and a way to run the whole thing in CI.

@@ -83,6 +83,10 @@ public class DecisionTests {
 	}
 
 	private static void stopLogic() {
+		check("a button named by its id", StopLogic.nameFromId("player-error-close-button"), "player error close button");
+		check("an id in camel case", StopLogic.nameFromId("com.example:id/btnCloseDialog_2"), "btn close dialog 2");
+		check("an id that says nothing", StopLogic.nameFromId("com.example:id/0_resource_name_obfuscated"), "");
+		check("no id", StopLogic.nameFromId(null), "");
 		check("a row's state does not replace its title", StopLogic.pickName("", "", "Accessibility, Vision", "Selected"), "Accessibility, Vision");
 		check("a state names an item with nothing else", StopLogic.pickName("", "", "", "Selected"), "Selected");
 		check("a form field's label", StopLogic.pickName("", "Subscribe", "", ""), "Subscribe");

@@ -117,6 +117,10 @@ The welcome dialog can be opened again at any time from the menu, Help, **Welcom
 - **Double tap** anywhere. It activates the last item you heard.
 - **Swipe right** for the next item, **swipe left** for the previous one.
 - **Two-finger tap** stops speech (Android 11 and newer).
+- **Putting a finger down** stops speech at once, before Android works out what the gesture is.
+  That is on by default, and Settings, Speech has **Stop speech when a finger lands, and with a
+  double tap** to turn it off, which is worth doing if a resting finger keeps cutting a sentence
+  short.
 
 Then the menu: **swipe down then right**, or **three-finger tap**, or **two-finger double tap**.
 The first of those is a one-finger gesture and works on every Android version. If you ever lose the

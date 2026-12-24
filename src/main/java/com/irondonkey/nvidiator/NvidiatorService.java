@@ -3239,7 +3239,11 @@ public class NvidiatorService extends AccessibilityService {
             return false;
         }
         String browse = browseCommand(code);
-        if (browse != null && FlowLogic.browseKey(ev.isCtrlPressed() || ev.isAltPressed() || ev.isMetaPressed() || ev.isShiftPressed(),
+        // Quick navigation off means the person does not want keys taken from the app they are in,
+        // and that has to cover these four as well: they were read before the quickNav check below
+        // and quietly ignored the setting.
+        if (browse != null && Prefs.quickNav(this)
+                && FlowLogic.browseKey(ev.isCtrlPressed() || ev.isAltPressed() || ev.isMetaPressed() || ev.isShiftPressed(),
                 navigator != null && Nodes.isWeb(navigator), passThrough, isEditableFocused())) {
             if (down && ev.getRepeatCount() == 0) main.post(() -> run(browse));
             return true;

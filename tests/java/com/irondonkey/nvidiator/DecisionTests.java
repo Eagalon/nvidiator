@@ -34,6 +34,7 @@ public class DecisionTests {
 		inboxPolicy();
 		gestureAvailability();
 		gestureGroups();
+		gestureCommands();
 		gestureReset();
 		keyMap();
 		brailleKeyboard();
@@ -44,6 +45,7 @@ public class DecisionTests {
 		sleepList();
 		voiceFallback();
 		tickWord();
+		cellPosition();
 		historyTrim();
 		pendingSpeech();
 		directBootVoice();
@@ -70,6 +72,25 @@ public class DecisionTests {
 		check("no command is in two groups", dupes, 0);
 		check("none has no group", GestureMap.groupOf(GestureMap.NONE), null);
 		check("the menu is under menus", GestureMap.groupOf("menu"), "menus");
+	}
+
+	private static void gestureCommands() {
+		// Six commands the service already ran were missing from this list, so no touch gesture
+		// could be given to them: object navigation in its four directions (the numpad and
+		// NVDA+shift+arrow keys ran them, Input gestures did not), focus mode, which a phone with
+		// no keyboard could therefore not reach at all, and gaming mode.
+		GestureMap.apiLevel = 30;
+		for (String c : new String[]{"objNext", "objPrevious", "objParent", "objChild", "passThrough", "addGame"}) {
+			check(c + " is a command", GestureMap.isCommand(c), true);
+			check(c + " has a group", GestureMap.groupOf(c) != null, true);
+		}
+		check("object navigation is under navigation", GestureMap.groupOf("objNext"), "navigation");
+		check("focus mode is under reading", GestureMap.groupOf("passThrough"), "reading");
+		check("gaming mode is under system", GestureMap.groupOf("addGame"), "system");
+		Map<String, String> ov = new LinkedHashMap<>();
+		GestureMap.assign(ov, "3fingerDoubleTap", "passThrough");
+		check("focus mode takes a touch gesture",
+			GestureMap.gesturesFor("passThrough", ov), java.util.Collections.singletonList("3fingerDoubleTap"));
 	}
 
 	private static void gestureReset() {
@@ -364,6 +385,16 @@ public class DecisionTests {
 		check("a letter that is not a digit ends it",
 			BrailleCells.toText(new int[]{BrailleCells.NUMBER_SIGN, 0x05}), "k");
 		check("punctuation is mapped", BrailleCells.toText(new int[]{0x02, 0x04}), ",'");
+		// Every mark a 6-dot keyboard has, at the cell English braille gives it. Four of them used
+		// to sit on cells no standard uses, so pressing the real cell for an exclamation mark, a
+		// hyphen, a slash or an equals sign typed nothing at all.
+		check("hyphen is dots 3-6", BrailleCells.toText(new int[]{0x24}), "-");
+		check("slash is dots 3-4", BrailleCells.toText(new int[]{0x0C}), "/");
+		check("equals is dots 2-3-5-6", BrailleCells.toText(new int[]{0x36}), "=");
+		check("exclamation is dots 2-3-5", BrailleCells.toText(new int[]{0x16}), "!");
+		check("the whole punctuation row reads back",
+			BrailleCells.toText(new int[]{0x02, 0x06, 0x12, 0x32, 0x26, 0x16, 0x24, 0x04, 0x10, 0x0C, 0x36}),
+			",;:.?!-'\"/=");
 		check("an unknown cell adds nothing rather than guessing",
 			BrailleCells.toText(new int[]{0x3F}), "");
 		check("speech for a letter", BrailleCells.spokenFor(0x01), "a");
@@ -506,6 +537,19 @@ public class DecisionTests {
 		// A description that names the status among other words is not a tick either: a missing
 		// word is quieter than a wrong one.
 		check("a sentence about delivery is not a tick", TickWord.from("Message delivered"), "");
+	}
+
+	private static void cellPosition() {
+		// A table cell says where it is: "row 2 column 3". Nodes.toJson sent a position only for a
+		// collection with one row or one column, so a real table sent none and a cell was announced
+		// with no idea where it was.
+		check("a cell in a 3 by 3 table", java.util.Arrays.toString(CellPosition.forCell(3, 3, 1, 2)), "[2, 3]");
+		check("the first cell", java.util.Arrays.toString(CellPosition.forCell(2, 2, 0, 0)), "[1, 1]");
+		check("a list is not a table", CellPosition.forCell(7, 1, 4, 0), null);
+		check("nor is a row", CellPosition.forCell(1, 5, 0, 3), null);
+		check("an unknown size says nothing", CellPosition.forCell(-1, -1, 0, 0), null);
+		check("an unknown index says nothing", CellPosition.forCell(3, 3, -1, 1), null);
+		check("an index outside the table says nothing", CellPosition.forCell(3, 3, 3, 0), null);
 	}
 
 	static void historyTrim() {

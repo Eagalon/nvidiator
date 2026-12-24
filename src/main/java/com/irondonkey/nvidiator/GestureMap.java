@@ -55,13 +55,14 @@ public final class GestureMap {
 
     /** Every command a gesture can run, in the order Input gestures offers them. */
     public static final String[] COMMANDS = {
-            "next", "previous", "up", "down", "activate", "nodeActions", "current", "focus", "title", "readWindow",
+            "next", "previous", "up", "down", "objNext", "objPrevious", "objParent", "objChild",
+            "activate", "nodeActions", "current", "focus", "title", "readWindow",
             "sayAll", "stop", "nextWord", "previousWord", "spell", "clipboard", "copyLastPhrase", "historyPrevious", "historyNext", "sleepMode", "touchMode", "ringNext", "ringPrevious",
             "ringUp", "ringDown", "clearEdit", "paste", "copy", "cut", "selectAll", "scrollForward",
             "scrollBackward", "autoScroll", "tapInterrupt", "menu", "settings", "inputGestures", "addonStore",
-            "console", "speechViewer", "speechMode", "symbolLevel", "typedChars", "typedWords", "sayCap",
+            "console", "speechViewer", "speechMode", "passThrough", "symbolLevel", "typedChars", "typedWords", "sayCap",
             "time", "date", "fasterSpeech", "slowerSpeech", "battery", "healthScan", "inputHelp", "back", "home", "recents", "notifications", "quickSettings",
-            "top", "bottom", "focusNavBar", "focusStatusBar", "quit", NONE,
+            "top", "bottom", "focusNavBar", "focusStatusBar", "addGame", "quit", NONE,
     };
 
     /** Nvidiator's own bindings, before the user changes anything. */
@@ -169,12 +170,15 @@ public final class GestureMap {
         if (command == null || NONE.equals(command)) return null;
         switch (command) {
             case "next": case "previous": case "up": case "down": case "current": case "focus":
+            case "objNext": case "objPrevious": case "objParent": case "objChild":
             case "top": case "bottom": case "scrollForward": case "scrollBackward": case "autoScroll":
             case "focusNavBar": case "focusStatusBar": case "nodeActions": case "activate":
             case "title": case "readWindow":
                 return "navigation";
+            // Focus mode changes how the page is read, not where the navigator is, so it sits
+            // with the reading commands rather than with the movement ones.
             case "sayAll": case "stop": case "nextWord": case "previousWord": case "spell":
-            case "historyPrevious": case "historyNext":
+            case "historyPrevious": case "historyNext": case "passThrough":
                 return "reading";
             case "speechMode": case "ringNext": case "ringPrevious": case "ringUp": case "ringDown":
             case "fasterSpeech": case "slowerSpeech": case "speechViewer": case "symbolLevel":
@@ -185,7 +189,7 @@ public final class GestureMap {
                 return "editing";
             case "back": case "home": case "recents": case "notifications": case "quickSettings":
             case "battery": case "time": case "date": case "quit": case "sleepMode":
-            case "touchMode": case "tapInterrupt": case "inputHelp":
+            case "touchMode": case "tapInterrupt": case "inputHelp": case "addGame":
                 return "system";
             case "menu": case "settings": case "inputGestures": case "console": case "addonStore":
             case "healthScan":

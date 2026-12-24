@@ -29,6 +29,7 @@ java "$HERE/Compile.java" "$OUT" \
 	"$SRC/SleepList.java" \
 	"$SRC/VoiceFallback.java" \
 	"$SRC/TickWord.java" \
+	"$SRC/CellPosition.java" \
 	"$SRC/HistoryTrim.java" \
 	"$SRC/PendingSpeech.java" \
 	"$HERE/com/irondonkey/nvidiator/DecisionTests.java"

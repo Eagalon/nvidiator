@@ -9,7 +9,7 @@
 -->
 <resources>
     <string name="app_name">Nvidiator</string>
-    <string name="app_version_label">0.2.1 build 3 pre-release</string>
+    <string name="app_version_label">0.2.1 build 4 pre-release</string>
     <string name="service_label">Nvidiator (Android port)</string>
     <string name="service_summary">Unofficial screen reader with Nvidiator\'s sounds, wording and Python console</string>
     <string name="service_description">Nvidiator is an unofficial screen reader that brings Nvidiator\'s sounds, wording, translations and Python console to Android. It is not made or endorsed by NV Access.\n\nBefore you turn it on: the accessibility shortcut (hold both volume keys) still works while Nvidiator is on, so you can always turn TalkBack back on. If no speech starts within 15 seconds, Nvidiator turns itself off.\n\nNvidiator can read everything on the screen and perform actions for you, like any screen reader.</string>
@@ -36,6 +36,10 @@
     <string name="no_children">no objects inside</string>
     <string name="no_next_fmt">no next %1$s</string>
     <string name="no_previous_fmt">no previous %1$s</string>
+    <!-- Single-letter navigation names what it could not find. Most kinds are named by NVDA\'s own
+         role ("no next button"), but a form field is not one of NVDA\'s roles, and falling through
+         to the role name for it said "no next unknown". -->
+    <string name="qn_form_field">form field</string>
     <string name="ring_rate">Rate</string>
     <string name="ring_pitch">Pitch</string>
     <string name="ring_volume">Volume</string>
@@ -46,6 +50,14 @@
     <string name="cmd_previous">Moves to the previous object in a flattened view of the object navigation hierarchy. In text mode, moves to the previous character.</string>
     <string name="cmd_up">Moves the navigator object to the object containing it. In text mode, moves to the previous line.</string>
     <string name="cmd_down">Moves the navigator object to the first object inside it. In text mode, moves to the next line.</string>
+    <!-- Object navigation: the same moves as next, previous, up and down, but always in the object
+         hierarchy, which is what NVDA\'s numpad and NVDA+shift+arrow keys do whatever the touch mode
+         is. These four commands existed in the service but were not in the list Input gestures
+         walks, so no touch gesture could be given to them. -->
+    <string name="cmd_obj_next">Moves to the next object in a flat view of the object navigation hierarchy</string>
+    <string name="cmd_obj_previous">Moves to the previous object in a flat view of the object navigation hierarchy</string>
+    <string name="cmd_obj_parent">Moves the navigator object to the object containing it</string>
+    <string name="cmd_obj_child">Moves the navigator object to the first object inside it</string>
     <string name="cmd_next_word">Moves the review cursor to the next word of the current navigator object and speaks it</string>
     <string name="cmd_previous_word">Moves the review cursor to the previous word of the current navigator object and speaks it</string>
     <string name="cmd_menu">Shows the Nvidiator menu</string>
@@ -290,6 +302,8 @@
     <string name="hint_input_gestures">Change what each touch gesture does</string>
     <string name="hint_addon_store">Install Nvidiator-add-on-KEEPs from a file</string>
     <string name="addon_browse_online">Browse online add-ons (NV Access catalogue)</string>
+    <string name="addon_bundled">Add-ons inside the app, work without internet</string>
+    <string name="addon_help">Help</string>
     <string name="addon_partial">Some parts do nothing on Android: %1$s</string>
     <string name="online_title">Online add-ons</string>
     <string name="online_intro">This is NV Access\'s Add-on Store list, showing only the add-ons whose modules work on Android. Add-ons that need Windows components, braille drivers or synthesizers are left out. Only install add-ons from people you trust.</string>
@@ -484,6 +498,9 @@
     <string name="slider_hint">Slider. Drag to choose, lift to set.</string>
     <string name="slider_now_fmt">Slider. Drag to choose, lift to set. Now %1$s</string>
     <string name="slider_percent_fmt">%1$d percent</string>
+    <string name="slider_set_fmt">Set to %1$s</string>
+    <string name="slider_at_top">Already at the top</string>
+    <string name="slider_at_bottom">Already at the bottom</string>
     <string name="slider_cancelled">Cancelled</string>
     <string name="slider_cannot_drag">This slider cannot be set by dragging. Swipe up or down instead.</string>
     <string name="slider_rejected">The slider did not accept the value</string>
@@ -526,6 +543,7 @@
     <string name="cmd_faster">Makes speech faster</string>
     <string name="cmd_slower">Makes speech slower</string>
     <string name="speed_now">Speed %1$d</string>
+    <string name="set_usage_hints">Report usage hints (off by default)</string>
     <string name="set_rate_boost">Speak faster (rate boost)</string>
     <string name="set_capitals_heading">Capital letters</string>
     <string name="set_say_cap">Say "cap" before capital letters</string>

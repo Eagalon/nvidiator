@@ -98,6 +98,8 @@ Touch gestures were rebindable and keyboard commands were not; a gesture that al
 
 **Done when:** commands are grouped by what they do; a command can be reset alone or all at once; a conflict names the command it would displace and the user chooses; a command left with nothing says "unbound" instead of disappearing; keys are rebound in the same screen with the same rules; a gesture the phone cannot send is never offered, counted or accepted; and the NVDA menu always keeps a way in across both kinds of binding.
 **Status:** done on `dev`. `tests/test_gestures.py` checks the shape and `tests/java` checks the rules on a plain JVM (reset in both directions, conflict arithmetic, the menu check at each API level). Not run on a device.
+
+**Six commands that were not in the list, 24 December 2026.** The service ran object navigation in its four directions (the numpad and NVDA+shift+arrow keys), focus mode (NVDA+space) and gaming mode, but none of the six was in the table Input gestures walks, so no touch gesture could be given to any of them and a phone with no keyboard could not reach focus mode at all. They are listed now: the four object moves under navigation, focus mode under reading because it changes how the page is read rather than where the navigator is, gaming mode under system. The four object moves get NVDA's own numpad wording, because their existing label described the touch command that follows the touch mode.
 **Size:** S.
 
 ### 0.10 Install beside the original author's build
@@ -229,6 +231,8 @@ NVDA's `characterDescriptions.dic`, the spelling commands, delayed character des
 **Done when:** spelling a word with mixed case and punctuation in German and in Chinese produces what NVDA produces, verified by a speaker.
 **Size:** M.
 
+**Typed capitals, 24 December 2026.** The typed-character echo asked the Python side for NVDA's spelling wording, which is "cap A", and `Speech.speakCharacter` then added the "Say cap before capitals" prefix on top of it: with the setting on a typed capital was spoken as "cap cap A", and with it off the setting did nothing and every capital was still spoken with "cap". The echo now asks for the character without that word (`NvdaPy.spokenCharacter`), so the setting decides it once; spelling and reading the character at the caret keep NVDA's wording. What a phone says is unverified: that needs a device and an ear.
+
 ### 2.7 Numbers, dates, times, currency, units
 Android formats these with the phone's locale; NVDA formats them with its own rules. Where they disagree (digit grouping, decimal separators, 12/24 hour, RTL numerals), that is a decision, not an accident.
 
@@ -240,6 +244,10 @@ The rules that make an announcement sound like NVDA rather than like a list: nam
 
 **Done when:** a device walkthrough of Settings, Messages, Phone, Chrome and YouTube produces announcements he would accept as NVDA's, recorded in the corpus.
 **Size:** L.
+
+**A slider's value through the add-on API, 24 December 2026.** `androidApi._nodeToProps` reads a node for `api.getFocusObject()` and the Python console, and it put a range in under the key `value` while `androidRoles._rangeValue` reads `cur`. The number was therefore dropped and a slider came back as "Volume slider" with no value; a state description ("40 percent") was not read at all. Both now go in under the keys the speech reads, so the object an add-on sees says what the reader says.
+**Table coordinates, 24 December 2026.** A list reports "2 of 7" and a table reports "row 2 column 3", and `Nodes.toJson` sent a position only when the collection had one row or one column, which is a list. A real table therefore sent nothing and a cell was announced with no idea where it was. The rule now lives in `CellPosition`, so a cell in a table carries `rowNumber` and `columnNumber`, and `propertiesForNode` hands them to NVDA's own "row %s" and "column %s". Lists are unchanged. The JVM test covers the rule and a Python test covers the words; what a phone announces needs a device.
+**A form field in single-letter navigation, 24 December 2026.** Pressing F with nothing to find said "no next unknown": the message names the kind it looked for by NVDA's role, and a form field is not one of NVDA's roles, so it fell through to the role name for UNKNOWN. A form field now has words of its own, in `strings.xml` with the rest of the app's own strings, so the message reads "no next form field".
 
 ### 2.9 Keyboard echo and command keys
 Typed characters and words, `speakCommandKeys`, input help mode, the NVDA key on Insert and Caps Lock, single-letter navigation.
@@ -462,7 +470,7 @@ The order that pays off soonest: build liblouis with the NDK (the same shape of 
 
 **Status, December 2026:** the user has no braille display, so display output and BRLTTY are out of scope, and the plan is liblouis then the keyboard. liblouis 3.40.0 now builds for both ABIs with `tools/build_liblouis_android.sh` (the same shape as the eSpeak build: pinned release, SHA-256 checked, rebuilt in CI, never committed), its 273 tables ship as `src/main/assets/liblouis-tables.zip`, `NvidiatorService.ensureLouisTables` unpacks them, and `nvidiator/louis.py` translates text to cells and back through ctypes. `tests/test_braille_louis.py` pins the cells for a known string in grade 1, grade 2 and computer braille.
 
-The keyboard is now in, as an `InputMethodService` typing computer braille: `BrailleKeyboard` owns the chord, the word buffer and the translation boundary and has no Android in it, `BrailleCells` maps cells to characters including the number sign, `BrailleBoard` draws six dots plus space, delete and enter and tracks one finger per dot, and `BrailleImeService` turns the decisions into text, backspaces and speech. `tests/java/run.sh` covers the chord, the word boundary, delete and the failure path. Two things are unverified without a device: that touch exploration leaves the board alone with TalkBack on, and that ctypes loads liblouis on the phone. Contracted input through liblouis is the next piece, not started.
+The keyboard is now in, as an `InputMethodService` typing computer braille: `BrailleKeyboard` owns the chord, the word buffer and the translation boundary and has no Android in it, `BrailleCells` maps cells to characters including the number sign, `BrailleBoard` draws six dots plus space, delete and enter and tracks one finger per dot, and `BrailleImeService` turns the decisions into text, backspaces and speech. `tests/java/run.sh` covers the chord, the word boundary, delete and the failure path. The punctuation row follows English braille as of 24 December 2026: four marks had been left on cells no standard uses, so the cell for an exclamation mark, a hyphen, a slash or an equals sign typed nothing, and dot 6, the capital sign, typed a slash. Two things are unverified without a device: that touch exploration leaves the board alone with TalkBack on, and that ctypes loads liblouis on the phone. Contracted input through liblouis is the next piece, not started.
 
 **Done when:** a decision is recorded on scope, and whichever scope is chosen has a test that types a word on the on-screen keyboard and reads a line on a real display.
 **Size:** L for the first three pieces, XL for BRLTTY parity. Optional for a 1.0, not optional if braille users are the audience.
@@ -633,6 +641,8 @@ Settings labels, buttons, the recovery screen, the watchdog messages, the instal
 
 **Done when:** no hard-coded user-facing English in Java, and the app in German has no English left on any screen.
 **Size:** L.
+
+**Four labels and the slider's speech, 24 December 2026.** Four user-facing English strings were still in the Java rather than in `strings.xml`: the usage-hints setting label, the store's "add-ons inside the app" button and its "Help" button, and the slider's percentage, which was spoken as a hardcoded "percent" beside a translated one that already existed in the same screen. The slider's "Set to" prefix and its two end-of-slider messages went with them, so that whole announcement is one string set rather than half of one. `tests/test_own_strings.py` holds the four, and is in the CI list. The rest of 9.1 is still open: the recovery screen, the watchdog messages and `Nodes.fallbackDescribe` are English-hardcoded.
 
 ### 9.2 Reuse NVDA's translations where the string is the same
 A script that maps our keys to NVDA's existing msgids so a string that already exists in 73 languages does not get retranslated. Then a translation platform (Weblate or Crowdin, or plain `.po` in the repo with the same pipeline as NVDA's) for the genuinely new strings.

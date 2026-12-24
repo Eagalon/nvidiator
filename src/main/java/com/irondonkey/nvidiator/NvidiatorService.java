@@ -1156,10 +1156,10 @@ public class NvidiatorService extends AccessibilityService {
                 if (!word.isEmpty()) {
                     speakRaw(word, true);
                     if (!Prefs.typedChars(this)) return;
-                    if (Prefs.typedChars(this)) { speakCharQueued(String.valueOf(c)); return; }
+                    if (Prefs.typedChars(this)) { speakTypedChar(String.valueOf(c), false); return; }
                 }
             }
-            if (Prefs.typedChars(this)) speakChar(String.valueOf(c));
+            if (Prefs.typedChars(this)) speakTypedChar(String.valueOf(c), true);
         } else if (added == 0 && removed > 0 && from + removed <= before.length()) {
             String gone = before.substring(from, from + removed);
             if (removed == 1) speakChar(gone);
@@ -1185,6 +1185,16 @@ public class NvidiatorService extends AccessibilityService {
     private void speakCharQueued(String c) {
         String s = NvdaPy.ready() ? NvdaPy.speakCharacter(c) : c;
         if (speech != null) speech.speakCharacter(c, s, false); else speakRaw(s == null ? c : s, false);
+    }
+
+    /** The typed-character echo. The "cap" word belongs to Speech.speakCharacter, which owns the
+     *  "Say cap before capitals" setting, so the character comes from Python without it: asking
+     *  for NVDA's spelling wording ("cap A") as well said "cap cap A" with the setting on, and
+     *  said "cap" with it off. Reading the character at the caret still says "cap A", because
+     *  that is not typing and the setting does not speak for it. */
+    private void speakTypedChar(String c, boolean interrupt) {
+        String s = NvdaPy.ready() ? NvdaPy.spokenCharacter(c) : c;
+        if (speech != null) speech.speakCharacter(c, s, interrupt); else speakRaw(s == null ? c : s, interrupt);
     }
 
     private void onSelectionChanged(AccessibilityEvent e) {
@@ -1666,10 +1676,10 @@ public class NvidiatorService extends AccessibilityService {
         commands.put("bottom", new Cmd(getString(R.string.cmd_bottom), this::goBottom));
         commands.put("nextWord", new Cmd(getString(R.string.cmd_next_word), () -> moveText(AccessibilityNodeInfo.MOVEMENT_GRANULARITY_WORD, 1)));
         commands.put("previousWord", new Cmd(getString(R.string.cmd_previous_word), () -> moveText(AccessibilityNodeInfo.MOVEMENT_GRANULARITY_WORD, -1)));
-        commands.put("objNext", new Cmd(getString(R.string.cmd_next), () -> moveInFlow(1)));
-        commands.put("objPrevious", new Cmd(getString(R.string.cmd_previous), () -> moveInFlow(-1)));
-        commands.put("objParent", new Cmd(getString(R.string.cmd_up), this::moveToParent));
-        commands.put("objChild", new Cmd(getString(R.string.cmd_down), this::moveToFirstChild));
+        commands.put("objNext", new Cmd(getString(R.string.cmd_obj_next), () -> moveInFlow(1)));
+        commands.put("objPrevious", new Cmd(getString(R.string.cmd_obj_previous), () -> moveInFlow(-1)));
+        commands.put("objParent", new Cmd(getString(R.string.cmd_obj_parent), this::moveToParent));
+        commands.put("objChild", new Cmd(getString(R.string.cmd_obj_child), this::moveToFirstChild));
         commands.put("menu", new Cmd(getString(R.string.cmd_menu), this::openMenu));
         commands.put("healthScan", new Cmd(getString(R.string.menu_health_scan), this::runHealthScanService));
         commands.put("touchMode", new Cmd(getString(R.string.cmd_touch_mode), this::toggleTouchMode));
@@ -3356,8 +3366,7 @@ public class NvidiatorService extends AccessibilityService {
                 return;
             }
         }
-        String roleName = NvdaPy.ready() ? NvdaPy.roleName(quickNavRoleName(kind)) : kind;
-        speak(getString(dir > 0 ? R.string.no_next_fmt : R.string.no_previous_fmt, roleName));
+        speak(getString(dir > 0 ? R.string.no_next_fmt : R.string.no_previous_fmt, quickNavWords(kind)));
     }
 
     private static String quickNavRoleName(String kind) {
@@ -3374,8 +3383,18 @@ public class NvidiatorService extends AccessibilityService {
             case "graphic": return "GRAPHIC";
             case "landmark": return "LANDMARK";
             case "table": return "TABLE";
-            default: return "UNKNOWN";
+            default: return null;
         }
+    }
+
+    /** What the "no next X" message calls the thing it could not find. NVDA names each kind by its
+     *  role, but a form field is not one of NVDA's roles, so it used to fall through to the role
+     *  name "unknown" and the reader said "No next unknown". It has words of its own instead. */
+    private String quickNavWords(String kind) {
+        if ("formfield".equals(kind)) return getString(R.string.qn_form_field);
+        String role = quickNavRoleName(kind);
+        if (role == null) return kind;
+        return NvdaPy.ready() ? NvdaPy.roleName(role) : kind;
     }
 
     // ------------------------------------------------------------------ menu, exit, TalkBack
@@ -5367,7 +5386,7 @@ public class NvidiatorService extends AccessibilityService {
             done = n.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.getId(), b);
         }
         if (!done) {
-            speak(up ? "Already at the top" : "Already at the bottom", true);
+            speak(getString(up ? R.string.slider_at_top : R.string.slider_at_bottom), true);
             return true;
         }
         main.postDelayed(() -> speakRangeValue(n, false), 200);
@@ -5379,10 +5398,11 @@ public class NvidiatorService extends AccessibilityService {
             if (n == null || !n.refresh()) return;
             CharSequence sd = Build.VERSION.SDK_INT >= 30 ? n.getStateDescription() : null;
             int pct = rangePercent(n);
-            String t = (sd != null && sd.length() > 0) ? sd.toString() : (pct >= 0 ? pct + " percent" : "");
+            String t = (sd != null && sd.length() > 0) ? sd.toString()
+                    : (pct >= 0 ? getString(R.string.slider_percent_fmt, pct) : "");
             if (t.isEmpty()) return;
             lastStateSpoken = n.hashCode() + "|" + t;
-            speak(withSet ? "Set to " + t : t, true);
+            speak(withSet ? getString(R.string.slider_set_fmt, t) : t, true);
         } catch (Throwable ignored) { }
     }
 
@@ -5497,7 +5517,7 @@ public class NvidiatorService extends AccessibilityService {
         if (pct != sdSpokenPct && now - sdSpokeAt >= 70) {
             sdSpokenPct = pct;
             sdSpokeAt = now;
-            speak(pct + " percent", true);
+            speak(getString(R.string.slider_percent_fmt, pct), true);
         }
     }
 

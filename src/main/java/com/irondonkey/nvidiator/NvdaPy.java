@@ -242,6 +242,11 @@ public final class NvdaPy {
     public static String filterSpeech(String text) { return call("filterSpeech", text); }
     public static String processSymbols(String text, int level) { return call("processSymbols", text, level); }
     public static String speakCharacter(String ch) { return call("speakCharacter", ch); }
+
+    /** How the typed-character echo says one character: the symbol or the letter, with no "cap"
+     *  word. Speech.speakCharacter adds that word itself when "Say cap before capitals" is on, so
+     *  asking for it here as well said "cap cap A" and said "cap" with the setting off. */
+    public static String spokenCharacter(String ch) { return call("speakCharacter", ch, false); }
     public static String characterDescription(String ch) { return call("characterDescription", ch); }
     public static String roleName(String role) { return call("roleName", role); }
     public static String languages() { return call("listLanguages"); }

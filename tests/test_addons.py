@@ -3,8 +3,9 @@
 python3 tests/test_addons.py
 
 Builds small .nvda-addon packages, installs them with addonHandler, and checks loading, a gesture
-running an add-on script, initTranslation, enable/disable/remove, and that a broken add-on is
-turned off with a plain reason instead of stopping the screen reader.
+running an add-on script, initTranslation, enable/disable/remove, that an add-on which cannot load
+is turned off with a plain reason instead of stopping the screen reader, and that a command which
+raises is reported without taking its add-on down with it.
 """
 import json, os, shutil, sys, tempfile, zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -60,12 +61,16 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 '''
 
 BROKEN_SCRIPT = '''
-import globalPluginHandler
+import globalPluginHandler, ui
 from scriptHandler import script
 class GlobalPlugin(globalPluginHandler.GlobalPlugin):
     @script(gesture="kb:NVDA+shift+b")
     def script_boom(self, gesture):
         raise RuntimeError("boom")
+
+    @script(gesture="kb:NVDA+shift+k")
+    def script_fine(self, gesture):
+        ui.message("still here")
 '''
 
 
@@ -150,7 +155,9 @@ try:
     check("good add-on still runs", addonHandler.executeGesture("kb:NVDA+shift+h"), True)
     check("clean next start", json.loads(addonHandler.restart()), [])
 
-    # A script that raises turns its add-on off.
+    # A command that raises is reported, and its add-on keeps running (NVIDIATOR-16). One broken
+    # command used to turn the whole add-on off, which cost the person every other command it
+    # offered, and Reload plugins could not bring it back because the disable was saved.
     addonHandler.installBundle(makeBundle(tmp, "boom", "Boom", BROKEN_SCRIPT))
     addonHandler.restart()
     try:
@@ -158,8 +165,21 @@ try:
         raised = None
     except addonHandler.AddonScriptError as e:
         raised = (e.addonName, e.reason)
-    check("script error turns it off", raised, ("boom", "It stopped with an error: RuntimeError: boom"))
-    check("no longer runs", addonHandler.executeGesture("kb:NVDA+shift+b"), False)
+    check("a command that raises is reported", raised, ("boom", "That command failed: RuntimeError: boom"))
+    entry = next(a for a in json.loads(addonHandler.listAddons()) if a["name"] == "boom")
+    check("its add-on keeps running", (entry["status"], entry["running"]), ("enabled", True))
+    svc.spoken.clear()
+    check("its other commands still work",
+          json.loads(addonHandler.runGesture("kb:NVDA+shift+k", "x")).get("handled"), True)
+    check("the working command spoke", svc.spoken[-1], "still here")
+    check("a reload clears the failure", json.loads(addonHandler.restart()), [])
+    try:
+        addonHandler.executeGesture("kb:NVDA+shift+b")
+        raised = None
+    except addonHandler.AddonScriptError as e:
+        raised = (e.addonName, e.reason)
+    check("the broken command is tried again after a reload", raised,
+          ("boom", "That command failed: RuntimeError: boom"))
 
     # Bad packages
     bad = os.path.join(tmp, "bad.nvda-addon")

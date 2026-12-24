@@ -290,6 +290,7 @@
     <string name="gesture_pick_command">Choose a command for %1$s</string>
     <string name="gesture_menu_required">The Nvidiator menu needs at least one gesture, so Exit stays reachable</string>
     <string name="gesture_addon_section">Add-on gestures</string>
+    <string name="gesture_addon_assign_hint">Tap an add-on command to give it a touch gesture.</string>
     <string name="gesture_restart_hint">Gestures used by add-ons run before Nvidiator\'s own.</string>
     <string name="welcome_android">On Android, swipe down then right, tap with three fingers, or double tap with two fingers to open the Nvidiator menu. Hold both volume keys to switch the accessibility shortcut back to TalkBack.</string>
     <string name="settings_lock_announce">Announce when the screen locks and unlocks</string>

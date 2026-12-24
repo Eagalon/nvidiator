@@ -131,20 +131,57 @@ public class InputGesturesActivity extends Activity {
         addonSection();
     }
 
-    /** Add-on scripts, which are listed for reference: they run before Nvidiator's own commands. */
+    /** Add-on commands. Each one is tappable, so a gesture can be given to a command that was
+     *  written for a keyboard shortcut - the way it worked before the Input gestures rework, and
+     *  the way the Add-ons screen still does it (NVIDIATOR-16). */
     private void addonSection() {
-        JSONArray ab = Addons.gestureBindings();
-        if (ab.length() == 0) return;
-        Ui.heading(this, list, getString(R.string.gesture_addon_section), 20);
-        Ui.text(this, list, getString(R.string.gesture_restart_hint));
-        for (int i = 0; i < ab.length(); i++) {
-            JSONObject o = ab.optJSONObject(i);
-            if (o == null) continue;
-            String line = o.optString("gesture") + ": " + o.optString("description", o.optString("script"))
-                    + " (" + o.optString("addon") + ")";
-            if (!filter.isEmpty() && !line.toLowerCase(Locale.ROOT).contains(filter)) continue;
-            Ui.text(this, list, line);
+        JSONArray addons = Addons.scriptList();
+        List<String[]> rows = new ArrayList<>();
+        for (int i = 0; i < addons.length(); i++) {
+            JSONObject a = addons.optJSONObject(i);
+            if (a == null) continue;
+            JSONArray scripts = a.optJSONArray("scripts");
+            if (scripts == null) continue;
+            for (int j = 0; j < scripts.length(); j++) {
+                JSONObject s = scripts.optJSONObject(j);
+                if (s == null) continue;
+                String doc = s.optString("doc", s.optString("script"));
+                String line = doc + " (" + a.optString("summary", a.optString("name")) + "): "
+                        + addonGestureText(s);
+                if (!filter.isEmpty() && !line.toLowerCase(Locale.ROOT).contains(filter)) continue;
+                rows.add(new String[]{a.optString("name"), s.optString("script"), doc, line});
+            }
         }
+        if (rows.isEmpty()) return;
+        Ui.heading(this, list, getString(R.string.gesture_addon_section), 20);
+        Ui.text(this, list, getString(R.string.gesture_addon_assign_hint));
+        for (String[] r : rows) {
+            Button btn = Ui.button(this, list, r[3], v -> AddonGesturePicker.pick(this, r[0], r[1], r[2], this::fill));
+            btn.setContentDescription(r[3]);
+        }
+    }
+
+    /** What runs this add-on command now: a gesture the person gave it, one it came with, or a key. */
+    private String addonGestureText(JSONObject s) {
+        String assigned = s.optString("assigned");
+        if (!assigned.isEmpty()) {
+            return getString(R.string.addons_touch_gesture_set, touchName(assigned));
+        }
+        String touch = s.optString("touch");
+        if (!touch.isEmpty()) return getString(R.string.addons_touch_gesture, touchName(touch));
+        String kb = s.optString("keyboard");
+        if (!kb.isEmpty()) {
+            return getString(R.string.addons_kb_gesture, kb.substring(Math.min(3, kb.length())));
+        }
+        return getString(R.string.addons_no_gesture);
+    }
+
+    /** The spoken name of a touch gesture identifier such as ts:flickUpRight. */
+    private static String touchName(String tsId) {
+        for (String[] g : GestureMap.GESTURES) {
+            if (Addons.tsIdentifier(g[0]).equalsIgnoreCase(tsId)) return g[1];
+        }
+        return tsId;
     }
 
     /** One command: its bindings, a way to remove each, to add more, and to reset it. */

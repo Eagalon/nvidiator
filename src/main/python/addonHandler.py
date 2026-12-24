@@ -38,6 +38,9 @@ _installed = {}
 _running = {}
 #: name -> plain-language reason the add-on was turned off
 _failures = {}
+#: Commands that raised since the add-ons were loaded, and what they said. Kept in memory only:
+#: a failure here says one command is broken, not that the add-on is, and a reload forgets it.
+_scriptFailures = {}
 #: add-ons changed since the last load, so a restart is needed
 _pendingRestart = False
 _state = {"disabled": []}
@@ -220,15 +223,18 @@ def _scanInstalled():
 # --- loading -----------------------------------------------------------------------------
 
 
-def _plainReason(exc: BaseException) -> str:
-	"""A short reason a person can read, instead of a traceback."""
+def _plainReason(exc: BaseException, stopped: bool = True) -> str:
+	"""A short reason a person can read, instead of a traceback. "stopped" is for an add-on that
+	could not be loaded or was turned off; a command that raised says only that the command failed,
+	because the add-on it belongs to is still running."""
 	if isinstance(exc, ModuleNotFoundError):
 		return "It needs the %s module, which Nvidiator does not have yet." % exc.name
 	if isinstance(exc, ImportError):
 		return "It uses a part of NVDA that Nvidiator does not have yet: %s" % exc
 	if isinstance(exc, (AttributeError, NameError)):
 		return "It uses a part of NVDA that Nvidiator does not have yet: %s" % exc
-	return "It stopped with an error: %s: %s" % (type(exc).__name__, exc)
+	return ("It stopped with an error: %s: %s" if stopped else "That command failed: %s: %s") % (
+		type(exc).__name__, exc)
 
 
 def _ensurePackage(name: str) -> types.ModuleType:
@@ -350,6 +356,7 @@ def initialize(addonsDir: str | None = None, locked: bool = False) -> str:
 	_preImportRealModules()
 	_failures.clear()
 	_failures.update({k: v for k, v in _state.get("failed", {}).items() if k in _installed})
+	_scriptFailures.clear()
 	failedNow = []
 	for addon in list(_installed.values()):
 		_beat()
@@ -455,8 +462,9 @@ def restart() -> str:
 
 
 def _runScript(name: str, plugin, func, identifier: str, displayName: str = "") -> None:
-	"""Runs one add-on script with an NVDA gesture. A script that raises turns its add-on off.
-	Commands that take no gesture (openSettings) are called without one."""
+	"""Runs one add-on script with an NVDA gesture. A script that raises is reported and the
+	add-on keeps running, as NVDA does: only a failure while loading takes an add-on out of
+	service. Commands that take no gesture (openSettings) are called without one."""
 	import inspect
 	import inputCore
 	import scriptHandler
@@ -477,8 +485,9 @@ def _runScript(name: str, plugin, func, identifier: str, displayName: str = "") 
 			func()
 	except BaseException as e:
 		log.error("Add-on %s script failed\n%s" % (name, traceback.format_exc()))
-		_failAndDisable(name, _plainReason(e))
-		raise AddonScriptError(name, _failures.get(name, "")) from None
+		reason = _plainReason(e, stopped=False)
+		_scriptFailures[name] = reason
+		raise AddonScriptError(name, reason) from None
 
 
 
@@ -504,7 +513,7 @@ def _canonGesture(ident: str) -> str:
 
 def executeGesture(identifier: str, displayName: str = "") -> bool:
 	"""Runs the script a running add-on binds to this gesture. Returns True when one ran.
-	A script that raises turns its add-on off, like a failed load."""
+	A script that raises is reported and the add-on keeps running, as NVDA does."""
 	import inputCore
 
 	gesture = inputCore.InputGesture(identifier, displayName)
@@ -536,13 +545,9 @@ class AddonScriptError(Exception):
 		self.reason = reason
 
 
-def _failAndDisable(name: str, reason: str) -> None:
-	for plugin in _running.pop(name, []):
-		_terminatePlugin(plugin)
-	_failures[name] = reason
-	if name not in _state["disabled"]:
-		_state["disabled"].append(name)
-	_saveState()
+#: A script failure is remembered in _scriptFailures and nothing else. Turning the whole add-on
+#: off over one broken command cost people every other command it offered, and Reload plugins
+#: could not bring it back because the disable was written to the state file (NVIDIATOR-16).
 
 
 def gestureBindings() -> str:

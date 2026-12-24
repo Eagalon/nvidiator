@@ -1,0 +1,109 @@
+# Update channels, and the version scheme that makes them work
+
+The app updates itself from GitHub Releases. There are four paths, and which one an install
+follows is decided by the version it is running, not by a setting and not by a choice at check
+time. A beta build only ever sees beta and stable builds; a stable build only sees stable ones.
+That rule is only worth anything if the version string carries the channel, so the version
+string does, and the release tags carry it too.
+
+This document is the contract between `build.gradle`, the release workflow and
+`src/main/python/nvidiator/updateClient.py`. All three have to agree, and CI checks two of the
+three against each other.
+
+## The version string
+
+```
+MAJOR.MINOR.PATCH[-CHANNEL.N][+build.N]
+```
+
+| Part | Meaning | Example |
+| --- | --- | --- |
+| `MAJOR.MINOR.PATCH` | The version a person reads. | `0.3.0` |
+| `-CHANNEL.N` | Optional prerelease part: which channel this build belongs to, and its number within that version. | `-beta.2` |
+| `+build.N` | Build metadata: which build of that version this is. It never changes the order of two versions; it is the tiebreak between two builds of the same version. | `+build.7` |
+
+No prerelease part means **stable**. The marker decides the channel:
+
+| Marker | Channel | Who follows it |
+| --- | --- | --- |
+| none | stable | stable, pre-release, beta, dev |
+| `-rc.N`, `-alpha.N`, any other tag | pre-release | pre-release, beta, dev |
+| `-beta.N` | beta | beta, dev |
+| `-dev.N` | dev | dev |
+
+An install on a channel accepts a release from that channel or any quieter one:
+
+| This install | Is offered |
+| --- | --- |
+| stable `0.2.1` | stable only |
+| pre-release `0.3.0-rc.1` | pre-release, stable |
+| beta `0.3.0-beta.2` | beta, pre-release, stable |
+| dev `0.3.0-dev.5` | dev, beta, pre-release, stable |
+
+### Ordering
+
+Two versions are compared the way semver says: the numbers first, then the prerelease part
+(a prerelease sorts before the release it leads to, so `0.3.0-beta.2` is older than `0.3.0`).
+Two builds of the same version are told apart by the build number, so `0.2.1+build.5` is newer
+than `0.2.1+build.4` and a rebuild is offered as an update. `versionCode` still has to increase
+with every build: it is what Android uses, and a build that installs over another must be a
+later one.
+
+## The release tags
+
+A release tag is `v` followed by the exact `versionName`, for example `v0.3.0-beta.2+build.7`.
+Nothing else is a valid tag for the updater: the app reads the channel from the tag, so a tag
+that does not carry the version would put a build on the wrong path. The publish job refuses a
+tag that is not `v` + `versionName`, and marks a release as a GitHub pre-release exactly when its
+channel is not stable, so the release page and the app agree about what a build is.
+
+The release notes file is `docs/release-notes/<tag>.md`, as it already is.
+
+### What happens to the releases that already exist
+
+`v0.2.1`, `v0.2.1+build.2`, `v0.2.1+build.3` and `v0.2.1+build.4` carry no channel marker, so
+they read as stable builds of `0.2.1`. They stay exactly as they are; tags are never rewritten.
+Their GitHub "pre-release" flag is presentation only: the app goes by the tag, not the flag. An
+install of `0.2.1+build.4` sees nothing newer among them, which is correct, and a `0.2.0`
+install would be offered `v0.2.1`, which is also correct: it was the release.
+
+The first release that carries a marker starts the new scheme. Anything published from `dev`
+after this document lands should be tagged with the marker it belongs to.
+
+## What the app does
+
+- **A check on launch, at most every six hours**, and a manual check in Help, About and the main
+  screen. There is no polling and no nagging.
+- **A skipped version stays skipped.** "Skip this version" remembers the version string, and a
+  later one is offered again.
+- **The APK for this phone is chosen by ABI**: the phone's own, else the universal build.
+- **The download is HTTPS only and capped** at 200 MB. It lands in the app's cache.
+- **Installing is the system installer's job.** The file is served to it over a private
+  `content://` provider with a read grant for that one intent; the app cannot install anything
+  itself, and Android asks the person to allow "install unknown apps" the first time.
+- **A debug-signed build is marked as such** before the person taps install, because it cannot
+  be installed over a signed one and they would have to uninstall first.
+
+## Reporting a bug, and the ingest key
+
+Report a bug and Send feedback post to the tracker bot's ingest door
+(`https://ttbot.cinovasoft.com/ttbot/ingest`) with the project's key in an `x-ingest-key`
+header. A bug report carries the app version, build number, Android version, device model and
+the screen it was opened from. Feedback carries the person's own words and no context at all;
+`reportClient.buildPayload` drops a context for feedback rather than trusting the screen to.
+
+**The key is a public identifier, and it is treated as one.** It is in every APK, so anyone can
+extract it; its rate limits at the door are the defence, not its secrecy. A relay on the server
+would not change that: an unauthenticated relay is the same door reached by URL instead of by
+key, so it buys only rotation without a release, at the cost of another service to run. What it
+does buy is kept anyway, at no cost:
+
+- The key is **not in the source tree**. `build.gradle` reads it from the `NVDA_INGEST_KEY`
+  environment variable (CI takes it from a repository secret) or from `ingest.key` in
+  `local.properties`. Replacing it is a settings change, not a code change.
+- The app **never logs it** and never shows it.
+- If it leaks, the door can **revoke it server-side at once** and a new secret ships in the next
+  build, so the spam window closes before everyone has updated.
+
+A build with no key still runs; it says so when a report is sent, rather than failing silently.
+CI builds with `-PrequireIngest`, so a release cannot be built without one.

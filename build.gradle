@@ -27,14 +27,14 @@ android {
         applicationId = "com.irondonkey.nvidiator"
         minSdk = 24
         targetSdk = 36
-        versionCode = 78
+        versionCode = 79
         // The number a user reads is R.string.app_version_label ("0.2.1 build 2 pre-release");
         // versionName cannot carry a space. Change the two together: the workflow checks that
         // the label still starts with this number.
         // "+build.2" is semver build metadata: it identifies the build without changing version
         // precedence, so 0.2.1+build.2 still orders as 0.2.1. The number the check compares is
         // everything before the first "+" or "-".
-        versionName = "0.2.1+build.4"
+        versionName = "0.2.1+build.5"
         ndk {
             // Python 3.11 is the last Python Chaquopy builds for 32-bit phones.
             // Python 3.13 (PEP 701 f-strings, newer bundled libraries) dropped 32-bit ABIs.
@@ -92,6 +92,22 @@ android {
 
     buildFeatures {
         buildConfig = true
+    }
+
+    defaultConfig {
+        // The tracker bot's ingest door, and the key the app files reports with. The key is a
+        // public identifier: it is in every APK and anyone can extract it, so the door's rate
+        // limits are the defence, not the key's secrecy. It is kept out of the source tree so
+        // that replacing it is a build setting, not a code change: CI passes it from the
+        // NVDA_INGEST_KEY repository secret, and a local build can set ingest.key in
+        // local.properties. A build with no key still works; it says so when a report is sent.
+        buildConfigField "String", "INGEST_ENDPOINT",
+                "\"${localProps.getProperty('ingest.endpoint', 'https://ttbot.cinovasoft.com/ttbot/ingest')}\""
+        buildConfigField "String", "INGEST_KEY",
+                "\"${System.getenv('NVDA_INGEST_KEY') ?: localProps.getProperty('ingest.key', '')}\""
+        // Where the update check reads releases from: GitHub's API for this repository.
+        buildConfigField "String", "RELEASES_API",
+                "\"${localProps.getProperty('releases.api', 'https://api.github.com/repos/Eagalon/nvidiator/releases?per_page=30')}\""
     }
 
     packaging {
@@ -183,6 +199,27 @@ tasks.register('verifyEspeak') {
 }
 if (requireEspeak) {
     afterEvaluate { tasks.named('preBuild') { dependsOn 'verifyEspeak' } }
+}
+
+// The bug report screen files to the tracker bot, which needs the project's key. The key is not
+// in the source tree (see docs/update-channels.md); CI passes it from the NVDA_INGEST_KEY
+// repository secret and builds with -PrequireIngest, so a release cannot ship with reporting
+// silently switched off. A local build without the key still works and says so when used.
+def requireIngest = project.hasProperty('requireIngest')
+tasks.register('verifyIngest') {
+    doLast {
+        def key = System.getenv('NVDA_INGEST_KEY') ?: localProps.getProperty('ingest.key', '')
+        if (!key) {
+            throw new GradleException(
+                "No reporting key: set the NVDA_INGEST_KEY repository secret (or ingest.key in " +
+                "local.properties). Without it the app builds, but Report a bug and Send " +
+                "feedback can only say that this build cannot file a report.")
+        }
+        println "Reporting key present: ${key.length()} characters"
+    }
+}
+if (requireIngest) {
+    afterEvaluate { tasks.named('preBuild') { dependsOn 'verifyIngest' } }
 }
 
 // liblouis, the braille translation library, and its tables come from

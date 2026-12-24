@@ -9,7 +9,7 @@
 -->
 <resources>
     <string name="app_name">Nvidiator</string>
-    <string name="app_version_label">0.2.1 build 4 pre-release</string>
+    <string name="app_version_label">0.2.1 build 5</string>
     <string name="service_label">Nvidiator (Android port)</string>
     <string name="service_summary">Unofficial screen reader with Nvidiator\'s sounds, wording and Python console</string>
     <string name="service_description">Nvidiator is an unofficial screen reader that brings Nvidiator\'s sounds, wording, translations and Python console to Android. It is not made or endorsed by NV Access.\n\nBefore you turn it on: the accessibility shortcut (hold both volume keys) still works while Nvidiator is on, so you can always turn TalkBack back on. If no speech starts within 15 seconds, Nvidiator turns itself off.\n\nNvidiator can read everything on the screen and perform actions for you, like any screen reader.</string>
@@ -626,4 +626,51 @@
     <string name="braille_settings_missing">That settings screen is not available on this phone.</string>
     <string name="braille_contracted">Contracted braille input</string>
     <string name="braille_contracted_note">Off, the keyboard types computer braille: a cell is the character it is. On, a word\'s cells are translated by the braille library, so a few cells can stand for a whole word. Contracted input needs the braille library and starts it the first time.</string>
+    <!-- Reporting a bug, sending feedback, and updates. -->
+    <string name="report_bug_title">Report a bug</string>
+    <string name="feedback_title">Send feedback</string>
+    <string name="report_intro_bug">Describe what went wrong. It is filed with the app\'s tracker and you get a reference to quote if you follow it up.</string>
+    <string name="report_intro_feedback">Say what you think of the app. It is filed with the app\'s tracker and you get a reference to quote if you follow it up.</string>
+    <string name="report_context_bug">A bug report also sends the app version, the build number, the Android version, the phone model and the screen you were on. Nothing else, and nothing you have typed anywhere else.</string>
+    <string name="report_context_feedback">Feedback sends only your words. No version, no device, and nothing about the screen you were on.</string>
+    <string name="report_subject">Subject</string>
+    <string name="report_details">Details</string>
+    <string name="report_name">Your name (optional)</string>
+    <string name="report_send">Send the report</string>
+    <string name="report_cancel">Cancel</string>
+    <string name="report_sending">Sending the report...</string>
+    <string name="report_need_subject">Write a subject of at least four characters.</string>
+    <string name="report_need_body">Write a little more: a report needs at least ten characters.</string>
+    <string name="report_filed_title">Report filed</string>
+    <string name="report_filed_message">Filed as %1$s. Quote that reference if you follow it up.</string>
+    <string name="report_failed_title">The report was not filed</string>
+    <string name="report_failed_message">The report could not be filed. Try again in a minute.</string>
+    <string name="update_title">Check for updates</string>
+    <string name="update_installed">Installed: Nvidiator %1$s</string>
+    <string name="update_channel_line">Update channel: %1$s</string>
+    <string name="update_channel_note">The channel comes from the version that is installed, not from a setting. A stable build is only offered stable builds, a beta build is also offered betas, and a dev build sees every channel.</string>
+    <string name="update_channel_stable">stable</string>
+    <string name="update_channel_beta">beta</string>
+    <string name="update_channel_dev">dev</string>
+    <string name="update_channel_prerelease">pre-release</string>
+    <string name="update_check">Check for updates</string>
+    <string name="update_checking">Checking...</string>
+    <string name="update_none">Nvidiator %1$s is the newest build on this channel.</string>
+    <string name="update_available">Version %1$s is available.</string>
+    <string name="update_install">Download and install</string>
+    <string name="update_skip">Skip this version</string>
+    <string name="update_skipped">Skipped %1$s. It will not be offered again; a later version will.</string>
+    <string name="update_downloading">Downloading the update...</string>
+    <string name="update_downloaded">Downloaded. Android\'s installer is opening.</string>
+    <string name="update_download_failed">The update could not be downloaded. Try again later.</string>
+    <string name="update_install_permission_title">Allow Nvidiator to install apps</string>
+    <string name="update_install_permission_message">Android installs an update from an app only after you allow that app to install unknown apps. This opens the setting for Nvidiator; come back and choose Download and install again.</string>
+    <string name="update_install_permission_button">Open the setting</string>
+    <string name="update_install_opened">Android\'s installer is open. Follow it to finish the update.</string>
+    <string name="update_install_failed">This phone has no package installer that would take the update.</string>
+    <string name="update_debug_signed">This build is debug-signed, so it may not install over the signed build you have. If Android refuses it, uninstalling Nvidiator first would lose your settings.</string>
+    <string name="menu_report_bug">Report a bug...</string>
+    <string name="menu_send_feedback">Send feedback...</string>
+    <string name="menu_check_updates">Check for updates...</string>
+    <string name="update_available_button">Update available: version %1$s</string>
 </resources>

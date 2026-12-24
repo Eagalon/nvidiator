@@ -1,0 +1,215 @@
+"""Desktop tests for the app's update check and channel rules (run with Python 3.11+).
+
+python3 tests/test_update.py
+
+Checks the version grammar the release tags have to match, which channel an installed version
+follows, that a build on one channel is never offered a build from a more adventurous one, how
+two versions are ordered (including two rebuilds of the same version), which APK is picked for
+this phone, and what the app does with a list of releases from GitHub.
+"""
+import http.server
+import json
+import os
+import sys
+import threading
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "src", "main", "python"))
+from nvidiator import updateClient as u
+
+fails = 0
+
+
+def check(label, got, want):
+	global fails
+	ok = got == want
+	if not ok:
+		fails += 1
+	print(("PASS " if ok else "FAIL ") + label + ": " + repr(got) + ("" if ok else "  wanted " + repr(want)))
+
+
+# --- the version grammar -----------------------------------------------------------------------
+
+check("a plain version", u.parseVersion("0.2.1")["core"], (0, 2, 1))
+check("a plain version has no channel marker", u.parseVersion("0.2.1")["pre"], [])
+check("build metadata is read", u.parseVersion("0.2.1+build.4")["build"], 4)
+check("a tag's leading v is ignored", u.parseVersion("v0.3.0")["text"], "0.3.0")
+check("a beta marker", u.parseVersion("0.3.0-beta.2")["pre"], ["beta", "2"])
+check("marker and build together", u.parseVersion("0.3.0-dev.1+build.9")["build"], 9)
+check("a word is not a version", u.parseVersion("latest"), None)
+check("a two-part version is not a version", u.parseVersion("0.3"), None)
+
+# --- which channel a version follows -----------------------------------------------------------
+
+for text, want in [
+	("0.2.1", "stable"), ("0.2.1+build.4", "stable"), ("0.3.0-beta.2", "beta"),
+	("0.3.0-dev.5", "dev"), ("0.3.0-rc.1", "prerelease"), ("0.3.0-alpha.1", "prerelease"),
+	("0.3.0-something.1", "prerelease"),
+]:
+	check("channel of " + text, u.channelOf(text), want)
+
+check("stable accepts only stable", [c for c in u.CHANNELS if u.accepts("stable", c)], ["stable"])
+check("beta accepts beta, pre-release and stable",
+	[c for c in u.CHANNELS if u.accepts("beta", c)], ["stable", "prerelease", "beta"])
+check("pre-release accepts pre-release and stable",
+	[c for c in u.CHANNELS if u.accepts("prerelease", c)], ["stable", "prerelease"])
+check("dev accepts everything", [c for c in u.CHANNELS if u.accepts("dev", c)], list(u.CHANNELS))
+
+# --- ordering ----------------------------------------------------------------------------------
+
+def order(a, b):
+	return u.compareVersions(a, b)
+
+
+check("a later patch is newer", order("0.2.2", "0.2.1"), 1)
+check("a later minor is newer", order("0.3.0", "0.2.9"), 1)
+check("a beta of a later version beats an older stable", order("0.3.0-beta.1", "0.2.9"), 1)
+check("a release beats its own beta", order("0.3.0", "0.3.0-beta.9"), 1)
+check("beta 2 beats beta 1", order("0.3.0-beta.2", "0.3.0-beta.1"), 1)
+check("beta 10 beats beta 9", order("0.3.0-beta.10", "0.3.0-beta.9"), 1)
+check("a rebuild is newer than the build before it", order("0.2.1+build.5", "0.2.1+build.4"), 1)
+check("the same build is not newer", order("0.2.1+build.4", "0.2.1+build.4"), 0)
+check("a beta of 0.2.1 is older than 0.2.1", order("0.2.1-beta.1", "0.2.1"), -1)
+check("isNewer is false for the same build", u.isNewer("0.2.1+build.4", "0.2.1+build.4"), False)
+check("isNewer is false for something unreadable", u.isNewer("nightly", "0.2.1"), False)
+
+# --- which release an install is offered -------------------------------------------------------
+
+def release(tag, apk="nvidiator-sidebyside-arm64-v8a-debug-DEBUG-SIGNED-not-a-release.apk", draft=False, size=1000):
+	return {
+		"tag_name": tag, "draft": draft, "name": tag, "body": "notes for " + tag,
+		"published_at": "2026-12-24T00:00:00Z",
+		"assets": [{"name": apk, "browser_download_url": "https://example.test/" + apk, "size": size}],
+	}
+
+RELEASES = [
+	release("v0.2.1+build.4"),
+	release("v0.3.0-beta.1"),
+	release("v0.3.0-beta.2"),
+	release("v0.3.0-dev.1"),
+	release("v0.4.0-dev.3"),
+	release("v0.5.0", draft=True),
+]
+
+check("a stable install is not offered a beta", u.pickRelease(RELEASES, "0.2.1+build.4")["version"], "0.2.1+build.4") if False else None
+check("a stable install sees only stable releases",
+	u.pickRelease(RELEASES, "0.2.1+build.4"), None)
+check("a stable install on an older build is offered the newer stable one",
+	u.pickRelease(RELEASES + [release("v0.3.0")], "0.2.1+build.4")["version"], "0.3.0")
+check("a beta install is offered the newest beta, not the dev build",
+	u.pickRelease(RELEASES, "0.2.1-beta.1")["version"], "0.3.0-beta.2")
+check("a beta install takes a newer stable over an older beta",
+	u.pickRelease(RELEASES + [release("v0.3.0")], "0.2.1-beta.1")["version"], "0.3.0")
+check("a dev install is offered the newest dev build",
+	u.pickRelease(RELEASES, "0.2.1-dev.1")["version"], "0.4.0-dev.3")
+check("a pre-release install is offered the newest pre-release", u.pickRelease(
+	[release("v0.3.0-rc.1"), release("v0.3.0-rc.2")], "0.2.1-rc.1")["version"], "0.3.0-rc.2")
+check("a draft is never offered", u.pickRelease([release("v0.9.0", draft=True)], "0.2.1"), None)
+check("a release with no APK is skipped",
+	u.pickRelease([{"tag_name": "v0.9.0", "assets": []}], "0.2.1"), None)
+check("an unreadable tag is skipped", u.pickRelease([{"tag_name": "latest", "assets": [
+	{"name": "x.apk", "browser_download_url": "https://e.test/x.apk", "size": 1}]}], "0.2.1"), None)
+check("the newest of two candidates wins", u.pickRelease(
+	[release("v0.3.0"), release("v0.3.1")], "0.2.1")["version"], "0.3.1")
+check("the same version is never offered as an update",
+	u.pickRelease([release("v0.2.1+build.4")], "0.2.1+build.4"), None)
+check("a rebuild of the same version is offered",
+	u.pickRelease([release("v0.2.1+build.5")], "0.2.1+build.4")["version"], "0.2.1+build.5")
+
+# The asset for this phone: its own ABI, else universal, and a debug-signed build is marked
+# because it cannot be installed over a signed one.
+both = {"tag_name": "v0.3.0", "assets": [
+	{"name": "nvidiator-sidebyside-x86_64-debug-DEBUG-SIGNED-not-a-release.apk", "browser_download_url": "https://e.test/x86.apk", "size": 5},
+	{"name": "nvidiator-sidebyside-arm64-v8a-debug-DEBUG-SIGNED-not-a-release.apk", "browser_download_url": "https://e.test/arm.apk", "size": 6},
+	{"name": "nvidiator-sidebyside-universal-debug-DEBUG-SIGNED-not-a-release.apk", "browser_download_url": "https://e.test/u.apk", "size": 7},
+]}
+check("the phone's own ABI is chosen", u.pickRelease([both], "0.2.1", "arm64-v8a")["url"], "https://e.test/arm.apk")
+check("the other ABI gets its own", u.pickRelease([both], "0.2.1", "x86_64")["url"], "https://e.test/x86.apk")
+check("an unknown ABI falls back to universal",
+	u.pickRelease([both], "0.2.1", "armeabi-v7a")["url"], "https://e.test/u.apk")
+check("a debug-signed asset is marked", u.pickRelease([both], "0.2.1", "arm64-v8a")["debugSigned"], True)
+check("notes come along", u.pickRelease([release("v0.3.0")], "0.2.1")["notes"], "notes for v0.3.0")
+
+
+# --- the real fetch, against a local server ----------------------------------------------------
+
+class Github(http.server.BaseHTTPRequestHandler):
+	state = {"payload": RELEASES, "code": 200, "bytes": b"", "type": "application/json"}
+
+	def do_GET(self):
+		body = json.dumps(Github.state["payload"]).encode("utf-8") if Github.state["type"] == "application/json" else Github.state["bytes"]
+		self.send_response(Github.state["code"])
+		self.send_header("Content-Type", Github.state["type"])
+		self.send_header("Content-Length", str(len(body)))
+		self.end_headers()
+		self.wfile.write(body)
+
+	def log_message(self, *a):
+		pass
+
+
+server = http.server.HTTPServer(("127.0.0.1", 0), Github)
+threading.Thread(target=server.serve_forever, daemon=True).start()
+API = "http://127.0.0.1:%d/releases" % server.server_port
+u._allowInsecure = True
+
+check("the check finds the beta for a beta install",
+	u.check("0.2.1-beta.1", "arm64-v8a", API)["version"], "0.3.0-beta.2")
+check("and nothing for a stable one", u.check("0.2.1+build.4", "arm64-v8a", API), None)
+
+Github.state["code"], Github.state["payload"] = 404, {}
+try:
+	u.check("0.2.1", "", API)
+	check("a 404 raises", False, True)
+except u.UpdateError as e:
+	check("a 404 is explained", "No releases" in str(e), True)
+
+Github.state["code"], Github.state["payload"] = 200, {"not": "a list"}
+check("a list that is not a list finds nothing", u.check("0.2.1", "", API), None)
+
+Github.state["code"], Github.state["payload"] = 200, RELEASES
+check("checkJson never raises: nothing available is not an error",
+	json.loads(u.checkJson("0.2.1+build.4", "arm64-v8a", API))["available"], False)
+check("checkJson names the channel the install follows",
+	json.loads(u.checkJson("0.2.1+build.4", "arm64-v8a", API))["channel"], "stable")
+Github.state["code"] = 500
+check("checkJson turns a server error into a message",
+	"error" in json.loads(u.checkJson("0.2.1", "", API)), True)
+
+# --- downloading -------------------------------------------------------------------------------
+
+Github.state["code"], Github.state["payload"], Github.state["type"] = 200, None, "application/vnd.android.package-archive"
+Github.state["bytes"] = b"PK\x03\x04" + b"x" * 500
+import tempfile
+dest = tempfile.mkdtemp()
+path = u.download(API, dest, "update.apk")
+check("the download lands on disk", os.path.getsize(path), 504)
+check("under the name it was given", os.path.basename(path), "update.apk")
+
+old = u.MAX_APK_BYTES
+u.MAX_APK_BYTES = 100
+try:
+	u.download(API, dest, "too-big.apk")
+	check("an oversized download raises", False, True)
+except u.UpdateError as e:
+	check("an oversized download is refused", "too big" in str(e), True)
+check("and leaves no file behind", os.path.exists(os.path.join(dest, "too-big.apk")), False)
+u.MAX_APK_BYTES = old
+
+Github.state["bytes"] = b""
+try:
+	u.download(API, dest, "empty.apk")
+	check("an empty download raises", False, True)
+except u.UpdateError as e:
+	check("an empty download is refused", "empty" in str(e), True)
+
+u._allowInsecure = False
+try:
+	u.download(API, dest, "plain.apk")
+	check("plain http is refused", False, True)
+except u.UpdateError as e:
+	check("plain http is refused", "secure (https)" in str(e), True)
+
+server.shutdown()
+print("%d failed" % fails)
+sys.exit(1 if fails else 0)

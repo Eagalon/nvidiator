@@ -46,6 +46,14 @@ final class NvdaMenu {
         h.openAndClose(i);
     }
 
+    /** Report a bug or send feedback, opened from the menu wherever it was drawn. */
+    private void openReport(String kind) {
+        Intent i = new Intent(c, ReportActivity.class);
+        i.putExtra(ReportActivity.EXTRA_KIND, kind);
+        i.putExtra(ReportActivity.EXTRA_SCREEN, t("menuHelp"));
+        h.openAndClose(i);
+    }
+
     void build(String section, String title, String rowsJson) {
         if (section == null) section = "";
         LinearLayout col;
@@ -78,6 +86,11 @@ final class NvdaMenu {
                 Ui.item(c, col, s(R.string.tutorial_title), s(R.string.hint_tutorial), v -> open(TutorialActivity.class));
                 Ui.item(c, col, t("menuQuickRef"), s(R.string.hint_quick_ref), v -> open(TutorialActivity.class, "quickRef"));
                 Ui.item(c, col, t("menuWhatsNew"), null, v -> open(AboutActivity.class, "changelog"));
+                // Telling the app something, and asking it whether it is current, belong under
+                // Help, which is where a person looks when something is wrong.
+                Ui.item(c, col, s(R.string.menu_report_bug), null, v -> openReport("bug"));
+                Ui.item(c, col, s(R.string.menu_send_feedback), null, v -> openReport("feedback"));
+                Ui.item(c, col, s(R.string.menu_check_updates), null, v -> open(UpdateActivity.class));
                 Ui.item(c, col, t("menuLicense"), null, v -> open(AboutActivity.class, "license"));
                 Ui.item(c, col, t("menuWelcome"), null, v -> open(WelcomeActivity.class));
                 Ui.item(c, col, t("menuAbout"), null, v -> open(AboutActivity.class));

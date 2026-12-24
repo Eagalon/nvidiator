@@ -3,8 +3,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- The online Add-on Store list and add-on downloads. Nothing else uses the network. -->
+    <!-- The online Add-on Store list and add-on downloads, the bug and feedback client, and
+         the update check. Nothing else uses the network. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Installing a downloaded update: Android asks the person to allow this the first time. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Only adb can grant this; it lets the Exit menu switch straight to TalkBack. -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
@@ -135,6 +138,16 @@
             android:windowSoftInputMode="adjustResize" />
         <activity android:name=".WelcomeActivity" android:exported="false" />
         <activity android:name=".RecoveryActivity" android:exported="false" />
+        <activity android:name=".ReportActivity" android:exported="false"
+            android:label="@string/report_bug_title"
+            android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".UpdateActivity" android:exported="false"
+            android:label="@string/update_title" />
+        <!-- Serves the downloaded update APK to Android's package installer, and nothing else. -->
+        <provider android:name=".ApkProvider"
+            android:authorities="${applicationId}.apk"
+            android:exported="false"
+            android:grantUriPermissions="true" />
                 <activity android:name=".MarkdownHelpActivity" android:exported="false"
             android:excludeFromRecents="true"
             android:taskAffinity="${applicationId}.form" />

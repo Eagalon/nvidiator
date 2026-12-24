@@ -32,6 +32,10 @@ Two decisions from him and one study changed this document. What moved:
 - **The YouTube auto-clicker stays, on by default.** His reasoning is right and the plan now says so: it is an accessibility feature for blind users, not a default nobody asked for. D2 and 4.4 now propose keeping it and making it honest, with the Play review risk recorded as something that bites when Play comes back.
 - **A study of TalkBack and its forks** (`talkback-forks-study.md`, delivered with this document) changed four steps: 2.11 is new (measure the speech path before optimising it), 3.1 now proposes engine failover rather than only a restart ladder, 3.13 and 3.14 are new (low-latency audio, speech cache and prepared items), and 5.8 is rewritten because the braille modules in the repo are 179 lines of stubs, not NVDA's implementation, which makes braille a bigger job than this document first implied.
 - **Phase 3's cost** rose by the two new steps; Phase 7's did not change, it changed shape.
+- **Updates and reporting are in the app now** (0.12's sibling): four update channels decided by
+  the installed version, with the scheme written down in `update-channels.md`, and Report a bug /
+  Send feedback filing to the project's tracker bot. 0.12 still holds: a rebuild is build
+  metadata, not a new version, and the label follows it.
 
 ---
 

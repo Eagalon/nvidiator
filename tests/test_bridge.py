@@ -47,6 +47,10 @@ check("symbols all", bridge.processSymbols("a.b", 300), "a dot b")
 check("symbols none", bridge.processSymbols("Hello, world!", 0), "Hello, world!")
 check("char dot", bridge.speakCharacter("."), "dot")
 check("char cap", bridge.speakCharacter("A"), "cap A")
+# The typed-character echo asks for the character without the "cap" word, because the "Say cap
+# before capitals" setting adds that word in Java; asking for both said "cap cap A".
+check("char cap left to the setting when typing", bridge.speakCharacter("A", capitals=False), "A")
+check("a typed symbol is still its name", bridge.speakCharacter(".", capitals=False), "dot")
 check("char space", bridge.speakCharacter(" "), "space")
 check("phonetic", bridge.characterDescription("a"), "Alfa")
 m = json.loads(bridge.messages())
@@ -58,6 +62,30 @@ check("state change checked", bridge.stateSpeech(json.dumps(dict(cls="android.wi
 check("state change unchecked", bridge.stateSpeech(json.dumps(dict(cls="android.widget.CheckBox", name="Wi-Fi", checkable=True, checked=0))), "not checked")
 check("state change slider", bridge.stateSpeech(json.dumps(dict(cls="android.widget.SeekBar", name="Vol", range={"min":0,"max":10,"cur":7,"type":0}, rangeAdjustable=True))), "7")
 check("languages", len(json.loads(bridge.listLanguages())) > 40, True)
+
+# --- a node as an add-on reads it through api.getFocusObject() -------------------------------
+# androidApi._nodeToProps reads the node Android hands the reader and androidRoles turns it into
+# speech, so the two must agree on the keys. A slider used to arrive with its range under the key
+# "value" while androidRoles reads "cur", so the number was dropped and the slider was announced
+# with no value at all; a state description ("40 percent") was not read either.
+from nvidiator import androidApi
+
+class _FakeRange:
+    def getMin(self): return 0.0
+    def getMax(self): return 100.0
+    def getValue(self): return 40.0
+    def getType(self): return 1
+
+class _FakeNode:
+    def getClassName(self): return "android.widget.SeekBar"
+    def getContentDescription(self): return "Volume"
+    def getRangeInfo(self): return _FakeRange()
+    def getStateDescription(self): return "40 percent"
+    def isEnabled(self): return True
+
+_slider = androidApi._nodeToProps(_FakeNode())
+check("a slider read through the api keeps its value", bridge.describe(json.dumps(_slider)), "Volume slider 40 percent")
+check("and its range reaches the speech", _slider["range"].get("cur"), 40.0)
 # Other languages come straight from NVDA's translations.
 bridge.setLanguage("de_DE")
 check("german checkbox", d(cls="android.widget.CheckBox", name="WLAN", checkable=True, checked=1, clickable=True), "WLAN Kontrollfeld aktiviert")

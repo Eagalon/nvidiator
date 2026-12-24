@@ -1156,10 +1156,10 @@ public class NvidiatorService extends AccessibilityService {
                 if (!word.isEmpty()) {
                     speakRaw(word, true);
                     if (!Prefs.typedChars(this)) return;
-                    if (Prefs.typedChars(this)) { speakCharQueued(String.valueOf(c)); return; }
+                    if (Prefs.typedChars(this)) { speakTypedChar(String.valueOf(c), false); return; }
                 }
             }
-            if (Prefs.typedChars(this)) speakChar(String.valueOf(c));
+            if (Prefs.typedChars(this)) speakTypedChar(String.valueOf(c), true);
         } else if (added == 0 && removed > 0 && from + removed <= before.length()) {
             String gone = before.substring(from, from + removed);
             if (removed == 1) speakChar(gone);
@@ -1185,6 +1185,16 @@ public class NvidiatorService extends AccessibilityService {
     private void speakCharQueued(String c) {
         String s = NvdaPy.ready() ? NvdaPy.speakCharacter(c) : c;
         if (speech != null) speech.speakCharacter(c, s, false); else speakRaw(s == null ? c : s, false);
+    }
+
+    /** The typed-character echo. The "cap" word belongs to Speech.speakCharacter, which owns the
+     *  "Say cap before capitals" setting, so the character comes from Python without it: asking
+     *  for NVDA's spelling wording ("cap A") as well said "cap cap A" with the setting on, and
+     *  said "cap" with it off. Reading the character at the caret still says "cap A", because
+     *  that is not typing and the setting does not speak for it. */
+    private void speakTypedChar(String c, boolean interrupt) {
+        String s = NvdaPy.ready() ? NvdaPy.spokenCharacter(c) : c;
+        if (speech != null) speech.speakCharacter(c, s, interrupt); else speakRaw(s == null ? c : s, interrupt);
     }
 
     private void onSelectionChanged(AccessibilityEvent e) {

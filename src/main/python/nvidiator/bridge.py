@@ -198,15 +198,20 @@ def filterSpeech(text: str) -> str:
 		return text
 
 
-def speakCharacter(ch: str) -> str:
-	"""How NVDA speaks a single character, e.g. 'dot', 'cap A' or 'space'."""
+def speakCharacter(ch: str, capitals: bool = True) -> str:
+	"""How NVDA speaks a single character, e.g. 'dot', 'cap A' or 'space'.
+
+	capitals: whether a capital letter carries the "cap" word. Spelling a capital needs it
+	("cap A"), and so does reading the character at the caret. The typed-character echo does
+	not: the "Say cap before capitals" setting decides that word in Java, and saying it in both
+	places said "cap cap A" with the setting on and "cap" with it off."""
 	import characterProcessing
 	import languageHandler
 
 	lang = languageHandler.getLanguage()
 	if not ch:
 		return ""
-	if ch.isupper() and len(ch) == 1:
+	if capitals and ch.isupper() and len(ch) == 1:
 		# Translators: cap will be spoken before the given letter when it is capitalized.
 		return _("cap %s") % ch
 	if ch == " ":

@@ -364,6 +364,16 @@ public class DecisionTests {
 		check("a letter that is not a digit ends it",
 			BrailleCells.toText(new int[]{BrailleCells.NUMBER_SIGN, 0x05}), "k");
 		check("punctuation is mapped", BrailleCells.toText(new int[]{0x02, 0x04}), ",'");
+		// Every mark a 6-dot keyboard has, at the cell English braille gives it. Four of them used
+		// to sit on cells no standard uses, so pressing the real cell for an exclamation mark, a
+		// hyphen, a slash or an equals sign typed nothing at all.
+		check("hyphen is dots 3-6", BrailleCells.toText(new int[]{0x24}), "-");
+		check("slash is dots 3-4", BrailleCells.toText(new int[]{0x0C}), "/");
+		check("equals is dots 2-3-5-6", BrailleCells.toText(new int[]{0x36}), "=");
+		check("exclamation is dots 2-3-5", BrailleCells.toText(new int[]{0x16}), "!");
+		check("the whole punctuation row reads back",
+			BrailleCells.toText(new int[]{0x02, 0x06, 0x12, 0x32, 0x26, 0x16, 0x24, 0x04, 0x10, 0x0C, 0x36}),
+			",;:.?!-'\"/=");
 		check("an unknown cell adds nothing rather than guessing",
 			BrailleCells.toText(new int[]{0x3F}), "");
 		check("speech for a letter", BrailleCells.spokenFor(0x01), "a");

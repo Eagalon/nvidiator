@@ -18,8 +18,13 @@ public final class BrailleCells {
     };
     private static final char[] LETTER_CHARS = "abcdefghijklmnopqrstuvwxyz".toCharArray();
 
-    /** Punctuation a 6-dot US keyboard needs, by cell. */
-    private static final int[] PUNCT_CELLS = {0x02, 0x06, 0x12, 0x32, 0x26, 0x23, 0x36, 0x04, 0x10, 0x20, 0x30};
+    /** Punctuation a 6-dot US keyboard needs, by cell: the cell English braille gives each mark
+     *  (comma 2, semicolon 23, colon 25, period 256, question 236, exclamation 235, hyphen 36,
+     *  apostrophe 3, quotation mark 5, slash 34, equals 2356). Four of these used to sit on cells
+     *  no braille standard uses (exclamation 126, hyphen 2356, slash 6, equals 56), so the cell
+     *  English braille gives an exclamation mark, a hyphen, a slash or an equals sign typed
+     *  nothing at all, and dot 6, which the table called the slash, is the capital sign. */
+    private static final int[] PUNCT_CELLS = {0x02, 0x06, 0x12, 0x32, 0x26, 0x16, 0x24, 0x04, 0x10, 0x0C, 0x36};
     private static final char[] PUNCT_CHARS = {',', ';', ':', '.', '?', '!', '-', '\'', '"', '/', '='};
 
     /** The character for a letter cell, or 0 when the cell is not a letter. */

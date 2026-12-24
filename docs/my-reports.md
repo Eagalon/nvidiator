@@ -42,6 +42,37 @@ If the keystore cannot be used on a phone at all, the token is kept in the app's
 instead, because losing it would mean losing the person's list of reports. That fallback is the one
 place the token is not encrypted, and it is written here so it is not a surprise later.
 
+## Reinstalling, and a second phone
+
+The install id is in Android's auto backup, so it comes back when a phone is restored. The token
+does not: it is encrypted under a key the keystore holds, and that key never leaves the device. A
+restored phone therefore starts with the install id and no usable token, registers with that id,
+and the tracker rotates the token on the same device row - which is how the person's tickets are
+still there after a reinstall or a factory reset. Nothing has to be kept on the server for this.
+
+What is backed up is the shared preferences file and nothing else (`res/xml/backup_rules.xml` for
+Android 6 to 11, `res/xml/data_extraction_rules.xml` for 12 and later). The files directory holds
+unpacked Python, eSpeak's voice data and installed add-ons - tens of megabytes against auto
+backup's 25 MB quota, and a backup over the quota fails as a whole, which would lose the install id
+along with it.
+
+**Two phones, one backup.** A restore onto a second phone brings the same install id with it, so
+both phones point at one device row, and the newest registration wins: the phone that registered
+last holds the token, and the other one is refused with a 401 on its next call, registers again,
+and takes the row back. That is accepted rather than worked around, for three reasons:
+
+- Both phones are signed into the same Google account, so they belong to the same person. One
+  device row means the same tickets on both, which is what "my reports" should mean for one person
+  with two phones.
+- Nothing identifies a phone across a factory reset. Any test for "is this the same device" would
+  also fail the reinstall case this is all for, and would leave the person's tickets unreachable
+  again.
+- The cost of sharing is registration churn, not lost data: each switch costs one registration, and
+  the door allows five per hour per install id. Alternating phones more than that in an hour means
+  both show the door's rate-limit sentence until the hour is out; nothing on the tickets changes.
+
+The app registers on a 401 at most once per screen, so a refused token cannot turn into a loop.
+
 ## What still works without any of it
 
 A report with no token is still filed, through the shared key, and marked **unattributed**: it

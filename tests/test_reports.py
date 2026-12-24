@@ -132,6 +132,29 @@ check("and the idempotency key of this one report", 'head["x-idempotency-key"]' 
 check("a refused token on a report is a re-register, not an error to show",
       "register=True" in reportClient, True)
 
+# --- a reinstall keeps the tickets, and the backup carries one thing --------------------------
+
+backup = read(os.path.join(ROOT, "src", "main", "res", "xml", "backup_rules.xml"))
+extraction = read(os.path.join(ROOT, "src", "main", "res", "xml", "data_extraction_rules.xml"))
+
+check("auto backup is on, so the install id can come back", 'android:allowBackup="true"' in manifest, True)
+check("Android 6 to 11 use the backup rules", 'android:fullBackupContent="@xml/backup_rules"' in manifest, True)
+check("Android 12 and later use the extraction rules",
+      'android:dataExtractionRules="@xml/data_extraction_rules"' in manifest, True)
+check("the preferences travel, because the install id is in them",
+      '<include domain="sharedpref" path="." />' in backup, True)
+check("the files directory does not, because it is over the quota",
+      'domain="file"' in backup, False)
+check("and the extraction rules say the same for the cloud",
+      'domain="sharedpref"' in extraction and 'domain="file"' in extraction, False)
+check("and for a phone-to-phone transfer", "<device-transfer>" in extraction, True)
+check("a restored token cannot be used: the keystore key does not travel",
+      'Prefs.put(c, TOKEN_ENC, "");' in device, True)
+check("so a restored phone registers again with the install id it kept",
+      "String t = token(c);" in device and "return register(c);" in device, True)
+check("and a refused token cannot loop within a screen", "&& !retried)" in ticket, True)
+check("nor within the list", "if (!second && (needRegister || lost))" in reports, True)
+
 # --- CI runs the new tests --------------------------------------------------------------------
 
 check("CI runs the client tests", "test_ticket_client" in workflow, True)

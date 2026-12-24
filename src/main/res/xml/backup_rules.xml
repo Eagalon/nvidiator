@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Auto backup, Android 6 to 11 (the fullBackupContent format).
+     One thing is backed up: the app's shared preferences. That file holds the install id, and the
+     install id is what makes this phone's reports its own - the tracker rotates the token when the
+     same install id registers again, so a restore brings the id back, the app registers with it,
+     and the person's tickets are still there.
+     Everything else is deliberately left out. The files directory holds unpacked Python, eSpeak's
+     voice data and installed add-ons, which is tens of megabytes; auto backup has a 25 MB quota,
+     and a backup over the quota fails as a whole, which would lose the install id along with it.
+     The settings are small and travel with the same preferences file.
+     Android 12 and later read res/xml/data_extraction_rules.xml instead; this file is what the
+     older versions use, and both must say the same thing. -->
+<full-backup-content>
+    <include domain="sharedpref" path="." />
+</full-backup-content>

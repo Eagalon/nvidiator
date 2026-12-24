@@ -343,8 +343,10 @@ kept in the box, and one button starts a new report with it already filled in, s
 retyped.
 
 Tickets belong to the phone, not to a name: a report filed from this phone appears here, and a
-report from another phone does not, whatever you type in the name field. Reinstalling the app, or
-clearing its data, starts a new installation, and reports filed before that stay with the old one.
+report from another phone does not, whatever you type in the name field. Reinstalling the app and
+restoring it from a backup keeps them, because the app's installation id comes back with the
+restore and registers again onto the same tickets. Clearing the app's data without a restore does
+start a new installation, and the reports filed before that stay with the old one.
 If the tracker cannot be reached, the screen says what happened and **Check again** tries again.
 
 ## Updates

@@ -103,5 +103,17 @@ check("a form field has words of its own", "R.string.qn_form_field" in service, 
 check("and the words are in the strings file", 'name="qn_form_field"' in strings_xml, True)
 check("no single-letter kind falls through to unknown", 'default: return "UNKNOWN";' in service, False)
 
+# 6. Add-on commands can be given a gesture from this screen, not only from the Add-ons screen.
+# NVIDIATOR-16: the Input gestures rework left the add-on section as plain text, so a person who
+# had always assigned add-on commands here found the capability gone. The picker lives in one
+# place now, so both screens offer the same gestures and neither can quietly lose it again.
+picker = read("AddonGesturePicker.java")
+check("the add-on section lists the add-on commands", "Addons.scriptList()" in activity, True)
+check("each add-on command is tappable", "AddonGesturePicker.pick(this, r[0], r[1], r[2], this::fill)" in activity, True)
+check("the add-on section is not plain text", "listed for reference" in activity, False)
+check("the Add-ons screen uses the same picker", "AddonGesturePicker.pick(" in read("AddonScriptsActivity.java"), True)
+check("the picker refuses to offer the menu gesture", '"menu".equals(cmd)) continue' in picker, True)
+check("and it says so in words", 'name="gesture_addon_assign_hint"' in strings_xml, True)
+
 print("%d failed" % fails)
 sys.exit(1 if fails else 0)

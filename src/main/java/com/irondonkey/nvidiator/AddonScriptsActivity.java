@@ -148,54 +148,9 @@ public class AddonScriptsActivity extends Activity {
         }).start();
     }
 
-    /** The gesture list: every touch gesture, except the ones that open the NVDA menu. */
+    /** The gesture list, shared with Input gestures: every touch gesture except the menu's own. */
     private void pickGesture(String addon, String script, String doc) {
-        Map<String, String> overrides = GestureMap.parse(Prefs.s(this, Prefs.GESTURE_MAP, ""));
-        final List<String> ids = new ArrayList<>();
-        List<String> labels = new ArrayList<>();
-        // Also offer real keyboard shortcut options alongside touch gestures.
-        String[][] kbShortcuts = {
-            {"kb:nvda+alt+1", "Keyboard: NVDA+Alt+1"},
-            {"kb:nvda+alt+2", "Keyboard: NVDA+Alt+2"},
-            {"kb:nvda+alt+3", "Keyboard: NVDA+Alt+3"},
-            {"kb:nvda+alt+4", "Keyboard: NVDA+Alt+4"},
-            {"kb:nvda+alt+5", "Keyboard: NVDA+Alt+5"},
-            {"kb:nvda+shift+1", "Keyboard: NVDA+Shift+1"},
-            {"kb:nvda+shift+2", "Keyboard: NVDA+Shift+2"},
-            {"kb:nvda+shift+3", "Keyboard: NVDA+Shift+3"},
-        };
-        for (String[] k : kbShortcuts) {
-            ids.add(k[0]);
-            labels.add(k[1]);
-        }
-        for (String[] g : GestureMap.GESTURES) {
-            String cmd = GestureMap.resolve(g[0], overrides);
-            if ("menu".equals(cmd)) continue; // always keep a way to open the NVDA menu
-            ids.add(g[0]);
-            String current = cmd == null
-                    ? getString(R.string.addons_gesture_free)
-                    : commandLabel(cmd);
-            labels.add(g[1] + " - " + current);
-        }
-        new AlertDialog.Builder(this)
-                .setTitle(getString(R.string.addons_pick, doc))
-                .setMessage(getString(R.string.addons_assign_note))
-                .setItems(labels.toArray(new String[0]), (d, which) -> {
-                    final String key = ids.get(which);
-                    new Thread(() -> {
-                        NvdaPy.ensure(this);
-                        JSONObject r = Addons.assignScript(addon, script, Addons.tsIdentifier(key));
-                        final String err = r.optString("error");
-                        final String gestureName = GestureMap.gestureName(key);
-                        runOnUiThread(() -> {
-                            if (!err.isEmpty()) { error(err); return; }
-                            Ui.speak(getString(R.string.addons_assigned, gestureName));
-                            fillAsync();
-                        });
-                    }).start();
-                })
-                .setNegativeButton(t("cancel"), null)
-                .show();
+        AddonGesturePicker.pick(this, addon, script, doc, this::fillAsync);
     }
 
     private void unassign(String addon, String script) {

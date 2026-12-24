@@ -241,6 +241,8 @@ The rules that make an announcement sound like NVDA rather than like a list: nam
 **Done when:** a device walkthrough of Settings, Messages, Phone, Chrome and YouTube produces announcements he would accept as NVDA's, recorded in the corpus.
 **Size:** L.
 
+**A form field in single-letter navigation, 24 December 2026.** Pressing F with nothing to find said "no next unknown": the message names the kind it looked for by NVDA's role, and a form field is not one of NVDA's roles, so it fell through to the role name for UNKNOWN. A form field now has words of its own, in `strings.xml` with the rest of the app's own strings, so the message reads "no next form field".
+
 ### 2.9 Keyboard echo and command keys
 Typed characters and words, `speakCommandKeys`, input help mode, the NVDA key on Insert and Caps Lock, single-letter navigation.
 

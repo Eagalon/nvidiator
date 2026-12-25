@@ -5,8 +5,8 @@ gestures and keyboard commands to a phone, along with NVDA's add-on support and 
 It is not made or endorsed by NV Access.
 
 This page is for someone who has just installed it and has never opened it. It goes screen by
-screen: what you land on, what is there, and what to do next. Everything here describes **0.2.1
-build 7**, the pre-release on the Releases page.
+screen: what you land on, what is there, and what to do next. Everything here describes
+**0.2.1 build 8**, the pre-release on the Releases page.
 
 Keep your current screen reader installed. Nvidiator is a pre-release and is not yet meant to be
 your only reader.
@@ -42,18 +42,20 @@ how you use the phone and how you get your old reader back.
 
 ## First open: the main screen
 
-The app opens on a screen titled **Nvidiator**. Nothing on this screen is spoken by Nvidiator: it
-has no voice until it is turned on as an accessibility service. Your current screen reader reads it.
+The app opens on a screen titled **Nvidiator**. Your current screen reader reads it. Nvidiator has
+no voice of its own until it is turned on as an accessibility service, with one exception, new in
+this build: while the reader is off, the screen says one line with Android's own voice - what the
+screen is, and what to do first - and stops the moment the reader starts. Settings, Speech turns
+that off. It is there for someone who has no screen reader installed yet and would otherwise be
+stuck at Android's accessibility settings.
 
-Before you can read the screen, three dialogs are waiting, stacked one on another. You meet them in
-this order, from the top down:
+Before you can read the screen, one dialog is waiting: **Permissions for add-ons.** It explains
+that add-ons can use the microphone, Bluetooth audio and notifications, with Allow and Not now.
+Allow leads to Android's own permission prompts.
 
-- **Nvidiator 0.2.1 build 7 pre-release - what is new**, the changelog, with one OK button. On a
-  first install this is the whole list, including entries from 7.3 and 7.4 that predate this build.
-- **Open the menu anywhere.** The Nvidiator menu can only be drawn over other apps with the Display
-  over other apps permission. Open settings, or Not now.
-- **Permissions for add-ons.** It explains that add-ons can use the microphone, Bluetooth audio and
-  notifications, with Allow and Not now. Allow leads to Android's own permission prompts.
+If this is an update rather than a first install, the changelog comes first: **Nvidiator 0.2.1
+build 8 - what is new**, with one OK button. It no longer appears on a first install, where it was
+history from before this app existed, stacked above a permission prompt.
 
 Under the dialogs is the screen itself, in this order:
 
@@ -88,9 +90,9 @@ It says Nvidiator can read everything on the screen and perform actions for you,
 accessibility shortcut (hold both volume keys) still works while it is on, and that it turns itself
 off if no speech starts within 15 seconds. Allow it.
 
-The first time this happens, the app also asks Android for the Display over other apps permission if
-you skipped it on the main screen. Without it the Nvidiator menu still opens, but inside the app
-instead of over whatever you were doing.
+The Nvidiator menu opens over other apps without any extra permission: it uses the accessibility
+overlay window type, which an accessibility service may use by itself. If a phone refuses to draw
+it over a particular app, the menu opens inside Nvidiator instead.
 
 ## What you hear when it starts
 
@@ -117,6 +119,10 @@ The welcome dialog can be opened again at any time from the menu, Help, **Welcom
 - **Double tap** anywhere. It activates the last item you heard.
 - **Swipe right** for the next item, **swipe left** for the previous one.
 - **Two-finger tap** stops speech (Android 11 and newer).
+- **Putting a finger down** stops speech at once, before Android works out what the gesture is.
+  That is on by default, and Settings, Speech has **Stop speech when a finger lands, and with a
+  double tap** to turn it off, which is worth doing if a resting finger keeps cutting a sentence
+  short.
 
 Then the menu: **swipe down then right**, or **three-finger tap**, or **two-finger double tap**.
 The first of those is a one-finger gesture and works on every Android version. If you ever lose the
@@ -201,7 +207,7 @@ does instead of doing it, and the same gesture turns it off again.
 
 ## Touch gestures
 
-These are the defaults in build 7. Input gestures is where to look if yours differ, because you or
+These are the defaults in build 8. Input gestures is where to look if yours differ, because you or
 an add-on can change any of them.
 
 One finger, every Android version:
@@ -272,6 +278,9 @@ default and either can be turned off in Settings, Keyboard.
 - **Nvidiator+Ctrl+arrows**: the synthesizer settings ring, rate, pitch and volume.
 - **Nvidiator+Ctrl+G**: Settings. **Nvidiator+Ctrl+Z**: the Python console.
 - **Control** on its own: stop speech.
+
+In a web page, while you are not typing in an edit box and not in focus mode, **Down arrow** and
+**Up arrow** go to the next and previous item, and **Enter** or **Space** activates the current one.
 
 Single letter navigation works while you are not typing in an edit box and not in focus mode:
 **H** heading, **K** link, **B** button, **E** edit field, **F** form field, **X** check box,
@@ -359,8 +368,12 @@ If the tracker cannot be reached, the screen says what happened and **Check agai
 Menu, Help, **Check for updates...**, or the button on the main screen. The screen shows the
 installed version and the channel this install follows. The channel comes from the version string,
 not from a setting: a version with a channel marker follows that channel and the quieter ones, and a
-version with no marker counts as stable. This build's version is `0.2.1+build.7`, which has no
-marker, so the line says **stable** even though the release is published as a pre-release.
+version with no marker counts as stable. This build's version is `0.2.1+build.8`, which has no
+marker, so the line says **stable**. What that means in practice changed in this build: an install
+with no marker follows the newest release of any kind, pre-release included, so a build 8 install is
+offered the next build however it is flagged. Builds 7 and earlier followed only stable releases and
+were offered nothing at all while every release was a pre-release, which is why this one had to be
+installed by hand.
 
 **Check for updates** reports either the newest build on your channel or a version with **Download
 and install** and **Skip this version**. Android asks once to allow Nvidiator to install apps before

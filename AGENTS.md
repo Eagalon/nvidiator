@@ -72,6 +72,15 @@ A fix is not reported as done without a test that fails on the old code and pass
 behaviour genuinely cannot be tested without a device, say so where the test would have gone, and
 say what the test would have checked.
 
+## The walkthrough names the build it describes
+
+`docs/getting-started.md` is the page a new tester reads first, and it says which build it
+describes. `tools/check_version.py --walkthrough` fails the build, and refuses the release, when
+that page names a different build from the one in `build.gradle`. Naming the build is the half a
+check can do; the other half is the pass over what is new, and the failure message asks for it. A
+release that leaves the walkthrough describing the build before it sends a new tester to
+instructions that are not what the app does.
+
 ## Verified means verified on the thing that matters
 
 Nothing is described as verified unless it was verified on the thing that matters: a device for

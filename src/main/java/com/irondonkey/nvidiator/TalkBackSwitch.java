@@ -18,14 +18,24 @@ import java.util.List;
 public final class TalkBackSwitch {
     private TalkBackSwitch() {}
 
-    public static String talkBackComponent(Context c) {
+    private static List<String> installed(Context c) {
+        List<String> out = new ArrayList<>();
         AccessibilityManager am = (AccessibilityManager) c.getSystemService(Context.ACCESSIBILITY_SERVICE);
-        if (am == null) return null;
-        for (AccessibilityServiceInfo s : am.getInstalledAccessibilityServiceList()) {
-            String id = s.getId();
-            if (id != null && id.toLowerCase().contains("talkback")) return id;
-        }
-        return null;
+        if (am == null) return out;
+        for (AccessibilityServiceInfo s : am.getInstalledAccessibilityServiceList()) out.add(full(s.getId()));
+        return out;
+    }
+
+    /** "pkg/.Service" and "pkg/pkg.Service" are the same service: always the long form here. */
+    private static String full(String id) {
+        ComponentName cn = id == null ? null : ComponentName.unflattenFromString(id);
+        return cn == null ? id : cn.flattenToString();
+    }
+
+    private static List<String> enabled(Context c) {
+        List<String> out = new ArrayList<>();
+        for (String s : split(NvidiatorService.enabledServices(c))) out.add(full(s));
+        return out;
     }
 
     private static List<String> split(String s) {
@@ -35,20 +45,9 @@ public final class TalkBackSwitch {
         return out;
     }
 
-    private static boolean same(String a, String b) {
-        ComponentName ca = ComponentName.unflattenFromString(a), cb = ComponentName.unflattenFromString(b);
-        return ca != null && ca.equals(cb);
-    }
-
-    private static boolean swap(Context c, String remove, String add) {
-        if (!NvidiatorService.hasSecureSettings(c) || add == null) return false;
+    private static boolean write(Context c, List<String> out) {
+        if (!NvidiatorService.hasSecureSettings(c)) return false;
         try {
-            List<String> list = split(NvidiatorService.enabledServices(c));
-            List<String> out = new ArrayList<>();
-            for (String s : list) if (remove == null || !same(s, remove)) out.add(s);
-            boolean has = false;
-            for (String s : out) if (same(s, add)) has = true;
-            if (!has) out.add(add);
             Settings.Secure.putString(c.getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, String.join(":", out));
             Settings.Secure.putInt(c.getContentResolver(), Settings.Secure.ACCESSIBILITY_ENABLED, 1);
             return true;
@@ -60,11 +59,20 @@ public final class TalkBackSwitch {
 
     /** Turns Nvidiator off and TalkBack on. */
     public static boolean toTalkBack(Context c) {
-        return swap(c, NvidiatorService.self(c).flattenToString(), talkBackComponent(c));
+        String back = ReaderSwitch.back(Prefs.s(c, Prefs.LAST_TALKBACK, null), installed(c));
+        if (back == null) return false;
+        List<String> out = enabled(c);
+        out.remove(NvidiatorService.self(c).flattenToString());
+        if (!out.contains(back)) out.add(back);
+        return write(c, out);
     }
 
     /** Turns TalkBack off and Nvidiator on. */
     public static boolean toNvidiator(Context c) {
-        return swap(c, talkBackComponent(c), NvidiatorService.self(c).flattenToString());
+        List<String> on = enabled(c);
+        for (String s : on) {
+            if (ReaderSwitch.isTalkBack(s)) Prefs.get(c).edit().putString(Prefs.LAST_TALKBACK, s).apply();
+        }
+        return write(c, ReaderSwitch.toSelf(on, NvidiatorService.self(c).flattenToString()));
     }
 }

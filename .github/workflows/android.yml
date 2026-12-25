@@ -237,7 +237,7 @@ jobs:
           for t in test_addon_api_version test_addon_library test_addons test_braille_louis test_bridge \
                    test_changelog test_console test_displaystring test_espeak_files test_exit_codes test_gestures \
                    test_health test_inbox_gate test_menu test_notifications test_own_strings test_package_name test_settings_panel \
-                   test_report test_reports test_store test_ticket_client test_update test_v26_speech test_wx; do
+                   test_report test_reports test_store test_ticket_client test_update test_v26_speech test_walkthrough test_wx; do
             echo "== $t"
             python3 "tests/$t.py"
           done
@@ -254,7 +254,8 @@ jobs:
           LABEL=$(grep -oP '<string name="app_version_label">\K[^<]+' src/main/res/values/strings.xml)
           test -n "$VERSION" || { echo "::error::no versionName in build.gradle"; exit 1; }
           test -n "$LABEL" || { echo "::error::no app_version_label in strings.xml"; exit 1; }
-          CHANNEL=$(python3 tools/check_version.py --version "$VERSION" --label "$LABEL")
+          CHANNEL=$(python3 tools/check_version.py --version "$VERSION" --label "$LABEL" \
+                    --walkthrough docs/getting-started.md)
           echo "versionName $VERSION, shown as \"$LABEL\", on the $CHANNEL channel" >> "$GITHUB_STEP_SUMMARY"
 
       # AGENTS.md: every published build gets an entry in CHANGELOG.md, and the README's "Latest
@@ -392,7 +393,8 @@ jobs:
           # The tag is the version, and nothing else: the updater reads the channel out of it, so
           # a tag that does not carry the version would put a build on the wrong path.
           TAG=${INPUT_TAG:-v${VERSION}}
-          CHANNEL=$(python3 tools/check_version.py --version "$VERSION" --tag "$TAG")
+          CHANNEL=$(python3 tools/check_version.py --version "$VERSION" --tag "$TAG" \
+                    --walkthrough docs/getting-started.md)
           # Notes are written by hand, in the repository, per tag: a release that says what it
           # contains cannot be generated from commit subjects. The fallback is deliberately plain
           # rather than pretending to be a description.

@@ -59,6 +59,27 @@ public final class Nodes {
                 || s.equals("GridView") || s.startsWith("ViewPager") || s.equals("WebView");
     }
 
+    /** A web page's content, in any browser: Chromium and Firefox each mark their nodes. */
+    static boolean isWeb(AccessibilityNodeInfo n) {
+        return !chromeRole(n).isEmpty() || !extra(n, "AccessibilityNodeInfo.geckoRole").isEmpty()
+                || simpleClass(n).equals("WebView");
+    }
+
+    /** The page itself. */
+    static boolean isWebRoot(AccessibilityNodeInfo n) {
+        return simpleClass(n).equals("WebView") || chromeRoleNorm(n).equals("rootwebarea");
+    }
+
+    static boolean isWebWrapper(AccessibilityNodeInfo n) {
+        return isWeb(n) && StopLogic.isWebWrapper(true, n.getChildCount(),
+                !ownText(n).isEmpty() || !supplemental(n).isEmpty(), hasOwnWidget(n), chromeRoleNorm(n));
+    }
+
+    /** Chrome 150 and newer put a form field's label and the page's title here (Android 16). */
+    static String supplemental(AccessibilityNodeInfo n) {
+        return Build.VERSION.SDK_INT >= 36 ? str(n.getSupplementalDescription()) : "";
+    }
+
     static String ownText(AccessibilityNodeInfo n) {
         String cd = str(n.getContentDescription());
         if (!cd.isEmpty()) return cd;
@@ -85,10 +106,20 @@ public final class Nodes {
     }
 
     static void collectText(AccessibilityNodeInfo n, StringBuilder sb, int depth) {
+        collectText(n, sb, depth, true);
+    }
+
+    private static void collectText(AccessibilityNodeInfo n, StringBuilder sb, int depth, boolean onlyVisible) {
         if (depth > 8) return;
         for (int i = 0; i < n.getChildCount(); i++) {
             AccessibilityNodeInfo c = n.getChild(i);
-            if (c == null || !c.isVisibleToUser()) continue;
+            if (c == null || (onlyVisible && !c.isVisibleToUser())) continue;
+            if (isWebRoot(c)) {
+                // The frame around a page is called by the page's title, not by all its text.
+                String title = name(c);
+                if (!title.isEmpty()) sb.append(sb.length() > 0 ? ", " : "").append(title);
+                continue;
+            }
             String status = tickWord(c);
             // Keep chat status tick icons even if their wrapper is clickable/focusable.
             if (status.isEmpty() && (c.isClickable() || c.isCheckable() || c.isEditable())) continue;
@@ -105,7 +136,7 @@ public final class Nodes {
                 if (sb.length() > 0) sb.append(", ");
                 sb.append(status);
             }
-            collectText(c, sb, depth + 1);
+            collectText(c, sb, depth + 1, onlyVisible);
         }
     }
 
@@ -137,7 +168,8 @@ public final class Nodes {
 
     static String name(AccessibilityNodeInfo n) {
         String t = ownText(n);
-        if (t.isEmpty() && !n.isEditable()) t = extraUiLabel(n);
+        // A page is called by its title, never by all the text on it.
+        if (isWebRoot(n)) return t.isEmpty() ? supplemental(n) : t;
         if (!t.isEmpty() && !n.isEditable()) {
             if (n.getChildCount() > 0) {
                 StringBuilder ticks = new StringBuilder();
@@ -148,12 +180,15 @@ public final class Nodes {
         }
         if (n.isEditable()) return "";
         StringBuilder sb = new StringBuilder();
-        collectText(n, sb, 0);
-        return sb.toString();
+        String label = supplemental(n);
+        if (label.isEmpty()) collectText(n, sb, 0);
+        // A row half scrolled off the screen: its title is out of sight, but still its name.
+        if (label.isEmpty() && sb.length() == 0) collectText(n, sb, 0, false);
+        return StopLogic.pickName(t, label, sb.toString(), extraUiLabel(n));
     }
 
     static boolean hasSpeech(AccessibilityNodeInfo n) {
-        if (!ownText(n).isEmpty() || !extraUiLabel(n).isEmpty() || hasOwnWidget(n)) return true;
+        if (!ownText(n).isEmpty() || !supplemental(n).isEmpty() || !extraUiLabel(n).isEmpty() || hasOwnWidget(n)) return true;
         if (Build.VERSION.SDK_INT >= 26 && !str(n.getHintText()).isEmpty()) return true;
         StringBuilder sb = new StringBuilder();
         collectText(n, sb, 0);
@@ -213,7 +248,8 @@ public final class Nodes {
         if (ok && n.isVisibleToUser()) {
             if (expected == null) return n;
             String curSig = sigOf(n);
-            if (expected.equals(curSig) || sigNoBounds(expected).equals(sigNoBounds(curSig))) {
+            // A web node keeps its identity while its text changes ("Play" becomes "Pause").
+            if (isWeb(n) || expected.equals(curSig) || sigNoBounds(expected).equals(sigNoBounds(curSig))) {
                 synchronized (Nodes.class) { sigs.put(n, curSig); }
                 return n;
             }
@@ -221,15 +257,22 @@ public final class Nodes {
         // Stale: rebuild the list and find the same item again.
         invalidateStops();
         NvidiatorService svc = NvidiatorService.get();
-        AccessibilityNodeInfo root = svc == null ? null : svc.getRootInActiveWindow();
+        // Its own window first: beside another pane, the active window is often the other one.
+        android.view.accessibility.AccessibilityWindowInfo win = n.getWindow();
+        AccessibilityNodeInfo root = win == null ? null : win.getRoot();
+        if (root == null) root = svc == null ? null : svc.getRootInActiveWindow();
         if (root == null || expected == null) return ok && n.isVisibleToUser() ? n : null;
         String want = sigNoBounds(expected);
-        for (AccessibilityNodeInfo c : stops(root)) {
-            String cs;
-            synchronized (Nodes.class) { cs = sigs.get(c); }
-            if (cs != null && sigNoBounds(cs).equals(want)) return c;
+        List<AccessibilityNodeInfo> fresh = stops(root);
+        List<String> found = new ArrayList<>();
+        synchronized (Nodes.class) {
+            for (AccessibilityNodeInfo c : fresh) {
+                String cs = sigs.get(c);
+                found.add(cs == null ? "" : sigNoBounds(cs));
+            }
         }
-        return null;
+        int at = StopLogic.onlyMatch(found, want);
+        return at < 0 ? null : fresh.get(at);
     }
 
     public static List<AccessibilityNodeInfo> stops(AccessibilityNodeInfo root) {
@@ -262,7 +305,7 @@ public final class Nodes {
         boolean stop = false;
         if (visible) {
             boolean act = isActionable(n);
-            if (act && !isContainer(n)) {
+            if (act && !isContainer(n) && !isWebWrapper(n)) {
                 stop = insideStop ? (hasOwnWidget(n) || !ownText(n).isEmpty() || hasSpeech(n)) : hasSpeech(n);
             } else if (!act && !insideStop && !ownText(n).isEmpty()) {
                 stop = true;
@@ -275,8 +318,9 @@ public final class Nodes {
         boolean mayHoldVisibleWebChildren = (n.getChildCount() > 0)
                 && (isContainer(n) || !chromeRoleNorm(n).isEmpty() || simpleClass(n).equals("WebView") || depth < 12);
         if (!visible && depth > 0 && !mayHoldVisibleWebChildren) return;
+        boolean inside = StopLogic.swallowsChildren(insideStop, stop, stop && isContainer(n));
         for (int i = 0; i < n.getChildCount(); i++) {
-            collectStops(n.getChild(i), insideStop || stop, out, depth + 1);
+            collectStops(n.getChild(i), inside, out, depth + 1);
         }
     }
 
@@ -285,7 +329,7 @@ public final class Nodes {
         if (n == null) return null;
         AccessibilityNodeInfo cur = n;
         for (int i = 0; i < 8 && cur != null; i++) {
-            if (cur.isVisibleToUser() && isActionable(cur) && !isContainer(cur) && hasSpeech(cur)) return cur;
+            if (cur.isVisibleToUser() && isActionable(cur) && !isContainer(cur) && !isWebWrapper(cur) && hasSpeech(cur)) return cur;
             cur = cur.getParent();
         }
         if (!ownText(n).isEmpty()) return n;
@@ -366,6 +410,7 @@ public final class Nodes {
                 AccessibilityNodeInfo lb = n.getLabeledBy();
                 if (lb != null) label = ownText(lb);
                 if (label.isEmpty()) label = str(n.getContentDescription());
+                if (label.isEmpty()) label = supplemental(n);
                 if (!label.isEmpty()) o.put("label", label);
             }
             if (Build.VERSION.SDK_INT >= 26) {

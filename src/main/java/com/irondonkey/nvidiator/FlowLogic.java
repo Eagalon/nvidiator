@@ -11,6 +11,36 @@ public final class FlowLogic {
     private FlowLogic() {}
 
     /**
+     * The app window a swipe goes on to past the edge of the current one. A tablet shows Settings
+     * as two windows, the categories and the open page, and swipes have to reach both.
+     *
+     * @param tops the app windows' top edges, in the order the system lists them
+     * @param lefts their left edges
+     * @param cur the window the navigator is in, or -1
+     * @param wrap whether the last window leads back to the first
+     * @param rtl whether the screen reads right to left
+     * @return the index of the window to go to, or -1 when there is none
+     */
+    public static int nextWindow(int[] tops, int[] lefts, int cur, int dir, boolean wrap, boolean rtl) {
+        int n = tops.length;
+        if (cur < 0 || n < 2) return -1;
+        Integer[] order = new Integer[n];
+        for (int i = 0; i < n; i++) order[i] = i;
+        java.util.Arrays.sort(order, (a, b) -> tops[a] != tops[b] ? Integer.compare(tops[a], tops[b])
+                : (rtl ? Integer.compare(lefts[b], lefts[a]) : Integer.compare(lefts[a], lefts[b])));
+        int at = java.util.Arrays.asList(order).indexOf(cur) + dir;
+        if (at >= 0 && at < n) return order[at];
+        return wrap ? order[(at + n) % n] : -1;
+    }
+
+    /** Whether an unmodified Enter, Space, Up or Down belongs to browse mode, as in NVDA: Enter and
+     *  Space press the item the navigator is on, because the browser's own focus is often somewhere
+     *  else, and the arrows move through the page. */
+    public static boolean browseKey(boolean modified, boolean web, boolean focusMode, boolean typing) {
+        return !modified && web && !focusMode && !typing;
+    }
+
+    /**
      * Whether a swipe should scroll the list first. True when automatic scrolling is on, the
      * navigator is inside a list that can still scroll that way, and the next item in reading
      * order is outside that list (or there is none). That is the moment TalkBack users would

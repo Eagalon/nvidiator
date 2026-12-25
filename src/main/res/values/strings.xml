@@ -243,7 +243,7 @@
     <string name="cmd_scroll_forward">Scrolls the list forward</string>
     <string name="cmd_scroll_backward">Scrolls the list back</string>
     <string name="cmd_auto_scroll">Toggles automatic scrolling of lists</string>
-    <string name="cmd_tap_interrupt">Toggles speech interrupt on double tap and hold</string>
+    <string name="cmd_tap_interrupt">Toggles stopping speech when a finger lands, and on double tap</string>
     <string name="cmd_input_gestures">Shows the Input gestures dialog</string>
     <string name="cmd_addon_store">Opens the Add-on Store</string>
     <string name="cmd_say_cap">Toggles saying cap before capitals</string>
@@ -255,8 +255,8 @@
     <string name="screen_off">Screen off</string>
     <string name="auto_scroll_on">Automatic scrolling on</string>
     <string name="auto_scroll_off">Automatic scrolling off</string>
-    <string name="tap_interrupt_on">Speech interrupt on double tap on</string>
-    <string name="tap_interrupt_off">Speech interrupt on double tap off</string>
+    <string name="tap_interrupt_on">Stopping speech on touch on</string>
+    <string name="tap_interrupt_off">Stopping speech on touch off</string>
     <string name="say_cap_on">Say cap before capitals on</string>
     <string name="say_cap_off">Say cap before capitals off</string>
     <string name="cleared">Cleared</string>
@@ -295,7 +295,7 @@
     <string name="welcome_android">On Android, swipe down then right, tap with three fingers, or double tap with two fingers to open the Nvidiator menu. Hold both volume keys to switch the accessibility shortcut back to TalkBack.</string>
     <string name="settings_lock_announce">Announce when the screen locks and unlocks</string>
     <string name="settings_auto_scroll">Automatic scrolling: swiping past the last visible item scrolls the list</string>
-    <string name="settings_tap_interrupt">Stop speech on double tap and double tap and hold</string>
+    <string name="settings_tap_interrupt">Stop speech when a finger lands on the screen, and on double tap and double tap and hold</string>
     <string name="settings_clipboard_sounds">Play sounds when copying and pasting</string>
     <string name="settings_connection_sounds">Play sounds when a device connects or disconnects</string>
     <string name="settings_categories_hint">Choose a category</string>
@@ -381,9 +381,6 @@
     <string name="perm_message">Add-ons can use the microphone (voice input), Bluetooth audio and notifications. Allow these so add-ons that need them work.</string>
     <string name="perm_allow">Allow</string>
     <string name="perm_later">Not now</string>
-    <string name="overlay_title">Open the menu anywhere</string>
-    <string name="overlay_message">The Nvidiator menu opens over other apps only with the Display over other apps permission. Allow it for Nvidiator.</string>
-    <string name="overlay_allow">Open settings</string>
     <string name="addon_word">add-on</string>
     <string name="addon_settings_failed">These settings could not open. Try again, or turn the add-on off and on.</string>
     <string name="menu_settings_items">Add-on settings</string>
@@ -564,7 +561,7 @@
     <string name="set_report_tooltips">Say tooltips</string>
     <string name="set_formatting_note">These change what is said when you move to a heading, a link or an item with a tooltip.</string>
     <string name="set_auto_scroll">Scroll lists by itself at the end of the screen</string>
-    <string name="set_tap_interrupt">Stop speech with a double tap</string>
+    <string name="set_tap_interrupt">Stop speech when a finger lands, and with a double tap</string>
     <string name="set_sound_follows">Nvidiator sounds follow the voice volume</string>
     <string name="menu_submenu">submenu</string>
     <string name="menu_checked">checked</string>

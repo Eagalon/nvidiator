@@ -54,8 +54,63 @@ public class DecisionTests {
 		startupSpeech();
 		notificationSpeech();
 		reportText();
+		readerSwitch();
+		stopLogic();
+		flowLogic();
 		System.out.println(fails + " failed");
 		System.exit(fails == 0 ? 0 : 1);
+	}
+
+	private static void readerSwitch() {
+		// Regression: with Google's suite installed, "the first service named talkback" was Select
+		// to Speak, so the reader in use stayed on beside Nvidiator.
+		String speak = "com.google.android.marvin.talkback/com.google.android.accessibility.selecttospeak.SelectToSpeakService";
+		String google = "com.google.android.marvin.talkback/com.google.android.marvin.talkback.TalkBackService";
+		String fork = "fyi.quin.backtalk/com.google.android.marvin.talkback.TalkBackService";
+		java.util.List<String> installed = java.util.Arrays.asList(speak, fork, google);
+		check("the reader in use is turned off", ReaderSwitch.toSelf(java.util.Arrays.asList("a/b", fork), "me/me"),
+				java.util.Arrays.asList("a/b", "me/me"));
+		check("Select to Speak is left alone", ReaderSwitch.toSelf(java.util.Arrays.asList(speak), "me/me"),
+				java.util.Arrays.asList(speak, "me/me"));
+		check("back to the reader that was on", ReaderSwitch.back(google, installed), google);
+		check("never back to Select to Speak", ReaderSwitch.back(null, installed), fork);
+		check("the last reader was removed", ReaderSwitch.back("gone/x.TalkBackService", installed), fork);
+		// The framework state behind this needs a device: after TalkBack was turned off with
+		// Nvidiator on, a tap has to move to the item under the finger.
+		check("another reader keeps its gestures", ReaderSwitch.touchTaken(java.util.Arrays.asList("me/me", fork), "me/me"), true);
+		check("alone, Nvidiator gives them back to Android", ReaderSwitch.touchTaken(java.util.Arrays.asList("me/me"), "me/me"), false);
+		check("no TalkBack at all", ReaderSwitch.back(null, java.util.Arrays.asList(speak)), null);
+	}
+
+	private static void stopLogic() {
+		check("a row's state does not replace its title", StopLogic.pickName("", "", "Accessibility, Vision", "Selected"), "Accessibility, Vision");
+		check("a state names an item with nothing else", StopLogic.pickName("", "", "", "Selected"), "Selected");
+		check("a form field's label", StopLogic.pickName("", "Subscribe", "", ""), "Subscribe");
+		check("a focusable page section is no stop", StopLogic.isWebWrapper(true, 3, false, false, "main"), true);
+		check("a link with children is a stop", StopLogic.isWebWrapper(true, 1, false, false, "link"), false);
+		check("a native row is a stop", StopLogic.isWebWrapper(false, 2, false, false, ""), false);
+		check("a titled page does not swallow its text", StopLogic.swallowsChildren(false, true, true), false);
+		check("a button does", StopLogic.swallowsChildren(false, true, false), true);
+		java.util.List<String> rows = java.util.Arrays.asList("|Row|", "|Row|", "|Row|Display");
+		check("rows that look alike are not guessed at", StopLogic.onlyMatch(rows, "|Row|"), -1);
+		check("the only match is found", StopLogic.onlyMatch(rows, "|Row|Display"), 2);
+		check("no match", StopLogic.onlyMatch(rows, "|Row|Battery"), -1);
+	}
+
+	private static void flowLogic() {
+		// Settings on a tablet: the open page (left edge 700) is listed before the categories (0).
+		int[] tops = {0, 0}, lefts = {700, 0};
+		check("back from the page reaches the categories", FlowLogic.nextWindow(tops, lefts, 0, -1, true, false), 1);
+		check("on from the categories reaches the page", FlowLogic.nextWindow(tops, lefts, 1, 1, true, false), 0);
+		check("past the last pane, wrap to the first", FlowLogic.nextWindow(tops, lefts, 0, 1, true, false), 1);
+		check("past the last pane without wrapping", FlowLogic.nextWindow(tops, lefts, 0, 1, false, false), -1);
+		check("right to left, the page comes first", FlowLogic.nextWindow(tops, lefts, 1, 1, false, true), -1);
+		check("one window leads nowhere", FlowLogic.nextWindow(new int[] {0}, new int[] {0}, 0, 1, true, false), -1);
+		check("a web page's keys are browse mode's", FlowLogic.browseKey(false, true, false, false), true);
+		check("with a modifier they are not", FlowLogic.browseKey(true, true, false, false), false);
+		check("typing in a field", FlowLogic.browseKey(false, true, false, true), false);
+		check("focus mode gives them to the page", FlowLogic.browseKey(false, true, true, false), false);
+		check("an app keeps its own keys", FlowLogic.browseKey(false, false, false, false), false);
 	}
 
 	private static void startupSpeech() {

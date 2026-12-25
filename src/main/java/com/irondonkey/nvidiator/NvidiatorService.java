@@ -186,6 +186,7 @@ public class NvidiatorService extends AccessibilityService {
         Sounds.play("start");
         speech.start(this::onSpeechReady);
         registerV02Receivers();
+        watchOtherReaders();
         // Right after a restart, before the first unlock, /data is still encrypted: Python
         // and the TTS engine cannot start yet. Navigation and sounds work from the start;
         // focus moves confirm with a beep until speech is possible, and the full reader
@@ -371,6 +372,10 @@ public class NvidiatorService extends AccessibilityService {
         if (shutdownDone) return;  // onUnbind and onDestroy both land here
         shutdownDone = true;
         unregisterV02Receivers();
+        main.removeCallbacks(releaseGesturesLater);
+        if (Build.VERSION.SDK_INT >= 33 && readersListener != null) {
+            ((AccessibilityManager) getSystemService(Context.ACCESSIBILITY_SERVICE)).removeAccessibilityServicesStateChangeListener(readersListener);
+        }
         if (coreReceiverRegistered) { try { unregisterReceiver(coreReceiver); } catch (Throwable ignored) {} coreReceiverRegistered = false; }
         main.removeCallbacks(holdCheck);
         boolean wasInstance = instance == this;
@@ -763,7 +768,8 @@ public class NvidiatorService extends AccessibilityService {
             }
             lastWindowEventText = joinText(e).trim();
             updateGameQuiet();
-            if (changed && gameQuiet) applyTouchExploration();
+            // Sleep mode hands the whole screen to one app: take it back in every other one.
+            if ((changed && gameQuiet) || SleepList.sleepsIn(sleepingApps, activePkg) != touchAsleep) applyTouchExploration();
         }
         if (gameQuiet && type != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             // Gaming mode: watch for an edit box taking or leaving focus and immediately
@@ -798,7 +804,11 @@ public class NvidiatorService extends AccessibilityService {
                 touchExploring = false;
                 gestureInProgress = false;
                 if (sayAllActive) stopSayAll();
+                // Silence the last item now, while Android is still working out the gesture. An engine
+                // can take 200 ms to stop, and the next item had to wait for that.
+                else if (speech != null && Prefs.tapInterrupt(this)) speech.cancel();
                 touchFirstNode = null;
+                hoverSpoken = false;
                 // Hover state is per-touch: whatever the previous finger hovered - keyboard
                 // key or otherwise - is gone now. Without this, a flag left over from the
                 // keyboard makes lifts anywhere on screen act like key presses.
@@ -883,6 +893,8 @@ public class NvidiatorService extends AccessibilityService {
                 AccessibilityNodeInfo src = e.getSource();
                 if (src == null) break;
                 if (src.equals(ownFocusTarget) || src.equals(navigator)) { ownFocusTarget = null; break; }
+                // A late event for an item a fast swipe has already left.
+                if (!src.refresh() || !src.isAccessibilityFocused()) break;
                 // Something else (an app, or the system) moved accessibility focus: follow it, like NVDA's navigator follows focus.
                 navigator = src;
                 reviewText = textFor(src);
@@ -970,9 +982,14 @@ public class NvidiatorService extends AccessibilityService {
         lastHoverIme = false;
         AccessibilityWindowInfo w = stop.getWindow();
         if (w != null && w.getType() == AccessibilityWindowInfo.TYPE_INPUT_METHOD) lastHoverIme = true;
-        if (stop.equals(navigator)) return;
+        // The item the navigator is already on is still said once for each new touch.
+        if (stop.equals(navigator) && hoverSpoken) return;
+        hoverSpoken = true;
         setNavigator(stop, true, true);
     }
+
+    /** Something was said for this touch already. */
+    private boolean hoverSpoken;
 
     private void onFocus(AccessibilityNodeInfo src) {
         if (src == null) return;
@@ -989,9 +1006,15 @@ public class NvidiatorService extends AccessibilityService {
             lastSelStart = src.getTextSelectionStart();
             lastSelEnd = src.getTextSelectionEnd();
         }
+        if (Nodes.isWebRoot(src)) forgetPlace();   // a new page: swipes start at its top
         if (src.equals(navigator)) return;
         main.removeCallbacks(windowChanged);
         setNavigator(src, true, true);
+    }
+
+    private void forgetPlace() {
+        lastNavIdx = -1;
+        lastNavSig = "";
     }
 
     private void onWindowSettled() {
@@ -1008,6 +1031,7 @@ public class NvidiatorService extends AccessibilityService {
         // the navigator on the key it is on, so typing a PIN is not interrupted by a re-read of the screen.
         if (isLocked() && navigator != null && navigator.refresh() && navigator.isVisibleToUser()) return;
         lastContainers = new ArrayList<>();
+        forgetPlace();
         StringBuilder sb = new StringBuilder();
         String title = windowTitle();
         long nowWin = SystemClock.uptimeMillis();
@@ -1021,7 +1045,8 @@ public class NvidiatorService extends AccessibilityService {
             lastAnnouncedWinAt = nowWin;
         }
         AccessibilityNodeInfo target = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
-        if (target == null || !target.isVisibleToUser()) {
+        if (target == null || !target.isVisibleToUser() || !Nodes.hasSpeech(target)) {
+            // Settings focuses a wrapper with no name of its own, which was read as "unknown".
             List<AccessibilityNodeInfo> stops = Nodes.stops(root);
             target = stops.isEmpty() ? null : stops.get(0);
         }
@@ -1356,7 +1381,12 @@ public class NvidiatorService extends AccessibilityService {
             }
         }
         int next;
-        if (idx < 0) {
+        if (idx < 0 && navigator != null && Nodes.isWebRoot(navigator)) {
+            // On the page itself: go to its first item, or back to what is before the page.
+            int first = 0;
+            while (first < stops.size() && !isInside(stops.get(first), navigator)) first++;
+            next = dir > 0 ? first : first - 1;
+        } else if (idx < 0) {
             if (lastNavIdx >= 0 && lastNavIdx < stops.size()) {
                 next = Math.max(0, Math.min(stops.size() - 1, lastNavIdx + dir));
             } else {
@@ -1401,12 +1431,32 @@ public class NvidiatorService extends AccessibilityService {
         try {
             AccessibilityWindowInfo cur = null;
             AccessibilityWindowInfo app = null;
+            List<List<AccessibilityNodeInfo>> panes = new ArrayList<>();
+            List<android.graphics.Rect> places = new ArrayList<>();
+            int at = -1;
             for (AccessibilityWindowInfo w : getWindows()) {
                 AccessibilityNodeInfo r = w.getRoot();
                 if (r == null) continue;
                 if (r.equals(currentRoot)) cur = w;
+                if (w.getType() == AccessibilityWindowInfo.TYPE_APPLICATION
+                        && !(Build.VERSION.SDK_INT >= 26 && w.isInPictureInPictureMode())) {
+                    List<AccessibilityNodeInfo> in = Nodes.stops(r);
+                    if (!in.isEmpty()) {
+                        android.graphics.Rect b = new android.graphics.Rect();
+                        w.getBoundsInScreen(b);
+                        if (r.equals(currentRoot)) at = panes.size();
+                        panes.add(in);
+                        places.add(b);
+                    }
+                }
                 if (w.getType() == AccessibilityWindowInfo.TYPE_APPLICATION && (app == null || w.isActive())) app = w;
             }
+            // Beside another app window, such as the two halves of Settings on a tablet.
+            int[] tops = new int[places.size()], lefts = new int[places.size()];
+            for (int i = 0; i < tops.length; i++) { tops[i] = places.get(i).top; lefts[i] = places.get(i).left; }
+            int to = FlowLogic.nextWindow(tops, lefts, at, dir, Prefs.b(this, "navWrap", true),
+                    getResources().getConfiguration().getLayoutDirection() == android.view.View.LAYOUT_DIRECTION_RTL);
+            if (to >= 0) return panes.get(to).get(dir > 0 ? 0 : panes.get(to).size() - 1);
             // Only a system bar leads back to the app. An app window never leads to a bar.
             if (cur == null || cur.getType() != AccessibilityWindowInfo.TYPE_SYSTEM || app == null) return null;
             List<AccessibilityNodeInfo> s = Nodes.stops(app.getRoot());
@@ -1877,9 +1927,9 @@ public class NvidiatorService extends AccessibilityService {
                         .setNegativeButton("Cancel", null)
                         .create();
                 if (dlg.getWindow() != null) {
-                    dlg.getWindow().setType(Build.VERSION.SDK_INT >= 26
-                            ? android.view.WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
-                            : android.view.WindowManager.LayoutParams.TYPE_SYSTEM_ALERT);
+                    // The accessibility overlay type works from API 22 and needs no permission, so
+                    // it replaces the SYSTEM_ALERT_WINDOW fallback this used to need below 26.
+                    dlg.getWindow().setType(android.view.WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY);
                 }
                 dlg.show();
             } catch (Throwable t) {
@@ -2142,12 +2192,62 @@ public class NvidiatorService extends AccessibilityService {
      *  NVDA's touch gestures are suspended with it; the keyboard shortcuts (NVDA+S, the
      *  NVDA menu) still work, because the keyboard path never needed exploration. */
 
+    private AccessibilityManager.AccessibilityServicesStateChangeListener readersListener;
+
+    private void watchOtherReaders() {
+        if (Build.VERSION.SDK_INT < 33) return;
+        AccessibilityManager am = (AccessibilityManager) getSystemService(Context.ACCESSIBILITY_SERVICE);
+        if (am == null) return;
+        readersListener = m -> takeTouchBack();
+        am.addAccessibilityServicesStateChangeListener(getMainExecutor(), readersListener);
+        takeTouchBack();
+    }
+
+    private void takeTouchBack() {
+        // Once more when the other reader has had time to shut down.
+        releaseGestures();
+        main.removeCallbacks(releaseGesturesLater);
+        main.postDelayed(releaseGesturesLater, 1500);
+    }
+
+    private final Runnable releaseGesturesLater = this::releaseGestures;
+
+    /** TalkBack finds gestures itself and tells Android not to. When it is turned off, Android
+     *  goes on waiting for it, and touch is dead for every other reader. Registering for the
+     *  gestures and letting go of them gives them back to Android; letting go alone does nothing. */
+    private void releaseGestures() {
+        if (Build.VERSION.SDK_INT < 33) return;
+        try {
+            AccessibilityManager am = (AccessibilityManager) getSystemService(Context.ACCESSIBILITY_SERVICE);
+            List<String> exploring = new ArrayList<>();
+            for (AccessibilityServiceInfo s : am.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)) {
+                if ((s.flags & AccessibilityServiceInfo.FLAG_REQUEST_TOUCH_EXPLORATION_MODE) == 0) continue;
+                android.content.ComponentName cn = android.content.ComponentName.unflattenFromString(s.getId());
+                exploring.add(cn == null ? s.getId() : cn.flattenToString());
+            }
+            if (ReaderSwitch.touchTaken(exploring, self(this).flattenToString())) return;
+            android.accessibilityservice.TouchInteractionController touch =
+                    getTouchInteractionController(android.view.Display.DEFAULT_DISPLAY);
+            touch.registerCallback(null, new android.accessibilityservice.TouchInteractionController.Callback() {
+                @Override public void onMotionEvent(android.view.MotionEvent e) { }
+                @Override public void onStateChanged(int state) { }
+            });
+            touch.unregisterAllCallbacks();
+        } catch (Throwable t) {
+            Log.w(TAG, "release gestures", t);
+        }
+    }
+
+    /** The screen was handed to a sleeping app when touch was last set up. */
+    private boolean touchAsleep;
+
     private void applyTouchExploration() {
         try {
             AccessibilityServiceInfo info = getServiceInfo();
             if (info == null) return;
             boolean inGame = gameQuiet && !inEditField && !inAlertDialog;
             boolean inSleep = SleepList.sleepsIn(sleepingApps, activePkg);
+            touchAsleep = inSleep;
             boolean explore = !inGame && !inSleep;
             int flags = info.flags;
             if (Build.VERSION.SDK_INT >= 30) {
@@ -2476,9 +2576,8 @@ public class NvidiatorService extends AccessibilityService {
         AccessibilityNodeInfo r = navRoot();
         List<AccessibilityNodeInfo> st = r == null ? new ArrayList<>() : Nodes.stops(r);
         if (st.isEmpty()) { speak(getString(R.string.cannot_scroll), true); return; }
-        navigator = st.get(0);
-        reviewText = textFor(navigator);
-        reviewPos = 0;
+        // Android's own focus has to move too: a double tap presses the item that has it.
+        setNavigator(st.get(0), false, true);
         announce(navigator, true, "top");
     }
 
@@ -2486,9 +2585,7 @@ public class NvidiatorService extends AccessibilityService {
         AccessibilityNodeInfo r = navRoot();
         List<AccessibilityNodeInfo> st = r == null ? new ArrayList<>() : Nodes.stops(r);
         if (st.isEmpty()) { speak(getString(R.string.cannot_scroll), true); return; }
-        navigator = st.get(st.size() - 1);
-        reviewText = textFor(navigator);
-        reviewPos = 0;
+        setNavigator(st.get(st.size() - 1), false, true);
         announce(navigator, true, "bottom");
     }
 
@@ -2594,7 +2691,8 @@ public class NvidiatorService extends AccessibilityService {
         if (idx < 0) return false;
         AccessibilityNodeInfo cur = stops.get(idx);
         AccessibilityNodeInfo list = scrollableAncestor(cur);
-        if (list == null) return false;
+        // A web page lists its off-screen items too, so scrolling reveals nothing to move to.
+        if (list == null || Nodes.isWeb(list)) return false;
         boolean can = Nodes.hasAction(list, dir > 0 ? AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD
                 : AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD);
         boolean nextInside = next >= 0 && next < stops.size() && isInside(stops.get(next), list);
@@ -2619,7 +2717,7 @@ public class NvidiatorService extends AccessibilityService {
             int pick = FlowLogic.pickAfterScroll(before, after, navIndex, dir);
             if (pick >= 0 && pick < afterNodes.size()) {
                 setNavigator(afterNodes.get(pick), true, true);
-            } else if (!afterNodes.isEmpty()) {
+            } else if (!afterNodes.isEmpty() && !after.equals(before)) {
                 // Stay inside the scrolled container instead of jumping back to the window title!
                 setNavigator(afterNodes.get(dir > 0 ? 0 : afterNodes.size() - 1), true, true);
             } else {
@@ -3140,6 +3238,16 @@ public class NvidiatorService extends AccessibilityService {
             }
             return false;
         }
+        String browse = browseCommand(code);
+        // Quick navigation off means the person does not want keys taken from the app they are in,
+        // and that has to cover these four as well: they were read before the quickNav check below
+        // and quietly ignored the setting.
+        if (browse != null && Prefs.quickNav(this)
+                && FlowLogic.browseKey(ev.isCtrlPressed() || ev.isAltPressed() || ev.isMetaPressed() || ev.isShiftPressed(),
+                navigator != null && Nodes.isWeb(navigator), passThrough, isEditableFocused())) {
+            if (down && ev.getRepeatCount() == 0) main.post(() -> run(browse));
+            return true;
+        }
         // NVDA's single letter navigation, when not typing in an edit field and not in focus mode.
         if (!passThrough && Prefs.quickNav(this) && !ev.isCtrlPressed() && !ev.isAltPressed() && !ev.isMetaPressed()
                 && !isEditableFocused()) {
@@ -3153,6 +3261,15 @@ public class NvidiatorService extends AccessibilityService {
             }
         }
         return false;
+    }
+
+    private static String browseCommand(int code) {
+        switch (code) {
+            case KeyEvent.KEYCODE_ENTER: case KeyEvent.KEYCODE_NUMPAD_ENTER: case KeyEvent.KEYCODE_SPACE: return "activate";
+            case KeyEvent.KEYCODE_DPAD_DOWN: return "next";
+            case KeyEvent.KEYCODE_DPAD_UP: return "previous";
+            default: return null;
+        }
     }
 
     private boolean isEditableFocused() {
@@ -3969,7 +4086,7 @@ public class NvidiatorService extends AccessibilityService {
         if (am == null) return false;
         for (AccessibilityServiceInfo s : am.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)) {
             String id = s.getId();
-            if (id != null && id.toLowerCase().contains("talkback")) return true;
+            if (ReaderSwitch.isTalkBack(id)) return true;
         }
         return false;
     }

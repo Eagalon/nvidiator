@@ -44,6 +44,7 @@ java "$HERE/Compile.java" "$OUT" \
 	"$SRC/AboutLinks.java" \
 	"$SRC/UpdateAnswer.java" \
 	"$SRC/SpinnerChoice.java" \
+	"$SRC/ReportAttachments.java" \
 	"$HERE/com/irondonkey/nvidiator/DecisionTests.java"
 
 java -cp "$OUT" com.irondonkey.nvidiator.DecisionTests

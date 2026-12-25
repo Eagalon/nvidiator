@@ -93,6 +93,13 @@ public final class CrashLog {
         }
     }
 
+    /** The last events, oldest first, as one block of text: what a report carries as "app events". */
+    static String recentText() {
+        StringBuilder b = new StringBuilder();
+        for (String line : recentLines()) b.append(line).append('\n');
+        return b.toString();
+    }
+
     private static List<String> recentLines() {
         synchronized (recent) {
             return new ArrayList<>(recent);

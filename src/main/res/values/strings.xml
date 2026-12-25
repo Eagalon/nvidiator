@@ -719,4 +719,10 @@
     <string name="crash_notif_title">Nvidiator closed unexpectedly</string>
     <string name="crash_notif_text">Tap to send the details. Nothing is sent unless you press Send.</string>
     <string name="crash_report_subject">Crash report</string>
+
+    <string name="report_attach_heading">Attach to this report</string>
+    <string name="report_attach_speech">Speech history: what was spoken, and when</string>
+    <string name="report_attach_applog">App log: what the app was doing</string>
+    <string name="report_attach_crash">Crash log: the last crash, if there was one</string>
+    <string name="report_attach_note">All of it is ticked to begin with. Untick anything you would rather not send. A long log is trimmed to its most recent part, and the report says how much was kept.</string>
 </resources>

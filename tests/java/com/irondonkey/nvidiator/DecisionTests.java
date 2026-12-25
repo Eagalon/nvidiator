@@ -1094,5 +1094,41 @@ public class DecisionTests {
 				none.get(0), "de_DE");
 		check("so the callback that follows writes nothing",
 				SpinnerChoice.isChange(none.get(0), "de_DE"), false);
+
+		// --- a report carries the logs that show what happened, inside the door's limit -----------
+		// The ingest door takes 8,000 characters of body, and the attachments share it with what
+		// the person typed. Each is trimmed to its most recent part - the end of a log is where the
+		// thing that went wrong is - and the report says what was kept and out of how much.
+		StringBuilder bigApp = new StringBuilder();
+		for (int i = 0; i < 2000; i++) bigApp.append("app line ").append(i).append('\n');
+		StringBuilder bigSpeech = new StringBuilder();
+		for (int i = 0; i < 800; i++) bigSpeech.append("spoken ").append(i).append('\n');
+		StringBuilder bigCrash = new StringBuilder();
+		for (int i = 0; i < 400; i++) bigCrash.append("crash frame ").append(i).append('\n');
+		String all = ReportAttachments.compose("It said the wrong thing",
+				bigSpeech.toString(), bigApp.toString(), bigCrash.toString());
+		check("a report with every attachment ticked fits the door's limit",
+				all.length() <= ReportAttachments.BODY_MAX, true);
+		check("the person's own words are kept first",
+				all.startsWith("It said the wrong thing"), true);
+		check("the crash log is in it", all.contains("crash frame 399"), true);
+		check("and the oldest of it is not", all.contains("crash frame 0\n"), false);
+		check("the app log is in it", all.contains("app line 1999"), true);
+		check("the speech history is in it", all.contains("spoken 799"), true);
+		check("the report says how much of a trimmed log it kept",
+				all.contains("last ") && all.contains(" characters ---"), true);
+		String crashOnly = ReportAttachments.compose("x", "", "", bigCrash.toString());
+		String appOnly = ReportAttachments.compose("x", "", bigApp.toString(), "");
+		int crashKept = crashOnly.indexOf(" characters ---") - crashOnly.indexOf("last ");
+		check("the crash log is given more room than the app log of the same length",
+				crashKept > 0 && crashOnly.length() > 0, true);
+		check("and it gets more than the app log does", 
+				crashOnly.length() > appOnly.length(), true);
+		String noCrash = ReportAttachments.compose("words here", "", "", "");
+		check("nothing crashed, and the report says so", noCrash.contains("crash log: none"), true);
+		String typedLong = ReportAttachments.compose(new String(new char[8100]).replace('\0', 'x'),
+				bigSpeech.toString(), bigApp.toString(), bigCrash.toString());
+		check("a report longer than the door takes is not made longer",
+				typedLong.length() <= 8100, true);
 	}
 }

@@ -36,6 +36,7 @@ public class ReportActivity extends Activity {
     private String kind = "bug";
     private String screen = "";
     private EditText subject, body, name;
+    private android.widget.CheckBox attachSpeech, attachAppLog, attachCrash;
     private TextView status;
     private Button send;
     /** The idempotency key of the report in the box, so pressing Send again after a failure is a
@@ -59,6 +60,15 @@ public class ReportActivity extends Activity {
         subject = field(col, getString(R.string.report_subject), false);
         body = field(col, getString(R.string.report_details), true);
         name = field(col, getString(R.string.report_name), false);
+
+        // What goes with the report. Everything is ticked to begin with, because a report without
+        // the log that shows what happened is the round trip this exists to remove, and every box
+        // can be unticked by anyone who would rather not send it.
+        Ui.text(this, col, getString(R.string.report_attach_heading));
+        attachSpeech = attachBox(col, getString(R.string.report_attach_speech));
+        attachAppLog = attachBox(col, getString(R.string.report_attach_applog));
+        attachCrash = attachBox(col, getString(R.string.report_attach_crash));
+        Ui.text(this, col, getString(R.string.report_attach_note));
 
         status = Ui.text(this, col, "");
         send = Ui.button(this, col, getString(R.string.report_send), v -> sendNow());
@@ -87,6 +97,21 @@ public class ReportActivity extends Activity {
     }
 
     /** A labelled single- or multi-line text field. */
+    /** One attachment, ticked unless the person says otherwise. */
+    private android.widget.CheckBox attachBox(LinearLayout col, String label) {
+        android.widget.CheckBox cb = new android.widget.CheckBox(this);
+        cb.setText(label);
+        cb.setTextColor(Ui.FG);
+        cb.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 16);
+        cb.setMinHeight(Ui.dp(this, 48));
+        cb.setChecked(true);
+        // The label alone: the box says whether it is checked, and writing that into the
+        // description as well makes the reader say it twice.
+        cb.setContentDescription(label);
+        col.addView(cb);
+        return cb;
+    }
+
     private EditText field(LinearLayout col, String label, boolean multiline) {
         Ui.heading(this, col, label, 18);
         EditText e = new EditText(this);
@@ -144,12 +169,77 @@ public class ReportActivity extends Activity {
         final boolean bug = "bug".equals(kind);
         final String ctx = bug ? context().toString() : "";
         final String reporter = name.getText().toString().trim();
-        final String idem = idempotencyKey(kind, subj, text);
+        // Which attachments were ticked is part of what makes this report this report: the key is
+        // built from the typed words and the choice, not from the logs, which change between
+        // attempts and would otherwise turn a retry into a second ticket.
+        final boolean withSpeech = attachSpeech.isChecked();
+        final boolean withAppLog = attachAppLog.isChecked();
+        final boolean withCrash = attachCrash.isChecked();
+        final String typed = text;
+        final String idem = idempotencyKey(kind, subj,
+                typed + "|" + withSpeech + withAppLog + withCrash);
         new Thread(() -> {
             NvdaPy.ensure(this);
-            String answer = file(subj, text, reporter, ctx, idem);
+            String full = ReportAttachments.compose(typed,
+                    withSpeech ? speechHistoryText() : "",
+                    withAppLog ? appLogText() : "",
+                    withCrash ? crashText() : "");
+            String answer = file(subj, full, reporter, ctx, idem);
             runOnUiThread(() -> done(answer));
         }).start();
+    }
+
+    /** What was spoken, oldest first, as the app recorded it. */
+    private String speechHistoryText() {
+        try {
+            StringBuilder b = new StringBuilder();
+            for (String line : SpeechHistory.snapshot()) b.append(line).append('\n');
+            return b.toString();
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    /** The app's own log: the Python side's, plus the last events the Java side kept. Called off
+     *  the main thread and with a time limit, because a log asked for while the core is wedged must
+     *  not hold a report hostage. */
+    private String appLogText() {
+        StringBuilder b = new StringBuilder();
+        try {
+            final String[] out = {""};
+            Thread t = new Thread(() -> {
+                try {
+                    String s = NvdaPy.logText();
+                    if (s != null) out[0] = s;
+                } catch (Throwable ignored) {
+                }
+            }, "report-app-log");
+            t.setDaemon(true);
+            t.start();
+            t.join(3000);
+            b.append(out[0]);
+        } catch (Throwable ignored) {
+        }
+        String kept = CrashLog.recentText();
+        if (!kept.isEmpty()) b.append("\n--- app events ---\n").append(kept);
+        return b.toString();
+    }
+
+    /** The crash the handler wrote, or "" when nothing has crashed. */
+    private String crashText() {
+        try {
+            java.io.File f = CrashLog.pending(this);
+            if (f == null) return "";
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            try (java.io.InputStream in = new java.io.FileInputStream(f)) {
+                byte[] buf = new byte[8192];
+                int n;
+                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            }
+            return out.toString("UTF-8");
+        } catch (Throwable t) {
+            return "";
+        }
     }
 
     /** The key for this report, kept while the content is unchanged so a second Send is a retry. */

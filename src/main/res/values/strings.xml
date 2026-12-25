@@ -671,11 +671,12 @@
     <string name="update_title">Check for updates</string>
     <string name="update_installed">Installed: Nvidiator %1$s</string>
     <string name="update_channel_line">Update channel: %1$s</string>
-    <string name="update_channel_note">The channel comes from the version that is installed, not from a setting. A stable build is only offered stable builds, a beta build is also offered betas, and a dev build sees every channel.</string>
+    <string name="update_channel_note">The channel comes from the version that is installed, not from a setting, and each channel has its own signing key and its own update path. A stable build is only offered stable builds, a release candidate is also offered stable ones, a beta is offered betas, release candidates and stable, and a dev build sees every channel.</string>
     <string name="update_channel_stable">stable</string>
     <string name="update_channel_beta">beta</string>
     <string name="update_channel_dev">dev</string>
-    <string name="update_channel_prerelease">pre-release</string>
+    <string name="update_channel_rc">release candidate</string>
+    <string name="update_other_channel">This update is signed for a different channel, so it cannot be installed over this build. Each channel has its own key: a stable build only takes stable updates, and so on.</string>
     <string name="update_check">Check for updates</string>
     <string name="update_checking">Checking...</string>
     <string name="update_none">Nvidiator %1$s is the newest build on this channel.</string>

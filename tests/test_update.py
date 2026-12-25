@@ -43,17 +43,17 @@ check("a two-part version is not a version", u.parseVersion("0.3"), None)
 
 for text, want in [
 	("0.2.1", "stable"), ("0.2.1+build.4", "stable"), ("0.3.0-beta.2", "beta"),
-	("0.3.0-dev.5", "dev"), ("0.3.0-rc.1", "prerelease"), ("0.3.0-alpha.1", "prerelease"),
-	("0.3.0-something.1", "prerelease"),
+	("0.3.0-dev.5", "dev"), ("0.3.0-rc.1", "rc"), ("0.3.0-alpha.1", "rc"),
+	("0.3.0-something.1", "rc"),
 ]:
 	check("channel of " + text, u.channelOf(text), want)
 
-check("stable accepts every channel, pre-release included",
-	[c for c in u.CHANNELS if u.accepts("stable", c)], ["stable", "prerelease", "beta", "dev"])
-check("beta accepts beta, pre-release and stable",
-	[c for c in u.CHANNELS if u.accepts("beta", c)], ["stable", "prerelease", "beta"])
-check("pre-release accepts pre-release and stable",
-	[c for c in u.CHANNELS if u.accepts("prerelease", c)], ["stable", "prerelease"])
+check("stable accepts every channel, the rc included",
+	[c for c in u.CHANNELS if u.accepts("stable", c)], ["stable", "rc", "beta", "dev"])
+check("beta accepts beta, rc and stable",
+	[c for c in u.CHANNELS if u.accepts("beta", c)], ["stable", "rc", "beta"])
+check("an rc accepts rc and stable",
+	[c for c in u.CHANNELS if u.accepts("rc", c)], ["stable", "rc"])
 check("dev accepts everything", [c for c in u.CHANNELS if u.accepts("dev", c)], list(u.CHANNELS))
 
 # --- ordering ----------------------------------------------------------------------------------
@@ -79,7 +79,7 @@ check("isNewer is false for something unreadable", u.isNewer("nightly", "0.2.1")
 def release(tag, apk="nvidiator-sidebyside-arm64-v8a-debug-DEBUG-SIGNED-not-a-release.apk", draft=False, size=1000,
 		prerelease=False):
 	return {
-		"tag_name": tag, "draft": draft, "prerelease": prerelease, "name": tag, "body": "notes for " + tag,
+		"tag_name": tag, "draft": draft, "rc": prerelease, "name": tag, "body": "notes for " + tag,
 		"published_at": "2026-12-24T00:00:00Z",
 		"assets": [{"name": apk, "browser_download_url": "https://example.test/" + apk, "size": size}],
 	}

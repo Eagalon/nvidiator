@@ -33,8 +33,8 @@ public class UpdateActivity extends Activity {
     private JSONObject found;
     /** Where the check reads releases from. A debug build can be pointed elsewhere for a test. */
     private String feed = BuildConfig.RELEASES_API;
-    /** Where the patch manifest lives. Pointed elsewhere in a debug build, like the feed. */
-    private String patches = BuildConfig.PATCHES_API;
+    /** Where this channel's update path lives. Pointed elsewhere in a debug build, like the feed. */
+    private String patches = Updater.patchesBase();
     /** Debug only: check and download without a tap, so an emulator run can prove the path. */
     private boolean auto = false;
 
@@ -148,7 +148,7 @@ public class UpdateActivity extends Activity {
         try {
             String answer = PyNet.call("nvidiator.patchUpdate", "patchJson",
                     BuildConfig.VERSION_NAME, Updater.abi(), getApplicationInfo().sourceDir,
-                    ApkProvider.dir(this).getAbsolutePath(), version, "", patches);
+                    ApkProvider.dir(this).getAbsolutePath(), version, Updater.channel(), patches);
             JSONObject o = new JSONObject(answer == null ? "{}" : answer);
             String path = o.optString("patched", "");
             if (path.isEmpty()) {
@@ -228,6 +228,15 @@ public class UpdateActivity extends Activity {
             String error = o.optString("error", getString(R.string.update_download_failed));
             status.setText(error);
             Log.w(TAG, "download failed: " + error);
+            return;
+        }
+        // Each channel has its own signing key, so an APK signed by another channel's key cannot
+        // install over this app. Say that plainly instead of letting the installer fail.
+        if (!sameSignature(new File(path))) {
+            status.setText(getString(R.string.update_other_channel));
+            Log.w(TAG, "UPDATE-CHANNEL-MISMATCH: the APK is signed for another channel");
+            //noinspection ResultOfMethodCallIgnored
+            new File(path).delete();
             return;
         }
         status.setText(getString(R.string.update_downloaded));

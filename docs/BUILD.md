@@ -77,7 +77,8 @@ replaced by a build signed with the same key.
 
 Signing properly is four steps, and the first two are the owner's:
 
-1. Make the key once, on a machine he controls:
+1. Make one key per channel, once, on a machine he controls (`-alias nvidiator-stable`,
+   `-alias nvidiator-rc`, and so on):
 
    ```
    keytool -genkeypair -keystore nvidiator-release.jks -alias nvidiator -keyalg RSA -keysize 4096 -validity 10000
@@ -87,8 +88,13 @@ Signing properly is four steps, and the first two are the owner's:
    app's identity: lose it and no future build can ever update an installed app, and anyone who has
    it can sign a build that installs over this one.
 
-3. Add four repository secrets: `ANDROID_KEYSTORE_BASE64` (`base64 -w0 nvidiator-release.jks`),
-   `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
+3. Add four secrets **per channel**, with the channel's name on the end:
+   `ANDROID_KEYSTORE_BASE64_STABLE` (`base64 -w0 nvidiator-stable.jks`),
+   `ANDROID_KEYSTORE_PASSWORD_STABLE`, `ANDROID_KEY_ALIAS_STABLE`, `ANDROID_KEY_PASSWORD_STABLE`,
+   and the same four for `_RC`, `_BETA` and `_DEV`, each from its own key. A channel with its own key
+   never falls back to another channel's, because that would let one channel's build install over
+   another's; the unsuffixed `ANDROID_KEYSTORE_BASE64` and its companions are used only while a
+   channel has none of its own, and are what a single-key repository had before the split.
 
 4. Nothing else. `build.gradle` reads `NVDA_KEYSTORE_FILE` and the three passwords, the workflow
    writes the keystore from the secret, and the publish job stops refusing a debug-signed APK. The

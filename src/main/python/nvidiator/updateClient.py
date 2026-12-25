@@ -1,9 +1,12 @@
 # Nvidiator Android: the app's own update check, against GitHub Releases for Eagalon/nvidiator.
 #
-# Four channels, and the install's own version decides which one it follows. Nothing is chosen
-# at check time: a beta build only ever sees beta, pre-release and stable builds, a stable build
-# only sees stable ones, and a build whose version carries no channel marker is on stable. The
-# scheme is written down in docs/update-channels.md, and the release tags have to match it.
+# Four channels - stable, rc, beta, dev - and the install's own version decides which one it
+# follows. Nothing is chosen at check time and nothing is a setting: the channel is baked into the
+# build by the prerelease part of its version, so a beta build only ever sees beta, rc and stable
+# builds, and a build whose version carries no channel marker is on stable. Each channel has its
+# own signing key and its own update path, so a stable install can never be offered a dev build
+# even by mistake. The scheme is written down in docs/update-channels.md, and the release tags have
+# to match it.
 #
 # The Java side draws the screen; the fetching, the parsing and the comparing are here, so they
 # can be tested on a computer.
@@ -21,16 +24,28 @@ REPO = "nvidiator"
 API = "https://api.github.com/repos/%s/%s/releases?per_page=30" % (OWNER, REPO)
 
 #: The channels, least to most adventurous. A build on one channel accepts releases from that
-#: channel and every quieter one: dev sees everything, beta sees beta, pre-release and stable,
-#: pre-release sees pre-release and stable, stable sees only stable.
-CHANNELS = ("stable", "prerelease", "beta", "dev")
+#: channel and every quieter one: dev sees everything, beta sees beta, rc and stable, rc sees rc and
+#: stable, stable sees only stable. Each has its own signing key and its own update path on the
+#: patch host, so the rule is enforced by the key as well as by this list.
+CHANNELS = ("stable", "rc", "beta", "dev")
 
-#: How a version's channel is spelled in its own version string, after the "-".
+#: How a version's channel is spelled in its own version string, after the "-". "prerelease" is
+#: still read as a release candidate: it is what the scheme called this channel before it had a
+#: name of its own, and a tag written that way must keep working.
 CHANNEL_TAGS = {
 	"dev": "dev", "nightly": "dev",
 	"beta": "beta",
-	"rc": "prerelease", "pre": "prerelease", "preview": "prerelease", "alpha": "prerelease",
+	"rc": "rc", "pre": "rc", "preview": "rc", "alpha": "rc", "prerelease": "rc",
 }
+
+#: Where the update paths live, one directory per channel: <base>/<channel>/manifest.json. A stable
+#: install reads the stable path and nothing else.
+UPDATES_BASE = "https://ttbot.cinovasoft.com/nvidiator-updates"
+
+
+def manifestUrl(channel, base=UPDATES_BASE):
+	"""The patch manifest for one channel. One path per channel is what keeps the channels apart."""
+	return "%s/%s/manifest.json" % (base.rstrip("/"), channel)
 
 MAX_APK_BYTES = 200 * 1024 * 1024
 _USER_AGENT = "Nvidiator-Android (update check)"
@@ -88,7 +103,7 @@ def channelOf(text):
 	v = parseVersion(text)
 	if v is None or not v["pre"]:
 		return "stable"
-	return CHANNEL_TAGS.get(v["pre"][0].lower(), "prerelease")
+	return CHANNEL_TAGS.get(v["pre"][0].lower(), "rc")
 
 
 def channelRank(channel):
@@ -193,7 +208,7 @@ def pickRelease(releases, installedVersion, abi=""):
 			# Published as a pre-release on GitHub, on a version line that carries no channel
 			# marker of its own: only installs that follow pre-releases are offered it. That is
 			# how a build can be a candidate on the stable line without reaching stable users.
-			channel = "prerelease"
+			channel = "rc"
 		if not accepts(installedChannel, channel):
 			continue
 		asset = _assetFor(rel.get("assets") or [], abi)

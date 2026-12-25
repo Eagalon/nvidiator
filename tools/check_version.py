@@ -59,6 +59,27 @@ def checkWalkthrough(path, version, label=None):
 		"anything new a person will see in %s before releasing it." % (path, says, want, want, want))
 
 
+def checkPrerelease(version, flag):
+	"""The version's channel marker and the GitHub flag have to say the same thing.
+
+	The flag has two values and there are four channels, so it cannot name one; the marker can. A
+	release that is not stable therefore has to carry its channel in the version (-rc.N, -beta.N,
+	-dev.N), and a release whose version says stable has to be published as a full release. When the
+	two disagree the app would follow the version while the announcement and the update path followed
+	the flag, which is the drift this check exists to stop."""
+	want = flag.strip().lower() == "true"
+	channel = channelOf(version)
+	if want and channel == "stable":
+		fail("%s has no channel marker, so it is a stable version, but it would be published as a "
+			"pre-release. Put the channel in the version - 0.2.1-rc.1 for a release candidate, "
+			"-beta.N or -dev.N for the others - so the app, the announcement and the update path all "
+			"say the same channel." % version)
+	if not want and channel != "stable":
+		fail("%s is on the %s channel by its version, but it would be published as a full release. "
+			"A build that is not stable is published as a pre-release; fix the flag rather than the "
+			"version." % (version, channel))
+
+
 def fail(message):
 	print("::error::" + message)
 	sys.exit(1)
@@ -70,6 +91,8 @@ def main():
 	ap.add_argument("--label", help="app_version_label from strings.xml")
 	ap.add_argument("--tag", help="release tag, when publishing")
 	ap.add_argument("--walkthrough", help="docs/getting-started.md: when given, it has to name this version")
+	ap.add_argument("--prerelease", help="the GitHub pre-release flag this release will carry: the "
+		"version's channel marker has to agree with it")
 	args = ap.parse_args()
 
 	if not VERSION.match(args.version):
@@ -83,6 +106,9 @@ def main():
 
 	if args.tag is not None and args.tag != "v" + args.version:
 		fail("release tag %r is not v%s: the updater reads the channel from the tag, so a tag that is not the version would put a build on the wrong path." % (args.tag, args.version))
+
+	if args.prerelease is not None:
+		checkPrerelease(args.version, args.prerelease)
 
 	if args.walkthrough is not None:
 		checkWalkthrough(args.walkthrough, args.version, args.label)

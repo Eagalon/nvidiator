@@ -12,14 +12,18 @@ with the key this app is signed with. Any doubt at all falls back to the full do
 
 ## What a release publishes
 
-The publish job runs `tools/publish_patches.py` after the release exists. It takes the newest release
+The publish job runs `tools/publish_patches.py --channel <the release's channel>` after the release exists. It takes the newest release
 and the one before it, downloads their APKs for each ABI, and builds one patch per ABI with
 `tools/make_patch.py`. It publishes the patch, and then the manifest, to the patch host:
 
 ```
-https://ttbot.cinovasoft.com/nvidiator-updates/manifest.json
-https://ttbot.cinovasoft.com/nvidiator-updates/nvidiator-0.2.1-build.9-to-10-arm64.patch
+https://ttbot.cinovasoft.com/nvidiator-updates/rc/manifest.json
+https://ttbot.cinovasoft.com/nvidiator-updates/rc/nvidiator-0.2.1-build.9-to-10-arm64.patch
 ```
+
+One path per channel - `stable`, `rc`, `beta`, `dev` - and an install reads only its own channel's
+manifest. A stable build cannot be offered a dev patch even by mistake, and the publish job writes to
+the path of the channel the version names, never to another one.
 
 The manifest lists every patch that is still useful, so someone a build behind can patch too:
 

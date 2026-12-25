@@ -42,7 +42,12 @@ final class Updater {
         }
     }
 
-    /** The channel this install follows, worked out from its own version: nothing to choose. */
+    /**
+     * The channel this install follows, worked out from its own version: nothing to choose, and no
+     * setting that could disagree. A version with no prerelease part is stable; -dev.N, -beta.N and
+     * -rc.N are the other three. Each channel has its own signing key and its own update path, so
+     * this is the only thing that decides which releases and which patches this install can see.
+     */
     static String channel() {
         String v = BuildConfig.VERSION_NAME;
         int dash = v.indexOf('-');
@@ -53,7 +58,12 @@ final class Updater {
         tag = tag.toLowerCase(java.util.Locale.ROOT);
         if ("dev".equals(tag) || "nightly".equals(tag)) return "dev";
         if ("beta".equals(tag)) return "beta";
-        return "prerelease";
+        return "rc";
+    }
+
+    /** Where the patches for this install's channel live: one path per channel on the host. */
+    static String patchesBase() {
+        return BuildConfig.PATCHES_BASE;
     }
 
     /** The channel in the words the screens and the release notes use. */
@@ -61,7 +71,7 @@ final class Updater {
         int id = R.string.update_channel_stable;
         if ("dev".equals(channel)) id = R.string.update_channel_dev;
         else if ("beta".equals(channel)) id = R.string.update_channel_beta;
-        else if ("prerelease".equals(channel)) id = R.string.update_channel_prerelease;
+        else if ("rc".equals(channel)) id = R.string.update_channel_rc;
         return c.getString(id);
     }
 

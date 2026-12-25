@@ -37,15 +37,26 @@ people the patch is for. The label and `versionName` are therefore allowed to di
 and the walkthrough check compares the page a new tester reads against the label, which is the name a
 person is actually told.
 
-| Marker | Channel | Who follows it |
-| --- | --- | --- |
-| none | stable | stable, pre-release, beta, dev |
-| `-rc.N`, `-alpha.N`, any other tag | pre-release | pre-release, beta, dev |
-| `-beta.N` | beta | beta, dev |
-| `-dev.N` | dev | dev |
+| Marker | Channel | Who follows it | Signing key | Update path |
+| --- | --- | --- | --- | --- |
+| none | stable | stable, rc, beta, dev | `ANDROID_KEYSTORE_BASE64_STABLE` | `<host>/stable/` |
+| `-rc.N`, `-alpha.N`, any other tag | rc | rc, stable | `ANDROID_KEYSTORE_BASE64_RC` | `<host>/rc/` |
+| `-beta.N` | beta | beta, rc, stable | `ANDROID_KEYSTORE_BASE64_BETA` | `<host>/beta/` |
+| `-dev.N` | dev | dev, beta, rc, stable | `ANDROID_KEYSTORE_BASE64_DEV` | `<host>/dev/` |
 
-A release published as a **pre-release on GitHub** is treated as the pre-release channel when
-its tag carries no channel marker of its own. That is how a build can sit on the stable version
+Each channel has its own signing key and its own update path on the patch host, and both are decided
+by the version: the workflow signs with the key of the channel in `versionName`, and the app reads
+`<host>/<its own channel>/manifest.json` and nothing else. A build on one channel cannot install over
+a build on another, and a stable install cannot be offered a dev build even by mistake. The patch host
+base is `https://ttbot.cinovasoft.com/nvidiator-updates`.
+
+GitHub exposes one boolean - pre-release yes or no - and there are four channels, so the flag is a
+fallback rather than the source. **The version wins when the two disagree**, because it is what the
+app reads and what the signing key belongs to; a release whose flag contradicts its version is
+corrected, not announced around.
+
+A release published as a **pre-release on GitHub** is treated as the `rc` channel when its tag
+carries no channel marker of its own. That is how a build can sit on the stable version
 line as a candidate without being offered to stable installs: tag it `v0.2.1+build.6`, publish it
 with the pre-release flag, and only installs that follow pre-releases see it. When the tag does
 carry a marker, the tag wins.

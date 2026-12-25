@@ -28,8 +28,9 @@ FORMAT = 1
 COPY = 0x01
 ADD = 0x02
 
-#: Where the release step publishes the manifest. A debug build can be pointed elsewhere.
-MANIFEST = "https://ttbot.cinovasoft.com/nvidiator-updates/manifest.json"
+#: Where the release step publishes the manifests: one path per channel, so an install only ever
+#: reads the patches for the channel it is on. A debug build can be pointed elsewhere.
+MANIFEST_BASE = updateClient.UPDATES_BASE
 
 #: A patch bigger than this is not a patch: the full APK is simpler and no larger.
 MAX_PATCH_BYTES = 64 * 1024 * 1024
@@ -59,12 +60,17 @@ def _open(url, timeout=30):
 		raise PatchError("Could not reach the patch list.") from e
 
 
-def fetchManifest(url=MANIFEST):
+def manifestUrl(channel, base=MANIFEST_BASE):
+	"""The manifest for one channel. There is no fallback to another channel's path, on purpose."""
+	return updateClient.manifestUrl(channel, base)
+
+
+def fetchManifest(url=None):
 	"""The manifest, or None when there is none.
 
 	A missing manifest is not an error: it means no patches have been published, and the update
 	goes ahead as a full download."""
-	answer = _open(url)
+	answer = _open(url or manifestUrl("stable"))
 	if answer is None:
 		return None
 	with answer:
@@ -244,13 +250,13 @@ def _remove(path):
 # --- for the Java side: never raise, always JSON ------------------------------------------------
 
 
-def patchJson(installedVersion, abi, basePath, destDir, resultVersion, resultSha256="", manifestUrl=MANIFEST) -> str:
+def patchJson(installedVersion, abi, basePath, destDir, resultVersion, channel, manifestBase=MANIFEST_BASE) -> str:
 	"""Tries to produce the new APK from the installed one.
 
 	{"patched": path, "bytes": n, "from": base, "patchBytes": n} on success, or {"fallback": reason}
 	- which is a normal answer, not a failure: the caller then downloads the whole APK."""
 	try:
-		manifest = fetchManifest(manifestUrl)
+		manifest = fetchManifest(manifestUrl(channel, manifestBase))
 		entry = pickPatch(manifest, installedVersion, abi, resultVersion)
 		if entry is None:
 			return json.dumps({"fallback": "no patch for this build"})

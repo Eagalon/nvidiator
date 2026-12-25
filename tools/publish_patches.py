@@ -118,14 +118,17 @@ def _existingManifest(base, token):
     return {"format": 1, "patches": []}
 
 
-def publish(repo, gh_token, patch_token, workdir, upload, pairs=1):
+def publish(repo, gh_token, patch_token, workdir, upload, channel, pairs=1):
+    """One channel at a time: its patches and its manifest live under its own path on the host, so a
+    stable install can only ever read stable patches. Nothing here writes to another channel."""
     os.makedirs(workdir, exist_ok=True)
+    root = upload.rstrip("/") + "/" + channel
     releases = _api("/repos/%s/releases?per_page=20" % repo, gh_token)
     chosen = _releasePairs(releases)[:pairs]
     if not chosen:
         return {"published": [], "reason": "there is no earlier release to patch from"}
 
-    manifest = _existingManifest(upload, patch_token)
+    manifest = _existingManifest(root, patch_token)
     entries = [e for e in manifest.get("patches") or [] if isinstance(e, dict)]
     published = []
     for newer, older in chosen:
@@ -151,10 +154,10 @@ def publish(repo, gh_token, patch_token, workdir, upload, pairs=1):
                 os.remove(old_path)
                 os.remove(new_path)
                 continue
-            answer = _put(upload.rstrip("/") + "/upload/" + name, patch_path, patch_token)
+            answer = _put(root + "/upload/" + name, patch_path, patch_token)
             entries.append({
                 "name": name,
-                "url": upload.rstrip("/") + "/" + name,
+                "url": root + "/" + name,
                 "abi": abi,
                 "base": older["tag_name"].lstrip("v"),
                 "result": newer["tag_name"].lstrip("v"),
@@ -177,7 +180,7 @@ def publish(repo, gh_token, patch_token, workdir, upload, pairs=1):
     with open(manifest_path, "w", encoding="utf-8") as f:
         json.dump(manifest, f, indent=1, sort_keys=True)
         f.write("\n")
-    _put(upload.rstrip("/") + "/upload/" + MANIFEST, manifest_path, patch_token)
+    _put(root + "/upload/" + MANIFEST, manifest_path, patch_token)
     return {"published": published, "manifestEntries": len(entries)}
 
 
@@ -188,10 +191,12 @@ def main(argv=None):
     ap.add_argument("--patch-token", required=True, help="the patch host's upload token")
     ap.add_argument("--workdir", required=True)
     ap.add_argument("--upload", default="https://ttbot.cinovasoft.com/nvidiator-updates")
+    ap.add_argument("--channel", required=True, help="stable, rc, beta or dev: the path this release belongs to")
     ap.add_argument("--pairs", type=int, default=1, help="how many release pairs to patch (newest first)")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
-    result = publish(args.repo, args.gh_token, args.patch_token, args.workdir, args.upload, args.pairs)
+    result = publish(args.repo, args.gh_token, args.patch_token, args.workdir, args.upload,
+                     args.channel, args.pairs)
     if args.json:
         print(json.dumps(result))
     else:

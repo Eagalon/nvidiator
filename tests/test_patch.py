@@ -180,16 +180,16 @@ real_fetch = patchUpdate.fetchManifest
 real_download = patchUpdate.downloadPatch
 try:
 	patchUpdate.fetchManifest = lambda url=None: None
-	answer = json.loads(patchUpdate.patchJson("0.2.1+build.9", "arm64-v8a", old, work, "0.2.1+build.10"))
+	answer = json.loads(patchUpdate.patchJson("0.2.1+build.9", "arm64-v8a", old, work, "0.2.1+build.10", "rc"))
 	check("no manifest at all falls back to the full download", "fallback" in answer, True)
 
 	patchUpdate.fetchManifest = lambda url=None: {"format": 1, "patches": []}
-	answer = json.loads(patchUpdate.patchJson("0.2.1+build.9", "arm64-v8a", old, work, "0.2.1+build.10"))
+	answer = json.loads(patchUpdate.patchJson("0.2.1+build.9", "arm64-v8a", old, work, "0.2.1+build.10", "rc"))
 	check("no patch for this build falls back", answer.get("fallback"), "no patch for this build")
 
 	patchUpdate.fetchManifest = lambda url=None: manifest
 	patchUpdate.downloadPatch = lambda url, dest, name: patch
-	answer = json.loads(patchUpdate.patchJson("0.2.1+build.9", "arm64-v8a", old, work, "0.2.1+build.10"))
+	answer = json.loads(patchUpdate.patchJson("0.2.1+build.9", "arm64-v8a", old, work, "0.2.1+build.10", "rc"))
 	check("a patch whose checksum does not match its manifest entry falls back",
 		answer.get("fallback"), "the patch did not match its checksum")
 
@@ -201,7 +201,7 @@ try:
 	entry["sha256"] = patchUpdate._sha256File(second)
 	entry["resultSha256"] = make_patch._sha256(new).hex()
 	patchUpdate.fetchManifest = lambda url=None: {"format": 1, "patches": [entry]}
-	answer = json.loads(patchUpdate.patchJson("0.2.1+build.9", "arm64-v8a", old, work, "0.2.1+build.10"))
+	answer = json.loads(patchUpdate.patchJson("0.2.1+build.9", "arm64-v8a", old, work, "0.2.1+build.10", "rc"))
 	check("a patch that rebuilds the right file is used", answer.get("sha256"), report["resultSha256"])
 	checkTrue("and its path is handed to the installer", answer.get("patched", "").endswith(".apk"))
 
@@ -212,7 +212,7 @@ try:
 	entry2["sha256"] = patchUpdate._sha256File(third)
 	entry2["resultSha256"] = "c" * 64
 	patchUpdate.fetchManifest = lambda url=None: {"format": 1, "patches": [entry2]}
-	answer = json.loads(patchUpdate.patchJson("0.2.1+build.9", "arm64-v8a", old, work, "0.2.1+build.10"))
+	answer = json.loads(patchUpdate.patchJson("0.2.1+build.9", "arm64-v8a", old, work, "0.2.1+build.10", "rc"))
 	check("a rebuild that does not match the published APK falls back",
 		answer.get("fallback"), "the rebuilt APK is not the published one")
 finally:

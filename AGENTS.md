@@ -101,6 +101,34 @@ Nothing is described as verified unless it was verified on the thing that matter
 device behaviour, CI for CI behaviour, the real tool for a tool's behaviour. State what was not
 verified rather than implying it was.
 
+## Every channel has its own key, its own update path, and its own words
+
+There are four channels - `stable`, `rc`, `beta`, `dev` - and a build belongs to exactly one of them.
+
+- **The version decides the channel.** The prerelease part of `versionName` is the channel: `-rc.1`,
+  `-beta.2`, `-dev.3`, and no marker means stable. It is baked into the build and read at runtime
+  (`Updater.channel()` and `channelOf()`); there is no setting, and nothing may offer a way to
+  choose it at check time. A build only ever sees releases from its own channel and quieter ones.
+- **One signing key per channel.** `ANDROID_KEYSTORE_BASE64_<CHANNEL>` and its three companions are
+  that channel's key, and the workflow signs with the key of the channel in the version. A build on
+  one channel must never install over a build on another: that is what the separate keys are for, so
+  a channel with its own key never falls back to another channel's, and the app checks the signing
+  certificate before it offers an APK to the installer.
+- **One update path per channel.** Patches and the manifest live under
+  `<host>/nvidiator-updates/<channel>/`, and an install reads only its own channel's path. Nothing
+  falls back to another channel's manifest.
+- **The GitHub pre-release flag is a fallback, not the source.** It has two values and there are
+  four channels, so it cannot name one. It is what puts a candidate build on the `rc` channel when
+  the version carries no marker of its own. **When the flag and the version disagree, the version
+  wins**, because it is what the app reads and what the signing key belongs to; then the flag on the
+  release is corrected rather than worked around.
+- **The announcement is ours, not the bot's.** `docs/release-announcement-template.md` is the
+  wording, `tools/announcement.py` fills it from the channel and the release notes, and the publish
+  job writes the result into the release body between the tracker's `<!-- tracker:announce -->`
+  markers. The tracker is repo-agnostic and posts what it finds there verbatim. Every announcement
+  must name the channel the release belongs to and say that the app offers that channel's updates
+  itself, so a person never has to work out which build they are on.
+
 ## Accessibility features stay in
 
 Accessibility features are not clutter. The YouTube auto-clicker stays, because it helps blind

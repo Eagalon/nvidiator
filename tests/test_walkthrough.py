@@ -111,6 +111,23 @@ proc = subprocess.run([sys.executable, TOOL, "--version", version, "--label", "0
 check("a label that does not match the page fails the gate", proc.returncode, 1)
 check("and the failure names the label the app announces", "not 0.2.1 build 9." in proc.stdout + proc.stderr, True)
 
+# --- the flag and the version have to agree on the channel --------------------------------------
+
+def run_flag(version, flag):
+	proc = subprocess.run([sys.executable, TOOL, "--version", version, "--prerelease", flag],
+		capture_output=True, text=True)
+	return proc.returncode, (proc.stdout + proc.stderr).strip()
+
+code, out = run_flag("0.2.1+build.10", "true")
+check("a stable version published as a pre-release is refused", code, 1)
+check("and the failure says to put the channel in the version", "Put the channel in the version" in out, True)
+code, out = run_flag("0.2.1-rc.3", "true")
+check("an rc version published as a pre-release passes", code, 0)
+code, out = run_flag("0.2.1-rc.3", "false")
+check("an rc version published as a full release is refused", code, 1)
+code, out = run_flag("0.3.0", "false")
+check("a stable version published as a full release passes", code, 0)
+
 # --- the gate runs where a release happens -----------------------------------------------------
 
 with open(WORKFLOW, encoding="utf-8") as handle:

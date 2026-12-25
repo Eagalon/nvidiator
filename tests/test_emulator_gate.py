@@ -116,6 +116,10 @@ checkTrue("the update check fails when the core does not come up",
 	"emulator-warm-up.sh --best-effort" not in update)
 checkTrue("and it still warms the app up before it looks",
 	"sh tools/emulator-warm-up.sh" in update)
+checkTrue("it serves the debug variant by name", "'*x86_64*debug*.apk'" in update)
+checkTrue("and refuses to guess if the artifact holds anything else",
+	"APK_COUNT" in update and "-ne 1" in update)
+checkTrue("and says which file it served", "copied from $APK" in update)
 
 workflow = open(os.path.join(ROOT, ".github", "workflows", "android.yml"), encoding="utf-8").read()
 checkTrue("the About check runs before the update check, which loads the emulator",
@@ -134,7 +138,12 @@ checkTrue("and refuses when none of them carry it",
 # The emulator drives screens that exist only in a debug build, so it has to pick that variant on
 # purpose and say which file it took.
 install = open(os.path.join(ROOT, "tools", "emulator-install-check.sh"), encoding="utf-8").read()
-checkTrue("the install check picks the debug variant first", "'*debug*.apk'" in install)
+# Named, not first-match: the artifact holds a release APK and a debug one, and taking the first
+# match once served a release-signed APK to a debug install. The check names the file it needs and
+# counts the candidates, so a different artifact is a clear failure rather than a lucky pick.
+checkTrue("the install check names the debug variant", "'*x86_64*debug*.apk'" in install)
+checkTrue("and refuses to guess if the artifact holds anything else",
+	"APK_COUNT" in install and "-ne 1" in install)
 checkTrue("and prints which file it installed", 'echo "Installing $APK' in install)
 
 warm = open(os.path.join(ROOT, "tools", "emulator-warm-up.sh"), encoding="utf-8").read()

@@ -32,11 +32,16 @@ find apks -type f | sort
 # the release APK in the same artifact is what gets published - this one is what gets driven. Say
 # which file was taken, so "the emulator passed" cannot later be read as "the release build was
 # installed".
-APK=$(find apks -type f -name '*x86_64*debug*.apk' | head -1)
-[ -n "$APK" ] || APK=$(find apks -type f -name '*debug*.apk' | head -1)
-[ -n "$APK" ] || APK=$(find apks -type f -name '*x86_64*.apk' | head -1)
-[ -n "$APK" ] || APK=$(find apks -type f -name '*universal*.apk' | head -1)
-[ -n "$APK" ] || APK=$(find apks -type f -name '*.apk' | head -1)
+# The debug variant, by name, and nothing else: the report screen and its door exist only there, so
+# any other APK in the artifact is the wrong file rather than a lucky fallback. A fallback here once
+# let a harness measure something adjacent to the fact it meant to measure.
+APK_COUNT=$(find apks -type f -name '*x86_64*debug*.apk' | wc -l)
+if [ "$APK_COUNT" -ne 1 ]; then
+	echo "::error::expected exactly one x86_64 debug APK in apks/, found $APK_COUNT. What is there:"
+	find apks -type f -name '*.apk' | sort | sed 's/^/  /'
+	exit 1
+fi
+APK=$(find apks -type f -name '*x86_64*debug*.apk')
 echo "Installing $APK (the debug variant: the report screen and its debug door only exist there)"
 case "$APK" in
   *debug*) ;;

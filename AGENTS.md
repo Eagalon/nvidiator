@@ -97,6 +97,16 @@ James-NelsonDev's fork carried the owner's own author identity in their commits,
 preserved nothing of the contributor's, and the credit on the pull request and in the release notes
 was the only record that the work was his.
 
+## A check that picks a file names the one it needs
+
+A script that picks a file by pattern names the file it needs, fails when it is not there, and prints
+which file it used. It does not take the first match, and it does not fall back to a looser pattern:
+a fallback turns a missing file into a wrong one and a wrong file into a green run. On 25 December
+2026 the emulator's update check took the first of two x86_64 APKs in the artifact, served the
+release-signed one to a debug install, and went red with "the APK is signed for another channel" - a
+run that measured a different file from the one it was written for, in the same hour the app's own
+signature check was being praised for catching exactly that.
+
 ## Documentation lives in the repo
 
 Documentation lives in the repo and moves in the same commit as the change it describes.

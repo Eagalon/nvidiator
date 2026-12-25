@@ -126,11 +126,9 @@ public class SettingsActivity extends Activity {
         // A list that came back empty must not cost anybody their language: the saved code is put
         // into the list and shown, and the spinner's own initial callback is not a choice.
         String savedLang = prefs.getString(Prefs.LANGUAGE, "");
-        int langRow = SpinnerChoice.indexOfOrAdd(codes, names, savedLang,
-                savedLang.isEmpty() ? getString(R.string.user_default_language) : savedLang);
+        int langRow = codes.indexOf(savedLang);
         spinner(col, t("language"), names, langRow, i -> {
             String code = codes.get(i);
-            if (!SpinnerChoice.isChange(code, prefs.getString(Prefs.LANGUAGE, ""))) return;
             prefs.edit().putString(Prefs.LANGUAGE, code).apply();
             NvidiatorService s = NvidiatorService.get();
             if (s != null) s.setLanguage(code);

@@ -79,6 +79,7 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) {
         }
         if (!LaunchGate.shouldCheck(System.currentTimeMillis(), last, lastTry)) return;
+        Prefs.put(this, Updater.LAST_CHECK, String.valueOf(System.currentTimeMillis()));
         new Thread(() -> {
             org.json.JSONObject o = Updater.check(this);
             String state = o.optString("state", UpdateAnswer.UNREADABLE);
@@ -93,10 +94,7 @@ public class MainActivity extends Activity {
             // The attempt is recorded whatever came of it, so a check that could not run is retried
             // in twenty minutes rather than on every launch. Only a check that really ran is
             // recorded as one, which is what keeps the six hours honest.
-            Prefs.put(this, Updater.LAST_TRY, String.valueOf(System.currentTimeMillis()));
-            if (LaunchGate.stampsRun(state)) {
-                Prefs.put(this, Updater.LAST_CHECK, String.valueOf(System.currentTimeMillis()));
-            }
+
             runOnUiThread(() -> showUpdate(o));
         }).start();
     }

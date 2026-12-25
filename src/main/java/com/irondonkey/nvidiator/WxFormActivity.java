@@ -1032,7 +1032,7 @@ public class WxFormActivity extends Activity {
      * the opposite of what is on the screen. */
     private void announceState(View v, String label, boolean on) {
         if (label == null || label.isEmpty()) return;
-        v.setContentDescription(label);
+        v.setContentDescription(label + (on ? ", checked" : ", not checked"));
     }
 
     private void addRadio(RadioGroup group, JSONObject w, int i) {

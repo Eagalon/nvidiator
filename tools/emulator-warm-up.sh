@@ -21,10 +21,15 @@ PKG=com.irondonkey.nvidiator.sidebyside
 adb wait-for-device
 adb shell am force-stop "$PKG"
 adb logcat -c
-adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+# Started by its own activity rather than through monkey: monkey goes quiet when it cannot find a
+# launcher, and a silent failure here looked exactly like a core that would not start.
+adb shell am start -W -n "$PKG/com.irondonkey.nvidiator.MainActivity" >/dev/null 2>&1 || true
 
+# 150 seconds, not 90: this runs right after the update check has pulled a 120 MB APK through the
+# emulator, and on that loaded machine the core has taken far longer than the two seconds it needs
+# on an idle one.
 i=0
-while [ "$i" -lt 45 ]; do
+while [ "$i" -lt 75 ]; do
 	if adb logcat -d -s Nvidiator 2>/dev/null | grep -q 'NVDA core ready'; then
 		echo "The app is up and its Python core is ready, after $((i * 2)) seconds."
 		exit 0
@@ -33,6 +38,8 @@ while [ "$i" -lt 45 ]; do
 	sleep 2
 done
 
+echo "Running processes that look like the app:"
+adb shell ps -A 2>/dev/null | grep -i nvidiator || true
 adb logcat -d -s Nvidiator 2>/dev/null | tail -20 || true
-echo "::error::the app's Python core did not start within 90 seconds of launching it"
+echo "::error::the app's Python core did not start within 150 seconds of launching it"
 exit 1

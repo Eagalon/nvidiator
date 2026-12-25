@@ -73,7 +73,10 @@ with open(DOC, encoding="utf-8") as handle:
 
 code, out = run(version, DOC)
 check("the walkthrough in the tree names this build, so the gate passes", code, 0)
-check("and the check still prints the channel", out, "stable")
+# The channel this tree is on comes from its own version, so a branch building a dev or rc probe
+# must not fail a test that hardcoded "stable": the check has to print the marker the tree carries.
+channel = version.split("+")[0].split("-")[1].split(".")[0] if "-" in version.split("+")[0] else "stable"
+check("and the check prints the channel the version carries", out, channel)
 check("the page names this build near the top", re.search(r"\*\*%s\*\*" % re.escape(human), doc) is not None, True)
 
 # --- an older build, which is what was found ---------------------------------------------------

@@ -428,6 +428,11 @@ jobs:
           ./gradlew --no-daemon processSidebysideReleaseMainManifest \
             || ./gradlew --no-daemon processReleaseMainManifest \
             || ./gradlew --no-daemon assembleRelease -PrequireEspeak -PrequireBraille ${{ steps.ingest.outputs.flags }}
+          # A debug-signed build needs its own merge as well. With a keystore in the repository the
+          # build above was release-only, and asking for the debug merge here is what keeps the
+          # debug-side rule in view; if this AGP names the task differently the check says so
+          # rather than the build failing over a variant it did not build.
+          ./gradlew --no-daemon processSidebysideDebugMainManifest || true
           sh tools/check-manifests.sh
 
       - name: Collect the APKs

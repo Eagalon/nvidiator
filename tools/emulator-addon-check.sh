@@ -19,6 +19,29 @@ ADDON=navSounds.nvda-addon
 PANEL="Navigation Sound Effects"
 LABEL="navigation sounds"
 
+# uiautomator dump fails while the screen is busy, and a failed dump leaves the previous file in
+# place: the tree then looks empty and a check reports "nothing found" for a screen that is there.
+# Three tries, and the command's own message when it still will not answer.
+dump_ui() {
+	out=""
+	i=0
+	while [ "$i" -lt 3 ]; do
+		adb shell rm -f /sdcard/ui-dump.xml >/dev/null 2>&1 || true
+		out=$(adb shell uiautomator dump /sdcard/ui-dump.xml 2>&1 | tr -d '\r')
+		case "$out" in
+			*"dumped to"*) break ;;
+		esac
+		i=$((i + 1))
+		sleep 2
+	done
+	adb shell cat /sdcard/ui-dump.xml > "$1" 2>/dev/null || true
+	if [ ! -s "$1" ]; then
+		echo "::error::the accessibility tree could not be read. uiautomator said: $out"
+		return 1
+	fi
+	return 0
+}
+
 echo "Installing the Navigation Sound Effects add-on from the app's own library."
 adb shell am force-stop "$PKG"
 adb logcat -c
@@ -56,9 +79,7 @@ adb shell am start -W -n "$PKG/$DOOR" --es target settings --es openAddonPanel "
 found=""
 i=0
 while [ "$i" -lt 150 ]; do
-	adb shell uiautomator dump /sdcard/addon-panel.xml >/dev/null 2>&1 || true
-	adb shell cat /sdcard/addon-panel.xml > /tmp/addon-panel.xml 2>/dev/null || true
-	if grep -qi "content-desc=\"[^\"]*$LABEL" /tmp/addon-panel.xml 2>/dev/null; then
+	if dump_ui /tmp/addon-panel.xml 2>/dev/null && grep -qi "content-desc=\"[^\"]*$LABEL" /tmp/addon-panel.xml 2>/dev/null; then
 		found="yes"
 		break
 	fi

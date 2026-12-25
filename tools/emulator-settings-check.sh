@@ -35,6 +35,29 @@ prefs_file() {
 	return 1
 }
 
+# uiautomator dump fails while the screen is busy, and a failed dump leaves the previous file in
+# place: the tree then looks empty and a check reports "nothing found" for a screen that is there.
+# Three tries, and the command's own message when it still will not answer.
+dump_ui() {
+	out=""
+	i=0
+	while [ "$i" -lt 3 ]; do
+		adb shell rm -f /sdcard/ui-dump.xml >/dev/null 2>&1 || true
+		out=$(adb shell uiautomator dump /sdcard/ui-dump.xml 2>&1 | tr -d '\r')
+		case "$out" in
+			*"dumped to"*) break ;;
+		esac
+		i=$((i + 1))
+		sleep 2
+	done
+	adb shell cat /sdcard/ui-dump.xml > "$1" 2>/dev/null || true
+	if [ ! -s "$1" ]; then
+		echo "::error::the accessibility tree could not be read. uiautomator said: $out"
+		return 1
+	fi
+	return 0
+}
+
 read_pref() {
 	f=$(prefs_file "$1") || return 1
 	adb shell run-as "$PKG" cat "$f" 2>/dev/null | tr -d '\r' \
@@ -133,8 +156,7 @@ if ! adb logcat -d -s Settings | grep -q "SETTINGS-BUILT"; then
 fi
 sleep 2
 
-adb shell uiautomator dump /sdcard/settings.xml >/dev/null 2>&1 || true
-adb shell cat /sdcard/settings.xml > /tmp/settings.xml 2>/dev/null || true
+dump_ui /tmp/settings.xml || exit 1
 
 # The language spinner, by its description, and then the row it offers.
 python3 - <<'PY'
@@ -166,8 +188,7 @@ PY
 
 adb shell input tap $(cat /tmp/spin-xy.txt)
 sleep 2
-adb shell uiautomator dump /sdcard/settings.xml >/dev/null 2>&1 || true
-adb shell cat /sdcard/settings.xml > /tmp/settings.xml 2>/dev/null || true
+dump_ui /tmp/settings.xml || exit 1
 
 SAVED_LANG="$before" python3 - <<'PY'
 import os, re, sys, xml.etree.ElementTree as ET

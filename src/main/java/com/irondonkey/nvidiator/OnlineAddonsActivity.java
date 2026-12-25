@@ -400,12 +400,13 @@ public class OnlineAddonsActivity extends Activity {
         else if ("partial".equals(support)) Ui.text(this, list, getString(R.string.online_works_partial));
         final String extUrl = o.optString("externalUrl", "");
         if (!extUrl.isEmpty()) {
-            Ui.button(this, list, "Download from official site", v -> {
-                say("Opening official download page for " + name + ". Download the add-on file and open it with NVDA.");
+            String site = getString(R.string.online_download_site);
+            Ui.button(this, list, site, v -> {
+                say(getString(R.string.online_opening_site, name));
                 try {
                     startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(extUrl)));
                 } catch (Throwable ignored) {}
-            }).setContentDescription("Download from official site, " + name);
+            }).setContentDescription(site + ", " + name);
         } else {
             Ui.button(this, list, getString(R.string.online_install), v -> install(id, channel, name))
                     .setContentDescription(getString(R.string.online_install) + ", " + name);

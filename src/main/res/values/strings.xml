@@ -259,6 +259,9 @@
     <string name="cmd_addon_store">Opens the Add-on Store</string>
     <string name="cmd_say_cap">Toggles saying cap before capitals</string>
     <string name="cmd_quick_settings">Opens quick settings</string>
+    <string name="cmd_node_actions">Actions menu for focused item</string>
+    <string name="cmd_focus_nav_bar">Focus navigation bar</string>
+    <string name="cmd_focus_status_bar">Focus status bar</string>
     <string name="cmd_none">No command</string>
     <!-- v0.2 messages -->
     <string name="screen_locked">Screen locked</string>
@@ -335,6 +338,8 @@
     <string name="online_old_copy">No internet. Showing the list saved earlier.</string>
     <string name="online_failed_start">Could not load the add-on list.</string>
     <string name="online_failed_download">The download failed.</string>
+    <string name="online_download_site">Download from official site</string>
+    <string name="online_opening_site">Opening the official download page for %1$s. Download the add-on file and open it with NVDA.</string>
     <string name="online_works">Works on Android</string>
     <string name="online_works_partial">Works partly on Android: some parts do nothing</string>
     <string name="online_unsupported">Not installed. This version cannot run on Android: %1$s</string>

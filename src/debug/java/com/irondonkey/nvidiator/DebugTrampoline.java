@@ -6,7 +6,14 @@
 //   --es target update   opens Check for updates
 //   --es target about    opens About, which is what a screenshot of that screen needs
 //   --es target core     starts the Python core and nothing else, then finishes
+//   --es target settings opens Settings
+//   --es target main     opens the app's main screen
+//   --es target installaddon  installs one add-on packed in the app: --es file navSounds.nvda-addon
+//   --es target setpref  writes one preference: --es key, --es value
+//   --es target dumpprefs reads preferences back into the log: --es keys a,b,c
 //   anything else        opens Report a bug (or Send feedback, from --es kind)
+// Any target also takes --ez noCore true, which keeps the Python core from starting in this
+// process: the screens then see no core at all, which is what a slow or failed core looks like.
 // Not affiliated with or endorsed by NV Access. Licensed under the GNU GPL version 2.
 package com.irondonkey.nvidiator;
 
@@ -24,6 +31,66 @@ public class DebugTrampoline extends Activity {
         String target = getIntent().getStringExtra("target");
         boolean update = "update".equals(target);
         boolean about = "about".equals(target);
+        boolean settings = "settings".equals(target);
+        boolean main = "main".equals(target);
+        if (getIntent().getBooleanExtra("noCore", false)) {
+            NvdaPy.coreOffForTest = true;
+            Log.i(TAG, "TRAMPOLINE: the core will not start in this process, as asked");
+        }
+        if ("installaddon".equals(target)) {
+            // The add-on library is packed into the app, so a device test needs no store and no
+            // network to get a real add-on with a real settings panel onto the device.
+            final String file = getIntent().getStringExtra("file");
+            if (file == null || file.isEmpty()) {
+                Log.i(TAG, "TRAMPOLINE: installaddon needs a file");
+                finish();
+                return;
+            }
+            new Thread(() -> {
+                try {
+                    NvdaPy.ensure(getApplicationContext());
+                    java.io.File f = new java.io.File(getCacheDir(), "door-" + file);
+                    try (java.io.InputStream in = getAssets().open("addonLibrary/" + file);
+                         java.io.OutputStream out = new java.io.FileOutputStream(f)) {
+                        byte[] buf = new byte[65536];
+                        int n;
+                        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                    }
+                    String r = Addons.install(f.getAbsolutePath());
+                    Log.i(TAG, "TRAMPOLINE: ADDON-INSTALLED " + file + " " + r);
+                } catch (Throwable t) {
+                    Log.i(TAG, "TRAMPOLINE: ADDON-FAILED " + file + " " + t);
+                }
+            }, "trampoline-addon").start();
+            finish();
+            return;
+        }
+        if ("setpref".equals(target)) {
+            String key = getIntent().getStringExtra("key");
+            String value = getIntent().getStringExtra("value");
+            if (key == null || key.isEmpty()) {
+                Log.i(TAG, "TRAMPOLINE: setpref needs a key");
+                finish();
+                return;
+            }
+            // commit(), not apply(): a test reads the file after this door has gone, and a write
+            // still in flight when the process stops is a write the test never sees.
+            boolean wrote = Prefs.get(this).edit().putString(key, value == null ? "" : value).commit();
+            Log.i(TAG, "TRAMPOLINE: PREF-SET " + key + "=" + (value == null ? "" : value)
+                    + " wrote=" + wrote);
+            finish();
+            return;
+        }
+        if ("dumpprefs".equals(target)) {
+            String keys = getIntent().getStringExtra("keys");
+            for (String k : (keys == null ? "" : keys).split(",")) {
+                k = k.trim();
+                if (k.isEmpty()) continue;
+                Log.i(TAG, "TRAMPOLINE: PREF " + k + "=" + Prefs.s(this, k, ""));
+            }
+            finish();
+            return;
+        }
         if ("crash".equals(target)) {
             // A crash on purpose, so the crash report can be proved on a device instead of hoped
             // for. Off the main thread, a moment later, so this door finishes first and the crash
@@ -54,11 +121,15 @@ public class DebugTrampoline extends Activity {
             return;
         }
         Intent i = new Intent(this,
-                update ? UpdateActivity.class : about ? AboutActivity.class : ReportActivity.class);
+                update ? UpdateActivity.class
+                        : about ? AboutActivity.class
+                        : settings ? SettingsActivity.class
+                        : main ? MainActivity.class
+                        : ReportActivity.class);
         if (getIntent().getExtras() != null) i.putExtras(getIntent().getExtras());
         if (update) {
             i.putExtra("autoupdate", getIntent().getBooleanExtra("autoupdate", true));
-        } else if (!about) {
+        } else if (!about && !settings && !main) {
             // Set them here as well as passing them through: a test that starts this door should
             // not depend on whether an extra survived a hand-off.
             String kind = getIntent().getStringExtra(ReportActivity.EXTRA_KIND);
@@ -69,7 +140,11 @@ public class DebugTrampoline extends Activity {
             i.putExtra("autosend", getIntent().getBooleanExtra("autosend", false));
         }
         Log.i(TAG, "TRAMPOLINE: starting "
-                + (update ? "the update screen" : about ? "the About screen" : "the report screen"));
+                + (update ? "the update screen"
+                        : about ? "the About screen"
+                        : settings ? "the settings screen"
+                        : main ? "the main screen"
+                        : "the report screen"));
         startActivity(i);
         finish();
     }

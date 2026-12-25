@@ -80,6 +80,11 @@ public class MainActivity extends Activity {
         if (System.currentTimeMillis() - last < Updater.LAUNCH_INTERVAL_MS) return;
         new Thread(() -> {
             org.json.JSONObject o = Updater.check(this);
+            // What the launch check actually got, said once, so a device test can tell a check
+            // that ran from one that could not - and so a person reading a log can see why
+            // nothing was offered.
+            android.util.Log.i("NvidiatorLaunch",
+                    "LAUNCH-CHECK: asked, state=" + o.optString("state", UpdateAnswer.UNREADABLE));
             // Only a check that actually ran counts as one, which is the rule the update screen
             // already keeps (UpdateActivity). Recording it before the check meant a check that
             // could not run - the usual case when GitHub rate-limits the address - silenced the

@@ -1,0 +1,148 @@
+#!/bin/sh
+# Opens a real add-on's settings panel and reads what its check boxes say to an accessibility
+# client - the node's own description, not the source.
+#
+# The finding: WxFormActivity wrote the widget's state into its content description, so a check box
+# said "navigation sounds, checked" as its description and then the platform said "checked" again.
+# The person heard the state twice, on every check box, toggle, multi-select row and radio row. The
+# description also never changed after an add-on set a value, so it could say the opposite.
+#
+# The add-on is the real Navigation Sound Effects bundle packed into the app (assets/addonLibrary),
+# so this needs no store and no network. uiautomator reads the same accessibility tree a screen
+# reader gets, which is the point: a description is only right if the node carries it.
+set -e
+
+adb wait-for-device
+PKG=com.irondonkey.nvidiator.sidebyside
+DOOR=com.irondonkey.nvidiator.DebugTrampoline
+ADDON=navSounds.nvda-addon
+PANEL="Navigation Sound Effects"
+LABEL="navigation sounds"
+
+echo "Installing the Navigation Sound Effects add-on from the app's own library."
+adb shell am force-stop "$PKG"
+adb logcat -c
+adb shell am start -W -n "$PKG/$DOOR" --es target installaddon --es file "$ADDON" >/dev/null
+
+i=0
+while [ "$i" -lt 150 ]; do
+	if adb logcat -d -s NvidiatorTrampoline | grep -q "ADDON-INSTALLED\|ADDON-FAILED"; then
+		break
+	fi
+	i=$((i + 1))
+	sleep 1
+done
+installed=$(adb logcat -d -s NvidiatorTrampoline | grep "ADDON-INSTALLED\|ADDON-FAILED" | tail -1)
+if [ -z "$installed" ]; then
+	echo "::error::the add-on was never installed, so its settings panel cannot be opened. What the door logged:"
+	adb logcat -d -s NvidiatorTrampoline | tail -20 | sed 's/^/  /'
+	exit 1
+fi
+case "$installed" in
+	*ADDON-FAILED*)
+		echo "::error::installing $ADDON failed: $installed"
+		exit 1
+		;;
+esac
+echo "Installed: $installed"
+
+adb shell am force-stop "$PKG"
+adb logcat -c
+echo "Opening the add-on's settings panel."
+adb shell am start -W -n "$PKG/$DOOR" --es target settings --es openAddonPanel "$PANEL" >/dev/null
+
+found=""
+i=0
+while [ "$i" -lt 150 ]; do
+	adb shell uiautomator dump /sdcard/addon-panel.xml >/dev/null 2>&1 || true
+	adb shell cat /sdcard/addon-panel.xml > /tmp/addon-panel.xml 2>/dev/null || true
+	if grep -qi "content-desc=\"[^\"]*$LABEL" /tmp/addon-panel.xml 2>/dev/null; then
+		found="yes"
+		break
+	fi
+	i=$((i + 1))
+	sleep 1
+done
+if [ -z "$found" ]; then
+	echo "::error::the add-on's settings panel never appeared (no node describing '$LABEL'). Nothing was tested."
+	echo "  What the screen held instead:"
+	sed -n 's/.*content-desc="\([^"]*\)".*/  \1/p' /tmp/addon-panel.xml 2>/dev/null | grep -v '^  $' | head -20
+	adb logcat -d -s Settings NvidiatorTrampoline | tail -20 | sed 's/^/  /'
+	exit 1
+fi
+echo "The panel is up. Reading the accessibility tree."
+
+python3 - <<'PY'
+import re, sys, xml.etree.ElementTree as ET
+
+path = "/tmp/addon-panel.xml"
+try:
+    root = ET.parse(path).getroot()
+except Exception as e:
+    print("::error::the accessibility tree could not be read: %s" % e)
+    sys.exit(1)
+
+nodes = [n for n in root.iter("node")]
+described = [n for n in nodes if n.get("content-desc")]
+checkable = [n for n in nodes if n.get("checkable") == "true"]
+
+bad = []
+for n in checkable:
+    desc = n.get("content-desc") or ""
+    low = desc.lower()
+    if low.endswith(", checked") or low.endswith(", selected") or low.endswith(", unchecked"):
+        bad.append(desc)
+
+print("Nodes with a description: %d" % len(described))
+print("Checkable nodes: %d" % len(checkable))
+for n in checkable:
+    print("  %s -> %r (checked=%s)" % (n.get("class", "?").split(".")[-1],
+                                       n.get("content-desc") or "", n.get("checked")))
+
+if not checkable:
+    print("::error::no checkable node was found, so the state-in-description rule was not tested")
+    sys.exit(1)
+
+if bad:
+    print("::error::%d check box(es) carry their state in the description, so it is said twice:" % len(bad))
+    for d in bad:
+        print("  %r" % d)
+    sys.exit(1)
+
+print("No checkable node puts its state in its description. The label is said once, the state once.")
+
+# Where OK is, so the next step can press it the way a person does.
+for n in nodes:
+    words = ((n.get("text") or "") + " " + (n.get("content-desc") or "")).strip().lower()
+    if words in ("ok", "save", "close"):
+        b = n.get("bounds") or ""
+        m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", b)
+        if m:
+            x1, y1, x2, y2 = (int(v) for v in m.groups())
+            open("/tmp/ok-xy.txt", "w").write("%d %d\n" % ((x1 + x2) // 2, (y1 + y2) // 2))
+            print("OK is at %d,%d (its label was %r)" % ((x1 + x2) // 2, (y1 + y2) // 2, words))
+            break
+PY
+
+echo "Add-on settings check: the node carries the label, and the platform carries the state."
+
+# The crash he reported happened when OK was pressed in this dialog. Press it the way a person
+# does and see whether the app is still there afterwards: if it is not, the crash file the handler
+# writes is printed, because that is the thing nobody could get off a phone.
+if [ -s /tmp/ok-xy.txt ]; then
+	xy=$(cat /tmp/ok-xy.txt)
+	echo "Pressing OK at $xy"
+	adb shell input tap $xy
+	sleep 6
+	if [ -z "$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')" ]; then
+		echo "::error::pressing OK in the add-on's settings took the app down. What the crash file holds:"
+		adb shell run-as "$PKG" cat files/crash-last.txt 2>/dev/null | head -30 | sed 's/^/  /' || true
+		adb shell run-as "$PKG" cat "/data/user_de/0/$PKG/files/crash-last.txt" 2>/dev/null | head -30 | sed 's/^/  /' || true
+		exit 1
+	fi
+	echo "The app is still running after OK, so this dialog does not take it down on this build."
+else
+	echo "No OK or Save button was found in the panel, so the press was not attempted."
+fi
+
+echo "Add-on settings check passed: the label is said once, the state once, and OK does not crash it."

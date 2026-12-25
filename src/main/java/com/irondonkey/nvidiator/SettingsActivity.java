@@ -47,6 +47,8 @@ public class SettingsActivity extends Activity {
                 return th;
             });
     private boolean built = false;
+    /** Set by the debug door only: an add-on panel title to open as soon as the list is built. */
+    static final String EXTRA_PANEL = "openAddonPanel";
 
     private static String guarded(java.util.concurrent.Callable<String> c, long ms, String fallback) {
         java.util.concurrent.Future<String> f = PY_WORKER.submit(c);
@@ -118,6 +120,9 @@ public class SettingsActivity extends Activity {
                 names.add((dn.isEmpty() ? code : Character.toUpperCase(dn.charAt(0)) + dn.substring(1)) + ", " + code);
             }
         } catch (Exception ignored) {}
+        // What the core gave us, before anything is added to it: 0 means the list came back empty,
+        // which is the case that used to cost people their language. Read back by the device test.
+        int fromCore = codes.size() - 1;
         // A list that came back empty must not cost anybody their language: the saved code is put
         // into the list and shown, and the spinner's own initial callback is not a choice.
         String savedLang = prefs.getString(Prefs.LANGUAGE, "");
@@ -132,6 +137,8 @@ public class SettingsActivity extends Activity {
             else new Thread(() -> NvdaPy.setLanguage(this, code)).start();
             UiText.invalidate();
         });
+        Log.i("Settings", "SETTINGS-BUILT: fromCore=" + fromCore + " saved=" + savedLang
+                + " shown=" + (langRow >= 0 && langRow < codes.size() ? codes.get(langRow) : "?"));
         Ui.text(this, col, getString(R.string.note_language));
         check(col, t("playStartExitSounds"), Prefs.SOUNDS, true);
 
@@ -336,6 +343,10 @@ public class SettingsActivity extends Activity {
                 final int panelId = p.optInt("id", i);
                 final String title = p.optString("title", getString(R.string.addon_word));
                 Ui.button(this, cats, title, v -> openAddonPanel(panelId, title));
+                // A device test asks for one panel by name and gets that screen without tapping
+                // through the categories. Nothing in the app sets this extra.
+                String wanted = getIntent().getStringExtra(EXTRA_PANEL);
+                if (wanted != null && wanted.equalsIgnoreCase(title)) openAddonPanel(panelId, title);
             }
         } catch (Throwable ignored) { }
 

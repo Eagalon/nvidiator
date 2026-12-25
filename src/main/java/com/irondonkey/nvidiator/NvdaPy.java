@@ -81,8 +81,17 @@ public final class NvdaPy {
     public static boolean dispatchCapturedKey(String ident, String keyName) { return "true".equalsIgnoreCase(String.valueOf(call("dispatchCapturedKey", ident, keyName))); }
 
 
+    /** Debug builds only: the device test sets this to prove what the screens do when the core is
+     *  not there, which on a phone happens when the core is slow or failed. Nothing in the app
+     *  sets it, so a release build always starts the core. */
+    static volatile boolean coreOffForTest = false;
+
     /** Starts Python and NVDA's modules. Safe to call from any thread, more than once. */
     public static synchronized boolean ensure(Context ctx) {
+        if (coreOffForTest) {
+            Log.i(TAG, "CORE-OFF: the device test asked for no core, so it was not started");
+            return false;
+        }
         if (ready) {
             debug("ensure: already ready, returning");
             return true;

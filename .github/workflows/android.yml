@@ -787,12 +787,16 @@ jobs:
           # The install check runs first because it is what installs the app; the update check
           # starts a screen of the installed app and cannot run before that. Both run, and one
           # failing does not hide the other's result.
+          # The settings and launch checks come next because neither needs the network or a core:
+          # they stop the app, put it in the state the finding is about, and read the saved
+          # preference from outside it. Running them before the update check also means the app
+          # they find is the one install left behind, not one that has since downloaded 120 MB.
           # The About check runs before the update check on purpose: the update check pulls a 120 MB
           # APK through the emulator, and after that the machine is loaded enough that the app's
           # Python core can take a minute or more to come up, which is a poor moment to photograph a
           # screen that reports on the core. Both are best effort about the core now: the app itself
           # waits for it and says so when it cannot, which is the right place for that patience.
-          script: sh tools/emulator-install-check.sh; REPORT=$?; sh tools/emulator-about-check.sh; ABOUT=$?; sh tools/emulator-update-check.sh; UPDATE=$?; sh tools/emulator-crash-check.sh; CRASH=$?; [ "$ABOUT" = "0" ] && [ "$UPDATE" = "0" ] && [ "$REPORT" = "0" ] && [ "$CRASH" = "0" ]
+          script: sh tools/emulator-install-check.sh; REPORT=$?; sh tools/emulator-settings-check.sh; SETTINGS=$?; sh tools/emulator-addon-check.sh; ADDON=$?; sh tools/emulator-launch-check.sh; LAUNCH=$?; sh tools/emulator-about-check.sh; ABOUT=$?; sh tools/emulator-update-check.sh; UPDATE=$?; sh tools/emulator-crash-check.sh; CRASH=$?; [ "$ABOUT" = "0" ] && [ "$UPDATE" = "0" ] && [ "$REPORT" = "0" ] && [ "$SETTINGS" = "0" ] && [ "$ADDON" = "0" ] && [ "$LAUNCH" = "0" ] && [ "$CRASH" = "0" ]
 
       # The picture is the point of the About check: a screenshot answers "is this the screen a
       # person gets, in this order", which no assertion in a headless test can. Uploaded on every

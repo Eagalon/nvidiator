@@ -13,6 +13,12 @@
 # The APK needs two things that are built, not committed (see tools/build_espeak_android.sh):
 # libespeak-ng.so for each ABI and the compiled eSpeak voice data. Both are cached between runs,
 # and the build fails with a readable message rather than producing an APK that cannot speak.
+#
+# A pull request from a fork is never given the repository's secrets, so it cannot have
+# NVDA_INGEST_KEY. The build job therefore asks for the key only when the run has it, and fails
+# when a run of the repository's own has lost it; every check that does not need the key still
+# runs on a fork's pull request. The publish job refuses an APK built without the key, so the
+# release path is as strict as it was. See CONTRIBUTING.md for what a contributor sees.
 name: Android
 
 on:
@@ -74,14 +80,47 @@ jobs:
     name: Build the APKs
     runs-on: ubuntu-latest
     # The publish job has to know whether a keystore was configured, and a job-level if: cannot
-    # read secrets, so the build job passes that one fact down as an output instead.
+    # read secrets, so the build job passes that one fact down as an output instead. It passes
+    # whether the reporting key was required for the same reason: an APK built without the key
+    # can be tested but must never be published.
     outputs:
       signed: ${{ steps.keystore.outputs.signed }}
+      ingest: ${{ steps.ingest.outputs.required }}
     env:
       # Empty when the repository has no keystore secrets, which is the debug-signed case.
       KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
     steps:
       - uses: actions/checkout@v4
+
+      # One decision, made here rather than in three gradle lines: does this run have the key that
+      # lets the app file a report? A push, a dispatch and a pull request from a branch of this
+      # repository all do. A pull request from a fork never does, because GitHub does not give a
+      # fork's workflow the repository's secrets, and until this step existed every contributor
+      # saw a red run that was not their fault. A run of the repository's own that has lost the
+      # secret still fails here, loudly, rather than quietly producing an APK that cannot report.
+      - name: Decide whether this build can require the reporting key
+        id: ingest
+        run: |
+          if [ -n "$NVDA_INGEST_KEY" ]; then
+            echo "flags=-PrequireIngest" >> "$GITHUB_OUTPUT"
+            echo "required=true" >> "$GITHUB_OUTPUT"
+            echo "The reporting key is in this run, so this build requires it."
+            exit 0
+          fi
+          echo "flags=" >> "$GITHUB_OUTPUT"
+          echo "required=false" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then
+            echo "::error::No NVDA_INGEST_KEY in a $GITHUB_EVENT_NAME run. This repository's own builds must have the secret: without it the app cannot file a report, and the APK must not be published. Only a pull request from a fork is expected to run without it."
+            exit 1
+          fi
+          echo "::notice::No NVDA_INGEST_KEY. A pull request from a fork is never given the repository's secrets, so this build runs without -PrequireIngest. Every check that does not need the key still runs, and the publish job refuses an APK built this way."
+          {
+            echo "### No reporting key in this build, and that is expected"
+            echo ""
+            echo "A pull request from a fork is not given this repository's secrets, so NVDA_INGEST_KEY is absent and the build does not require it. Everything that can be checked without it runs: the Python tests, the Java tests, the version and changelog checks, the eSpeak and liblouis builds, the APK itself and the manifest check."
+            echo ""
+            echo "The app in this APK cannot file a bug report, which does not matter here: the key is injected at release time and the publish job refuses an APK built without it. See CONTRIBUTING.md."
+          } >> "$GITHUB_STEP_SUMMARY"
 
       # Decided once, from the same KEYSTORE_B64 the signing steps below use, so the publish job
       # is gated on the fact rather than on a guess about it.
@@ -235,7 +274,8 @@ jobs:
       - name: Python tests
         run: |
           for t in test_addon_api_version test_addon_library test_addons test_braille_louis test_bridge \
-                   test_changelog test_console test_displaystring test_espeak_files test_exit_codes test_gestures \
+                   test_changelog test_console test_displaystring test_espeak_files test_exit_codes \
+                   test_fork_pull_requests test_gestures \
                    test_health test_inbox_gate test_menu test_notifications test_own_strings test_package_name test_settings_panel \
                    test_report test_reports test_store test_ticket_client test_update test_v26_speech test_walkthrough test_wx; do
             echo "== $t"
@@ -283,13 +323,13 @@ jobs:
 
       - name: Build a signed release
         if: env.signed == 'true'
-        run: ./gradlew --no-daemon assembleRelease -PrequireEspeak -PrequireBraille -PrequireIngest
+        run: ./gradlew --no-daemon assembleRelease -PrequireEspeak -PrequireBraille ${{ steps.ingest.outputs.flags }}
 
       - name: Build a debug-signed APK (no keystore in this repository)
         if: env.signed != 'true'
         run: |
           echo "::notice::No ANDROID_KEYSTORE_BASE64 secret, so this APK is debug-signed and must not be published as a release."
-          ./gradlew --no-daemon assembleDebug -PrequireEspeak -PrequireBraille -PrequireIngest
+          ./gradlew --no-daemon assembleDebug -PrequireEspeak -PrequireBraille ${{ steps.ingest.outputs.flags }}
 
       # The report screen must stay unstartable from outside in release. The merged manifests
       # are printed for both variants rather than asserted, so the rule is visible in the log.
@@ -301,7 +341,7 @@ jobs:
           # names this AGP might use, and fall back to a full (unsigned) release build.
           ./gradlew --no-daemon processSidebysideReleaseMainManifest \
             || ./gradlew --no-daemon processReleaseMainManifest \
-            || ./gradlew --no-daemon assembleRelease -PrequireEspeak -PrequireBraille -PrequireIngest
+            || ./gradlew --no-daemon assembleRelease -PrequireEspeak -PrequireBraille ${{ steps.ingest.outputs.flags }}
           sh tools/check-manifests.sh
 
       - name: Collect the APKs
@@ -352,6 +392,17 @@ jobs:
         with:
           name: nvidiator-apks-sidebyside
           path: apks
+
+      # A build without the reporting key can be tested but never published: the app in it cannot
+      # file a report, and a release is the one APK that must. The build job records whether the
+      # key was required, so this is a fact rather than a guess about the dispatch.
+      - name: Refuse to publish a build made without the reporting key
+        run: |
+          if [ "${{ needs.build.outputs.ingest }}" != "true" ]; then
+            echo "::error::The APKs in this run were built without NVDA_INGEST_KEY, so the app in them cannot file a report. Publishing needs a run of this repository with the secret set; a fork's pull request is the only run expected to lack it."
+            exit 1
+          fi
+          echo "The reporting key was required by this build, so the APKs are publishable."
 
       # The job-level condition has already required a keystore or the tick; this states which
       # case this release is, in the run record, rather than letting it pass quietly.

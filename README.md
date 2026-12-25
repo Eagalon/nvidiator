@@ -77,4 +77,6 @@ The full list, with the date of each build and what was not verified in it, is i
   each install is offered.
 - **[LICENSING.md](LICENSING.md)** - GPL version 3 or later, because every APK carries eSpeak NG
   alongside NVDA's own code, and what that means for redistribution.
+- **[CONTRIBUTING.md](CONTRIBUTING.md)** - how to send a change, what runs on your pull request,
+  and what green means when you cannot have the reporting key.
 - **[AGENTS.md](AGENTS.md)** - the house rules for anyone working in this repository.

@@ -218,6 +218,26 @@ two clickable views without text, one with an id, and swipe to it.
 **Size:** S.
 **Size:** S.
 
+### 0.16 A pull request from a fork can be green
+Every contributor's pull request ran red, and none of it was their fault. GitHub does not give a
+fork's pull request the repository's secrets, `NVDA_INGEST_KEY` is one of them, the APK step passed
+`-PrequireIngest` whether or not the key was there, and `verifyIngest` throws when it is empty. The
+build now decides once whether the run has the key. With it, the build requires it, as before. On a
+pull request without it, the build runs without it and every check that does not need it still runs.
+A push or a dispatch of this repository without the key still fails on purpose, and the publish job
+now refuses an APK built without it, so the release path is stricter than it was rather than looser.
+**Done when:** a pull request from a fork is green on everything except the one thing a fork cannot
+have, a run of this repository without the secret fails, and a release cannot be published from a
+build that could not report.
+**Status:** done. `tests/test_fork_pull_requests.py` runs the decision step under `sh` with the key
+present, absent on a pull request, and absent on a push, and checks that no gradle line names
+`-PrequireIngest` itself and that the publish job refuses on the build job's output. It fails six
+ways on the workflow before this change. `CONTRIBUTING.md` says what a contributor sees and what
+green means. Not verified end to end: no pull request from a fork has run on the new workflow yet,
+and the first one to run is the proof. A pull request from a branch of this repository is not that
+test, because it does receive the secret.
+**Size:** S.
+
 ## Phase 1: make the tests a test suite
 
 Phase 0 makes the suite honest. This phase makes it capable, because speech correctness and reliability both need machinery that does not exist: a way to capture what the app says, a way to drive the Java half, and a way to run the whole thing in CI.

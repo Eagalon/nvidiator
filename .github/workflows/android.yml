@@ -717,6 +717,16 @@ jobs:
             echo "::notice::No NVDA_PATCH_TOKEN secret, so no update patch is published for this release. The app falls back to the full APK download."
             exit 0
           fi
+          # The pre-release flag is a gate, not a label: a build on the stable version line that is
+          # published as a pre-release must not appear where stable installs look, or it reaches
+          # them without his word. It goes up as a release with its APK downloadable, and it becomes
+          # visible to stable installs when he promotes it. Written here rather than in the app so
+          # this release carries no untested behaviour change; the app-side rule is the next one.
+          if [ "${{ steps.channel.outputs.prerelease }}" = "true" ] \
+              && [ "${{ steps.channel.outputs.channel }}" = "stable" ]; then
+            echo "::notice::This build is on the stable version line and published as a pre-release, so no manifest or patch goes to the stable channel: stable installs are offered nothing until he promotes it."
+            exit 0
+          fi
           python3 tools/publish_patches.py --repo "$GITHUB_REPOSITORY" \
             --gh-token "$GH_TOKEN" --patch-token "$NVDA_PATCH_TOKEN" \
             --channel "${{ steps.channel.outputs.channel }}" \

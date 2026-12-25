@@ -21,6 +21,19 @@ follow pre-releases, so it decides who can update, and that is his decision ever
 published as a normal release on the reasoning that it would then reach the people on build 7. It
 did, and it was still wrong: it changed the channel without his word.
 
+### The version number is confirmed with him before every publish
+
+He said it plainly on 25 December 2026: "ask me before publishing and confirm the version number
+with me first". So the version and the label are put to him and answered before a publish is
+dispatched, every time, however obvious the number looks and whoever proposed it. A version he has
+not confirmed is a version that does not go out. This is not a formality: a publish was dispatched
+at a number he then corrected, and only the version gate catching a stale label stopped it.
+
+When the number is confirmed, check it sorts after the newest release on the channel it will join
+(`tools/check_publish_version.py`) before building anything on it. On the 0.2.1 line a prerelease
+marker cannot be used at all - every `0.2.1-rc.N` sorts below `0.2.1` - so a candidate there has to
+carry a higher build number and no marker.
+
 ## Open pull requests are counted from the API
 
 Enumerate open pull requests by number, from the API, never from a rendered page. A rendered

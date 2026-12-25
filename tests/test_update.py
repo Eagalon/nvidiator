@@ -341,8 +341,10 @@ for name in ("MainActivity.java", "UpdateActivity.java"):
 		text = handle.read()
 	check(name + " records a check only after asking the client",
 		text.index("Updater.check(") < text.index("Prefs.put(this, Updater.LAST_CHECK"), True)
+	# The rule moved into LaunchGate when the error state joined it (25 December 2026): the screen
+	# asks whether this answer means a check really ran, and the answer to that lives in one place.
 	check(name + " and only when the answer says it ran",
-		"UpdateAnswer.tryAgainLater" in text, True)
+		("UpdateAnswer.tryAgainLater" in text) or ("LaunchGate.stampsRun" in text), True)
 
 print("%d failed" % fails)
 sys.exit(1 if fails else 0)

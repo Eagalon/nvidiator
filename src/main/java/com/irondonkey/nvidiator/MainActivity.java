@@ -72,24 +72,29 @@ public class MainActivity extends Activity {
      * and says so. A version the person skipped is not shown again; the next one is.
      */
     private void maybeCheckForUpdates() {
-        long last = 0;
+        long last = 0, lastTry = 0;
         try {
             last = Long.parseLong(Prefs.s(this, Updater.LAST_CHECK, "0"));
+            lastTry = Long.parseLong(Prefs.s(this, Updater.LAST_TRY, "0"));
         } catch (Exception ignored) {
         }
-        if (System.currentTimeMillis() - last < Updater.LAUNCH_INTERVAL_MS) return;
+        if (!LaunchGate.shouldCheck(System.currentTimeMillis(), last, lastTry)) return;
         new Thread(() -> {
             org.json.JSONObject o = Updater.check(this);
             // What the launch check actually got, said once, so a device test can tell a check
             // that ran from one that could not - and so a person reading a log can see why
             // nothing was offered.
-            android.util.Log.i("NvidiatorLaunch",
-                    "LAUNCH-CHECK: asked, state=" + o.optString("state", UpdateAnswer.UNREADABLE));
+            android.util.Log.i("NvidiatorLaunch", "LAUNCH-CHECK: asked, state=" + state);
             // Only a check that actually ran counts as one, which is the rule the update screen
             // already keeps (UpdateActivity). Recording it before the check meant a check that
             // could not run - the usual case when GitHub rate-limits the address - silenced the
             // next six hours, so the person saw nothing and nothing told them why.
-            if (!UpdateAnswer.tryAgainLater(o.optString("state", UpdateAnswer.UNREADABLE))) {
+            String state = o.optString("state", UpdateAnswer.UNREADABLE);
+            // The attempt is recorded whatever came of it, so a check that could not run is retried
+            // in twenty minutes rather than on every launch. Only a check that really ran is
+            // recorded as one, which is what keeps the six hours honest.
+            Prefs.put(this, Updater.LAST_TRY, String.valueOf(System.currentTimeMillis()));
+            if (LaunchGate.stampsRun(state)) {
                 Prefs.put(this, Updater.LAST_CHECK, String.valueOf(System.currentTimeMillis()));
             }
             runOnUiThread(() -> showUpdate(o));

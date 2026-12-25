@@ -31,6 +31,33 @@ public class DecisionTests {
 				new ReportUploads.Attachment("crash.txt", "text/plain", () -> "x")));
 	}
 
+	static void launchGate() {
+		// --- when the launch check may run, and what counts as a run -------------------------------
+		// Settled by the owner on 25 December 2026: a check that ends in error must not stamp, and
+		// must be retried in about twenty minutes rather than on every launch.
+		final long now = 1_800_000_000_000L;
+		final long min = 60_000L;
+		check("a first launch checks", LaunchGate.shouldCheck(now, 0, 0), true);
+		check("a check that ran keeps the next launch quiet",
+				LaunchGate.shouldCheck(now, now - 60 * min, 0), false);
+		check("and it is quiet for six hours, not forever",
+				LaunchGate.shouldCheck(now, now - 6 * 60 * min - min, 0), true);
+		check("a check that could not run does not go quiet for six hours",
+				LaunchGate.shouldCheck(now, 0, now - 5 * min), false);
+		check("but it is retried after twenty minutes",
+				LaunchGate.shouldCheck(now, 0, now - 21 * min), true);
+		check("a retry inside twenty minutes does not re-check",
+				LaunchGate.shouldCheck(now, 0, now - 19 * min), false);
+
+		check("a check that ran may be recorded as one", LaunchGate.stampsRun(UpdateAnswer.NONE), true);
+		check("an available build counts as a run too",
+				LaunchGate.stampsRun(UpdateAnswer.AVAILABLE), true);
+		check("a core that was not up does not", LaunchGate.stampsRun(UpdateAnswer.NOT_READY), false);
+		check("an unreadable answer does not", LaunchGate.stampsRun(UpdateAnswer.UNREADABLE), false);
+		check("and an error does not, which is the change the owner asked for",
+				LaunchGate.stampsRun(UpdateAnswer.ERROR), false);
+	}
+
 	private static void check(String label, Object got, Object want) {
 		boolean ok = got == null ? want == null : got.equals(want);
 		if (!ok) fails++;
@@ -169,6 +196,7 @@ public class DecisionTests {
 		stopLogic();
 		flowLogic();
 		aboutLinks();
+		launchGate();
 		System.out.println(fails + " failed");
 		System.exit(fails == 0 ? 0 : 1);
 	}

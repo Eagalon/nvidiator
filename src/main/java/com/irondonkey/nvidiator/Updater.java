@@ -15,8 +15,10 @@ final class Updater {
     static final String DISMISSED = "updateDismissed";
     /** When the launch check last ran, in wall-clock milliseconds. */
     static final String LAST_CHECK = "updateLastCheck";
+    /** When the launch check last tried, whatever came of it: this is what the retry waits on. */
+    static final String LAST_TRY = "updateLastTry";
     /** A launch check runs at most this often; a manual check always runs. */
-    static final long LAUNCH_INTERVAL_MS = 6L * 60 * 60 * 1000;
+    static final long LAUNCH_INTERVAL_MS = LaunchGate.CHECK_INTERVAL_MS;
 
     private Updater() {}
 

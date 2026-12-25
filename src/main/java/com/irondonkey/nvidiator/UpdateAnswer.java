@@ -42,8 +42,13 @@ final class UpdateAnswer {
         return NONE.equals(state);
     }
 
-    /** Whether this state means the check did not happen, so the person should try again. */
+    /** Whether this state means the check did not happen, so the person should try again.
+     *
+     *  An error belongs here too, and the owner settled it on 25 December 2026: "no network, a
+     *  refused feed, a channel with no releases" is a check that could not look, so treating it as
+     *  a check that ran silenced the six hours after it - for the person who most needed to hear
+     *  about an update. It is retried in about twenty minutes instead (LaunchGate). */
     static boolean tryAgainLater(String state) {
-        return NOT_READY.equals(state) || UNREADABLE.equals(state);
+        return NOT_READY.equals(state) || UNREADABLE.equals(state) || ERROR.equals(state);
     }
 }

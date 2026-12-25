@@ -73,8 +73,13 @@ public final class CrashLog {
                 // Never let the reporter replace the crash it was called for.
             }
             if (previous != null) {
+                // Which path took the crash is a fact worth saying out loud: a crash the platform
+                // handled and a crash the app had to stop itself are different stories for whoever
+                // reads the log, and a device check should not have to infer it.
+                Log.i(TAG, "CRASH-HANDLED: handed to the platform's handler");
                 previous.uncaughtException(thread, error);
             } else {
+                Log.i(TAG, "CRASH-HANDLED: no platform handler, so the app stops itself");
                 // No platform handler to hand over to. Dying is the point: a crash that leaves the
                 // app running with half its state is worse than one that stops, and the check that
                 // proves this on an emulator failed the first time because the process survived.

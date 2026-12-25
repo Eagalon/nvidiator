@@ -124,6 +124,29 @@ public class DebugTrampoline extends Activity {
             finish();
             return;
         }
+        if (settings && getIntent().getStringExtra("openAddonPanel") != null) {
+            // An add-on's settings panel is listed by the core, so Settings has to be opened after
+            // the core is up and the add-on handler has started - otherwise the panel list is empty
+            // and the screen opens with no add-on category at all. This is what the app does for
+            // itself at start; the door does it first and then opens the screen.
+            final String panel = getIntent().getStringExtra("openAddonPanel");
+            Log.i(TAG, "TRAMPOLINE: starting the core and the add-on handler before Settings");
+            new Thread(() -> {
+                boolean ok = NvdaPy.ensure(getApplicationContext());
+                int panels = Addons.start(getApplicationContext()).length();
+                Log.i(TAG, "TRAMPOLINE: core " + (ok ? "ready" : "did not start") + ", "
+                        + panels + " add-ons started");
+                runOnUiThread(() -> {
+                    Intent i = new Intent(this, SettingsActivity.class);
+                    if (getIntent().getExtras() != null) i.putExtras(getIntent().getExtras());
+                    i.putExtra("openAddonPanel", panel);
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(i);
+                    finish();
+                });
+            }, "trampoline-panel").start();
+            return;
+        }
         Intent i = new Intent(this,
                 update ? UpdateActivity.class
                         : about ? AboutActivity.class

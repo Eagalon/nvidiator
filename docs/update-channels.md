@@ -112,6 +112,11 @@ channel. The channel of the build being published is worked out once at the top 
 together with the pre-release flag, so the gate and the release itself cannot disagree about which
 channel it is.
 
+The tag itself is a second rule, and it is not per channel: a release tag is created once and never
+reused, so a version whose tag is already published cannot be published again whatever it compares
+with. The same gate checks that first and names the release already holding the tag, because the
+alternative is `gh release create` failing on it with a raw error at the last step of the job.
+
 This is written for a case that nearly shipped: a candidate on the `0.2.1` line was numbered
 `0.2.1-rc.1+build.11`, and semver puts a prerelease before the release it leads to, so it sorted
 below the `0.2.1+build.10` already on the `rc` channel. The answer is the next version number,

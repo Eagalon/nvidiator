@@ -60,12 +60,35 @@ def newestOnChannel(version, releases, prerelease=False):
 	return newest, skipped
 
 
-def judge(version, releases, prerelease=False):
+def tagTaken(tag, releases):
+	"""The published release already using this tag, or None.
+
+	A release tag is created once and never reused, so a version whose tag is already out cannot be
+	published again however it compares with anything - gh release create would just fail. This is
+	checked across every channel on purpose: the tag is global, even though the version comparison
+	is per channel."""
+	want = (tag or "").strip().lstrip("vV").lower()
+	for release in releases if isinstance(releases, list) else []:
+		if not isinstance(release, dict) or release.get("isDraft"):
+			continue
+		name = str(release.get("tagName") or "")
+		if name.lstrip("vV").lower() == want:
+			return name
+	return None
+
+
+def judge(version, releases, prerelease=False, tag=""):
 	"""(may this release go out, and what to say about it)."""
 	version = (version or "").strip()
 	if parseVersion(version) is None:
 		return False, ("'%s' is not a version this project can order, so it cannot be compared with "
 			"what is already published." % version)
+	tag = tag or ("v" + version)
+	taken = tagTaken(tag, releases)
+	if taken:
+		return False, ("the tag %s is already published, as %s. A release tag is created once and "
+			"never reused, so this needs a new version rather than a second release of this one." % (
+				tag, taken))
 	channel = releaseChannel(version, prerelease)
 	newest, skipped = newestOnChannel(version, releases, prerelease)
 	note = ""
@@ -110,7 +133,7 @@ def main():
 	tag = args.tag or ("v" + args.version.strip())
 	flag = str(args.prerelease).strip().lower()
 	prerelease = True if flag == "true" else False
-	ok, message = judge(args.version, releases, prerelease)
+	ok, message = judge(args.version, releases, prerelease, tag)
 	if not ok:
 		fail("Refusing %s: %s" % (tag, message))
 	print("%s: %s" % (tag, message))

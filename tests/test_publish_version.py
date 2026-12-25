@@ -109,6 +109,22 @@ checkTrue("and it is named in the output rather than dropped silently", "release
 ok, message = gate.judge("not-a-version", published)
 check("a version that cannot be read is refused", ok, False)
 
+# A release tag is created once. The version comparison is per channel, but the tag is global, so a
+# version whose tag is already out cannot be published again however it compares - gh release
+# create would fail with a raw error instead of this sentence.
+ok, message = gate.judge("0.2.1+build.10", releases(("v0.2.1+build.10", False, True)))
+check("a tag that is already published is refused", ok, False)
+checkTrue("and the message says the tag is taken", "already published" in message)
+checkTrue("and names it", "v0.2.1+build.10" in message)
+
+ok, message = gate.judge("0.2.2-rc.1+build.11", releases(("v0.2.1+build.10", False, True)),
+	prerelease=True)
+check("a version whose tag is free is not refused for that reason", ok, True)
+
+ok, message = gate.judge("0.2.2-rc.1+build.11", releases(("v0.2.2-rc.1+build.11", True, True)),
+	prerelease=True)
+check("a draft does not hold the tag", ok, True)
+
 # --- the command the publish job runs ---------------------------------------------------------
 
 code, out = run("0.2.1-rc.1+build.11", published, tag="v0.2.1-rc.1+build.11")

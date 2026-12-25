@@ -6,7 +6,7 @@ It is not made or endorsed by NV Access.
 
 This page is for someone who has just installed it and has never opened it. It goes screen by
 screen: what you land on, what is there, and what to do next. Everything here describes
-**0.2.1 build 8**, the pre-release on the Releases page.
+**0.2.1 build 9**, the pre-release on the Releases page.
 
 Keep your current screen reader installed. Nvidiator is a pre-release and is not yet meant to be
 your only reader.
@@ -54,7 +54,7 @@ that add-ons can use the microphone, Bluetooth audio and notifications, with All
 Allow leads to Android's own permission prompts.
 
 If this is an update rather than a first install, the changelog comes first: **Nvidiator 0.2.1
-build 8 - what is new**, with one OK button. It no longer appears on a first install, where it was
+build 9 - what is new**, with one OK button. It no longer appears on a first install, where it was
 history from before this app existed, stacked above a permission prompt.
 
 Under the dialogs is the screen itself, in this order:
@@ -207,13 +207,17 @@ does instead of doing it, and the same gesture turns it off again.
 
 ## Touch gestures
 
-These are the defaults in build 8. Input gestures is where to look if yours differ, because you or
+These are the defaults in build 9. Input gestures is where to look if yours differ, because you or
 an add-on can change any of them.
 
 One finger, every Android version:
 
 - **Slide one finger**: explore by touch. Each item is announced as you reach it.
 - **Double tap**: activate the item you last heard.
+- **Split tap**: keep one finger on an item and tap anywhere with another finger, once or twice, to
+  activate that item (Android 13 and newer). The first finger can stay down: tap again, or slide to
+  another item and tap there. Settings, Touch Interaction has a switch for it. With the switch off,
+  Android recognises the touch gestures instead of Nvidiator.
 - **Swipe right**: next item. In text mode, next character.
 - **Swipe left**: previous item. In text mode, previous character.
 - **Swipe up**: the item that contains this one. In text mode, the previous line.
@@ -334,6 +338,26 @@ When it goes through you get "Filed as NVIDIATOR-16. Quote that reference if you
 that reference: it is what the project tracks your report under. If it cannot be filed, the screen
 says so and you can try again.
 
+### Split tap
+
+On Android 13 and newer there is a **Split tap** switch in Settings, Touch interaction, and it is
+**off** in this build. Turned on, the reader takes your fingers from Android itself and works out
+every gesture from them, which is what makes split tap work: keep one finger resting on an item and
+tap once or twice with another to press it, again and again, without lifting the first. Android's own
+second-finger tap only works when both fingers are almost in the same place. It is off because it is
+new and has not been on many phones yet; if touch starts doing the wrong thing after you turn it on,
+turn it off again and tell us.
+
+## Notifications
+
+Settings, Speech, **Announce notifications** puts every notification the phone receives through the
+reader. Each one is read with the app it came from first and then what it says - "Telegram: Sam: are
+you free later" - on the lock screen and in the shade alike, because both arrive the same way. If you
+have told Android to hide sensitive notification content, the content is not there to read, and you
+hear the app name alone: knowing which app it was is what matters most when the content is hidden. A
+toast, the small message an app draws on the screen itself, is read as it is and without an app name,
+because it is already in front of you.
+
 ## My reports
 
 Every report this phone has filed is in one place: **My reports**, on the main screen under Help.
@@ -368,10 +392,10 @@ If the tracker cannot be reached, the screen says what happened and **Check agai
 Menu, Help, **Check for updates...**, or the button on the main screen. The screen shows the
 installed version and the channel this install follows. The channel comes from the version string,
 not from a setting: a version with a channel marker follows that channel and the quieter ones, and a
-version with no marker counts as stable. This build's version is `0.2.1+build.8`, which has no
-marker, so the line says **stable**. What that means in practice changed in this build: an install
-with no marker follows the newest release of any kind, pre-release included, so a build 8 install is
-offered the next build however it is flagged. Builds 7 and earlier followed only stable releases and
+version with no marker counts as stable. This build's version is `0.2.1+build.9`, which has no
+marker, so the line says **stable**. What that means in practice: an install with no marker follows
+the newest release of any kind, pre-release included, so a build 8 or build 9 install is offered the
+next build however it is flagged. Builds 7 and earlier followed only stable releases and
 were offered nothing at all while every release was a pre-release, which is why this one had to be
 installed by hand.
 

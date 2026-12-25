@@ -11,6 +11,54 @@ every push and in the publish job with the tag it is about to create, so a versi
 here, or a README section that has drifted from this file, fails the build and refuses the release.
 Write the entry in the commit that sets the version, before the tag.
 
+## [0.2.1+build.9] - 2026-12-25
+
+Pre-release candidate on the 0.2.1 line, versionCode 84, debug-signed, published as a pre-release
+like every build of this app. An install on build 8 is offered it through the app; an install on
+build 7 or earlier follows the stable path and is not.
+
+### Added
+- Split tap: keep one finger resting on an item and tap once or twice with another to press it,
+  again and again, without lifting the first finger. Android's own second-finger tap only works when
+  both fingers are almost in the same place. **Off by default in this build** - Settings, Touch
+  interaction, Split tap - because the finger path is not yet gated on game-quiet or sleep mode, and
+  a person who cannot navigate cannot reach the setting to turn it off. Turning it on is what needs
+  trying on a phone.
+- A notification says which app it came from before it reads it - "Telegram: Sam: are you free
+  later" - on the lock screen and in the shade alike, because both arrive the same way. With
+  Android set to hide sensitive notification content the announcement becomes the app name alone,
+  where before it was silence. This is Patricus's report, NVIDIATOR-24, from a Samsung S23.
+- My reports: every report this phone has filed, newest first, each with its status and how many
+  replies, and a box to add a reply while the ticket is open. When a ticket is fixed or closed the
+  box closes, the tracker's own sentence says so, and anything typed is kept with one button to
+  file it as a new report.
+
+### Changed
+- The accessibility service now declares `android:canPerformGestures`. The app has injected gestures
+  for several builds - the double-tap and swipe commands are built on it - but the declaration that
+  allows it was missing, so this is the first build where the system records that Nvidiator may
+  perform gestures in any app. It is the strongest thing this app is allowed to do, and it is now
+  declared rather than assumed.
+- Putting a finger on the screen stops speech straight away instead of waiting for the next item.
+  On by default; Settings, Speech turns it off, and the setting now says what it does.
+- A reinstall or a restore keeps your reports: the installation id travels in Android's backup and
+  registers onto the same tickets.
+
+### Fixed
+- A button with no name of its own is now named from its id: Plex's "Can't Reach Server" screen could
+  not be left because its Retry and Close buttons hide their text, and a button with no name was
+  skipped by swipes and by touch. Reported by serrebidev.
+- The TalkBack switch turned off the first service whose name contained "talkback", which on a
+  phone with Google's suite is Select to Speak, and touch stayed dead after TalkBack went off. This
+  is serrebidev's work (#17), with two review fixes on top.
+- Settings rows were announced by their state instead of their title, swipes did not cross the two
+  windows of tablet Settings, and web pages skipped text inside focusable parts and lost the labels
+  of their fields.
+
+### Removed
+- The Display over other apps permission, and the prompt that asked for it. The menu draws itself
+  over other apps with the accessibility overlay window type, which needs no permission.
+
 ## [0.2.1+build.8] - 2026-12-24
 
 Pre-release candidate on the 0.2.1 line, versionCode 83, debug-signed, published as a pre-release

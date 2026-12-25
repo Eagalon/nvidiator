@@ -173,6 +173,32 @@ item at once: on the same tablet, stopping the engine only when the next item wa
 190 ms to every touch and swipe made while it was still speaking.
 **Size:** M.
 
+### 0.14 Split tap
+Reported from a tablet on Android 17: one finger on an item and a tap with another did nothing.
+Android's own second-finger tap only works with both fingers almost in the same place, and after a
+second finger it reports nothing until every finger has lifted. So on Android 13 and newer the reader
+takes the fingers from `TouchInteractionController`, and `Fingers` works out every gesture from them.
+A switch in the touch settings, and older Android, leave the gestures to Android.
+**Done when:** resting on a button and tapping once or twice with another finger presses it once, again
+and again without lifting the first finger, and every other touch gesture still works.
+**Status:** done. `tests/java` plays fingers into `Fingers` for each gesture. Handing the fingers over
+needs a device: its test would rest one finger on a counting button, tap with another, slide to a second
+button, tap again, and check both counts; then a scroll, and a key of the on-screen keyboard, which has
+to type once. Shipped with the switch **off** in build 9: the finger path is gated on the setting, on
+shutdown and on another reader, but not on game-quiet or sleep mode, so a single-finger tap in an app
+Nvidiator has stepped back from may not pass through, and a person who cannot navigate cannot reach the
+setting to turn it off.
+**Size:** M.
+
+### 0.15 Buttons without a name
+Reported from Plex: its "Can't Reach Server" screen could not be left. Its Retry and Close buttons hide
+their text from screen readers, and a button without a name was skipped by swipes and by touch.
+**Done when:** a button that has no name but has an id is reached, and says the words in its id.
+**Status:** done. `tests/java` covers the words. Reaching the button needs a device: its test would show
+two clickable views without text, one with an id, and swipe to it.
+**Size:** S.
+**Size:** S.
+
 ## Phase 1: make the tests a test suite
 
 Phase 0 makes the suite honest. This phase makes it capable, because speech correctness and reliability both need machinery that does not exist: a way to capture what the app says, a way to drive the Java half, and a way to run the whole thing in CI.

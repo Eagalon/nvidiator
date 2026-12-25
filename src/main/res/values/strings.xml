@@ -9,7 +9,7 @@
 -->
 <resources>
     <string name="app_name">Nvidiator</string>
-    <string name="app_version_label">0.2.1 build 8</string>
+    <string name="app_version_label">0.2.1 build 9</string>
     <string name="service_label">Nvidiator (Android port)</string>
     <string name="service_summary">Unofficial screen reader with NVDA\'s sounds, wording and Python console</string>
     <string name="service_description">Nvidiator is an unofficial screen reader that brings NVDA\'s sounds, wording, translations and Python console to Android. It is not made or endorsed by NV Access.\n\nBefore you turn it on: the accessibility shortcut (hold both volume keys) still works while Nvidiator is on, so you can always turn TalkBack back on. If no speech starts within 15 seconds, Nvidiator turns itself off.\n\nNvidiator can read everything on the screen and perform actions for you, like any screen reader.</string>
@@ -561,6 +561,7 @@
     <string name="set_report_tooltips">Say tooltips</string>
     <string name="set_formatting_note">These change what is said when you move to a heading, a link or an item with a tooltip.</string>
     <string name="set_auto_scroll">Scroll lists by itself at the end of the screen</string>
+    <string name="set_split_tap">Split tap: keep one finger on an item and tap with another. If touch gestures misbehave, turn this off to leave them to Android</string>
     <string name="set_tap_interrupt">Stop speech when a finger lands, and with a double tap</string>
     <string name="set_sound_follows">Nvidiator sounds follow the voice volume</string>
     <string name="menu_submenu">submenu</string>

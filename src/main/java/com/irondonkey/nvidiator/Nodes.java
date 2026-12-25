@@ -102,6 +102,8 @@ public final class Nodes {
             String tt = str(n.getTooltipText());
             if (!tt.isEmpty()) return tt;
         }
+        // Without any name a button is skipped, and it can be the only way off the screen.
+        if (n.isClickable() && n.getChildCount() == 0 && !isWeb(n)) return StopLogic.nameFromId(n.getViewIdResourceName());
         return "";
     }
 

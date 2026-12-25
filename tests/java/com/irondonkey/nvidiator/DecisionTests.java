@@ -29,7 +29,110 @@ public class DecisionTests {
 		System.out.println((ok ? "PASS " : "FAIL ") + label + ": " + got + (ok ? "" : "  wanted " + want));
 	}
 
+	/** Plays fingers into Fingers and writes down what came out. */
+	private static final class Hand implements Fingers.Out {
+		final StringBuilder said = new StringBuilder();
+		final Fingers f = new Fingers(this);
+		final java.util.TreeMap<Integer, float[]> on = new java.util.TreeMap<>();
+		private void say(String s) { said.append(said.length() == 0 ? "" : " ").append(s); }
+		@Override public void explore() { say("explore"); }
+		@Override public void gesture(String key) { say(key); }
+		@Override public void click() { say("click"); }
+		@Override public void longClick() { say("hold"); }
+		@Override public void splitTap() { say("split"); }
+		@Override public void drag(int finger) { say("drag"); }
+		@Override public void passThrough() { say("pass"); }
+		Hand() { f.screen(100, 16, 200, 2800); }
+		private void send(int action, long t, int finger) {
+			int n = on.size(), i = 0;
+			int[] ids = new int[n]; float[] xs = new float[n], ys = new float[n];
+			for (java.util.Map.Entry<Integer, float[]> e : on.entrySet()) { ids[i] = e.getKey(); xs[i] = e.getValue()[0]; ys[i++] = e.getValue()[1]; }
+			f.event(action, t, finger, n, ids, xs, ys);
+		}
+		Hand idle(long t) { while (f.deadline() >= 0 && f.deadline() <= t) f.tick(f.deadline()); return this; }
+		Hand down(long t, int id, float x, float y) { idle(t); on.put(id, new float[] {x, y}); send(on.size() == 1 ? Fingers.DOWN : Fingers.FINGER_DOWN, t, id); return this; }
+		Hand up(long t, int id) { idle(t); send(on.size() == 1 ? Fingers.UP : Fingers.FINGER_UP, t, id); on.remove(id); return this; }
+		/** Moves these fingers by dx and dy, in steps of 10 ms. */
+		Hand move(long t, long ms, float dx, float dy, int... ids) {
+			int steps = (int) (ms / 10);
+			for (int s = 1; s <= steps; s++) {
+				for (int id : ids) { on.get(id)[0] += dx / steps; on.get(id)[1] += dy / steps; }
+				idle(t + s * 10L);
+				send(Fingers.MOVE, t + s * 10L, ids[0]);
+			}
+			return this;
+		}
+		String heard() { idle(Long.MAX_VALUE); String s = said.toString(); said.setLength(0); return s; }
+	}
+
+	private static Hand tap(Hand h, long t, float x) { return h.down(t, 0, x, 500).up(t + 60, 0); }
+
+	private static void fingers() {
+		Hand h = new Hand();
+		check("a finger that stays explores", h.down(0, 0, 500, 500).idle(400).up(900, 0).heard(), "explore");
+		check("a tap says the item", tap(new Hand(), 0, 500).heard(), "explore");
+		check("a double tap clicks", tap(tap(new Hand(), 0, 500), 170, 520).heard(), "click");
+		check("two taps far apart are two touches", tap(tap(new Hand(), 0, 500), 170, 1200).heard(), "explore");
+		check("a double tap and hold is a long press", tap(new Hand(), 0, 500).down(170, 0, 500, 500).idle(900).up(1200, 0).heard(), "hold");
+		check("a tap, then exploring from another tap", tap(new Hand(), 0, 500).down(170, 0, 500, 500).move(180, 400, 60, 0, 0).up(700, 0).heard(), "explore");
+
+		// One finger rests and another one taps. The first two follow a real hand on a tablet.
+		h = new Hand().down(0, 0, 500, 500).down(2193, 1, 1200, 700).up(2274, 1);
+		check("a split tap presses at once", h.heard(), "explore split");
+		h.down(3050, 1, 1200, 700).up(3091, 1).down(3209, 1, 1200, 700).up(3258, 1).up(4529, 0);
+		check("a later double split tap presses once, without lifting the first finger", h.heard(), "split");
+		h = new Hand().down(0, 0, 500, 500).down(376, 1, 900, 900).up(442, 1).down(543, 1, 900, 900).up(609, 1).up(2132, 0);
+		check("a split tap right after the item is said", h.heard(), "explore split");
+		h = new Hand().down(0, 0, 500, 500).down(900, 1, 1200, 700).up(960, 1).move(1500, 200, 0, 300, 0);
+		check("sliding on after a split tap explores again", h.heard(), "explore split explore");
+		h.down(2600, 1, 1200, 700).up(2660, 1).up(3000, 0);
+		check("and the next item can be pressed", h.heard(), "split");
+		h = new Hand().down(0, 0, 500, 500).down(900, 1, 1200, 700).up(1500, 1).up(2000, 0);
+		check("a second finger that stays long presses nothing", h.heard(), "explore");
+		h = new Hand().down(0, 0, 500, 500).down(900, 1, 1200, 500).move(900, 300, 0, -500, 0, 1).up(1300, 1).up(1310, 0);
+		check("two fingers scroll after one has rested", h.heard(), "explore drag");
+		h = new Hand().down(0, 0, 500, 500).down(200, 1, 900, 900).up(260, 1).idle(500).up(900, 0);
+		check("a second tap before the item is said only says it", h.heard(), "explore");
+
+		check("two fingers scroll", new Hand().down(0, 0, 500, 1500).down(20, 1, 800, 1500).move(30, 300, 0, -600, 0, 1).up(340, 1).up(350, 0).heard(), "drag");
+		h = new Hand().down(0, 0, 500, 1500).down(20, 1, 800, 1500);
+		h.on.get(0)[0] = 300; h.on.get(1)[0] = 1000; h.send(Fingers.MOVE, 60, 0);
+		check("a pinch goes to the app", h.up(300, 1).up(310, 0).heard(), "pass");
+		for (int n = 2; n <= 4; n++) for (int times = 1; times <= 3; times++) {
+			h = new Hand();
+			for (int k = 0; k < times; k++) {
+				for (int i = 0; i < n; i++) h.down(k * 200L + i * 15, i, 300 + i * 200, 900);
+				for (int i = 0; i < n; i++) h.up(k * 200L + 90 + i * 10, i);
+			}
+			check(n + " fingers tap, times " + times, h.heard(), n + "finger" + (times == 1 ? "Tap" : times == 2 ? "DoubleTap" : "TripleTap"));
+		}
+		h = new Hand().down(0, 0, 300, 900).down(10, 1, 500, 900).up(80, 1).up(90, 0).down(200, 0, 300, 900).down(215, 1, 500, 900).idle(900).up(1000, 1).up(1010, 0);
+		check("two fingers double tap and hold", h.heard(), "2fingerDoubleTapHold");
+		h = new Hand().down(0, 0, 300, 900).down(10, 1, 500, 900).down(20, 2, 700, 900).move(30, 200, 0, -500, 0, 1, 2).up(240, 2).up(245, 1).up(250, 0);
+		check("three fingers swipe up", h.heard(), "3fingerSwipeUp");
+		h = new Hand().down(0, 0, 300, 2790).down(10, 1, 500, 2790).down(20, 2, 700, 2790).move(30, 200, 0, -500, 0, 1, 2).up(240, 2).up(245, 1).up(250, 0);
+		check("three fingers from the bottom edge are Android's", h.heard(), "pass");
+
+		float[][] ways = {{0, -1}, {0, 1}, {-1, 0}, {1, 0}};
+		String[] names = {"Up", "Down", "Left", "Right"};
+		for (int a = 0; a < 4; a++) {
+			check("a swipe " + names[a], new Hand().down(0, 0, 900, 900).move(0, 120, 400 * ways[a][0] + 60, 400 * ways[a][1] + 60, 0).up(125, 0).heard(), "swipe" + names[a]);
+			for (int b = 0; b < 4; b++) if (a != b) {
+				h = new Hand().down(0, 0, 900, 900).move(0, 120, 400 * ways[a][0], 400 * ways[a][1], 0).move(120, 120, 330 * ways[b][0], 330 * ways[b][1], 0).up(245, 0);
+				check("a swipe " + names[a] + " then " + names[b], h.heard(), "swipe" + names[a] + names[b]);
+			}
+		}
+		check("two swipes in a row stay swipes", new Hand().down(0, 0, 900, 900).move(0, 100, 400, 0, 0).up(105, 0).down(220, 0, 900, 900).move(220, 100, 400, 0, 0).up(325, 0).heard(), "swipeRight swipeRight");
+		check("sliding slowly explores", new Hand().down(0, 0, 900, 900).move(0, 1000, 500, 0, 0).up(1010, 0).heard(), "explore");
+		check("a swipe that stops explores", new Hand().down(0, 0, 900, 900).move(0, 100, 400, 0, 0).idle(900).up(1000, 0).heard(), "explore");
+		h = new Hand().down(0, 0, 500, 500);
+		h.f.reset();
+		check("a touch that Android took over does nothing", h.up(60, 0).heard(), "");
+		check("and the next one works", tap(tap(h, 500, 500), 670, 500).heard(), "click");
+	}
+
 	public static void main(String[] args) {
+		fingers();
 		speechWatch();
 		scriptGate();
 		inboxPolicy();
@@ -83,6 +186,10 @@ public class DecisionTests {
 	}
 
 	private static void stopLogic() {
+		check("a button named by its id", StopLogic.nameFromId("player-error-close-button"), "player error close button");
+		check("an id in camel case", StopLogic.nameFromId("com.example:id/btnCloseDialog_2"), "btn close dialog 2");
+		check("an id that says nothing", StopLogic.nameFromId("com.example:id/0_resource_name_obfuscated"), "");
+		check("no id", StopLogic.nameFromId(null), "");
 		check("a row's state does not replace its title", StopLogic.pickName("", "", "Accessibility, Vision", "Selected"), "Accessibility, Vision");
 		check("a state names an item with nothing else", StopLogic.pickName("", "", "", "Selected"), "Selected");
 		check("a form field's label", StopLogic.pickName("", "Subscribe", "", ""), "Subscribe");

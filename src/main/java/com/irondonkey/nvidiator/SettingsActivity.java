@@ -233,6 +233,7 @@ public class SettingsActivity extends Activity {
         col = section(t("panelTouch"));
         check(col, t("touchTyping"), Prefs.LIFT_TO_TYPE, true);
         check(col, getString(R.string.set_tap_interrupt), Prefs.TAP_INTERRUPT, true);
+        if (android.os.Build.VERSION.SDK_INT >= 33) check(col, getString(R.string.set_split_tap), Prefs.SPLIT_TAP, false);
         Ui.text(this, col, getString(R.string.note_touch_typing));
 
         // Navigation wrapping: the end of a list is never a dead end (our addition).

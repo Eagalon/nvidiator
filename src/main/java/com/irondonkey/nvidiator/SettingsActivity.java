@@ -681,10 +681,12 @@ public class SettingsActivity extends Activity {
         cb.setMinHeight(Ui.dp(this, 48));
         boolean on = prefs.getBoolean(key, def);
         cb.setChecked(on);
-        cb.setContentDescription(label + (on ? ", checked" : ", not checked"));
+        // The check box's own state is what says "checked": the platform and the reader both speak
+        // it. Writing the state into the description as well made every setting say it twice -
+        // "Play sounds, checked, check box, checked" - so the description is the label alone.
+        cb.setContentDescription(label);
         cb.setOnCheckedChangeListener((v, checked) -> {
             prefs.edit().putBoolean(key, checked).apply();
-            cb.setContentDescription(label + (checked ? ", checked" : ", not checked"));
             changed();
             NvidiatorService s = NvidiatorService.get();
             if (s != null) s.applyPref(key, String.valueOf(checked));

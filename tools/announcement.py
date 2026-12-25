@@ -54,6 +54,17 @@ CHANNELS = {
 		"update": "This is the stable channel. Your build takes updates from the stable channel only, "
 			"and the app offers them itself: menu, Check for updates.",
 	},
+	#: A build on the stable version line published as a pre-release. The version carries no marker,
+	#: so the app names this release by its flag (`releaseChannel`), but that is our own bookkeeping
+	#: and not something to say to a person: there is no rc marker in the build, and calling it a
+	#: release candidate tells a reader something that is not true of it. What is true is said here.
+	"stable-prerelease": {
+		"line": "This is a pre-release of %s, not a full release.",
+		"install": "This is a test build: install it if you want to try the new work, and tell us what breaks.",
+		"out": " to try",
+		# The channel ladder is already one of the what's-new lines above, so it is not said twice.
+		"update": "It becomes the stable build when it is promoted.",
+	},
 	"rc": {
 		"line": "This is a release candidate: a pre-release, not a full release.",
 		"install": "This is a test build: install it if you want to try the new work, and tell us what breaks.",
@@ -186,10 +197,13 @@ def render(tag, url, prerelease=None, notes=None, changelog=CHANGELOG, template=
 	if parseVersion(version) is None:
 		raise SystemExit("::error::%r is not a version this app can read, so it cannot be announced." % tag)
 	channel = channelOf(version)
-	if channel == "stable" and prerelease:
-		channel = "rc"
-	if channel not in CHANNELS:
+	# The channel the version names decides who this build is for and which key signed it. A build on
+	# the stable line that is published as a pre-release keeps that channel and gets its own words:
+	# the flag holds it back, it does not move it to another channel.
+	wording = "stable-prerelease" if channel == "stable" and prerelease else channel
+	if wording not in CHANNELS:
 		raise SystemExit("::error::%r is on channel %r, which has no announcement." % (tag, channel))
+	core = re.match(r"^(\d+\.\d+\.\d+)", version).group(1)
 	entry = entryOf(version, changelog)
 	if entry is None:
 		raise SystemExit("::error::CHANGELOG.md has no entry for %s, so there is nothing to announce." % version)
@@ -201,15 +215,16 @@ def render(tag, url, prerelease=None, notes=None, changelog=CHANGELOG, template=
 		changes += "\n- %d more change%s in the release notes." % (rest, "" if rest == 1 else "s")
 	with open(template, encoding="utf-8") as f:
 		text = f.read()
+	words = CHANNELS[wording]
 	for key, value in {
 		"{{label}}": label,
-		"{{out_word}}": CHANNELS[channel]["out"],
-		"{{channel_line}}": CHANNELS[channel]["line"],
+		"{{out_word}}": words["out"],
+		"{{channel_line}}": words["line"] % core if "%s" in words["line"] else words["line"],
 		"{{changes}}": changes,
-		"{{install_line}}": CHANNELS[channel]["install"],
+		"{{install_line}}": words["install"],
 		"{{date}}": dateLabel(entry["date"]),
 		"{{url}}": url,
-		"{{update_line}}": CHANNELS[channel]["update"],
+		"{{update_line}}": words["update"],
 		"{{switch_line}}": SWITCH_LINE,
 	}.items():
 		text = text.replace(key, value)
@@ -239,8 +254,10 @@ def main(argv=None):
 	flag = None if args.prerelease is None else args.prerelease.strip().lower() == "true"
 	channel, text = render(args.tag, args.url, prerelease=flag, notes=args.notes)
 	if flag is not None:
-		# The version decides: it is what the app reads, and it is what the signing key belongs to.
-		if flag != (channel != "stable"):
+		# The version decides the channel: it is what the app reads, and it is what the signing key
+		# belongs to. The only disagreement that is wrong is a build on a channel being shown as a
+		# full release; a stable-line build shown as a pre-release is the case this release is.
+		if channel != "stable" and not flag:
 			print("::warning::%s is on the %s channel by its version, but its GitHub pre-release flag "
 				"is %s. The version wins in the announcement and in the app; fix the flag on the "
 				"release so the two agree." % (args.tag, channel, "true" if flag else "false"))

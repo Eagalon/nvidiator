@@ -62,8 +62,16 @@ check("a beta version is announced as beta",
 	announcement.render("v0.3.0-beta.2", "https://x.invalid/1", changelog=beta_cl)[0], "beta")
 check("a dev version is announced as dev",
 	announcement.render("v0.3.0-dev.5", "https://x.invalid/1", changelog=dev_cl)[0], "dev")
-check("a flagged release on the stable line is a candidate, not a stable release",
-	announcement.render("v0.2.1+build.10", "https://x.invalid/1", prerelease=True, changelog=plain_cl)[0], "rc")
+# He settled on 25 December 2026 that the flag gates receipt rather than naming a channel, and that
+# the words must not call a markerless build a release candidate: it is a pre-release of the version
+# it carries, on the channel that version names.
+check("a flagged release on the stable line is still on the stable channel",
+	announcement.render("v0.2.1+build.10", "https://x.invalid/1", prerelease=True, changelog=plain_cl)[0], "stable")
+flagged_text = announcement.render("v0.2.1+build.10", "https://x.invalid/1", prerelease=True, changelog=plain_cl)[1]
+checkTrue("and it says it is a pre-release of its version", "This is a pre-release of 0.2.1, not a full release." in flagged_text)
+checkTrue("and says promotion is what makes it the stable build", "when it is promoted" in flagged_text)
+checkTrue("and never calls it a release candidate", "release candidate" not in flagged_text)
+checkTrue("nor names an rc channel", "rc channel" not in flagged_text and "release candidate channel" not in flagged_text)
 check("the same release unflagged is stable",
 	announcement.render("v0.2.1+build.10", "https://x.invalid/1", prerelease=False, changelog=plain_cl)[0], "stable")
 check("the version wins when the flag disagrees",

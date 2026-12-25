@@ -125,6 +125,13 @@ There are four channels - `stable`, `rc`, `beta`, `dev` - and a build belongs to
   the version carries no marker of its own. **When the flag and the version disagree, the version
   wins**, because it is what the app reads and what the signing key belongs to; then the flag on the
   release is corrected rather than worked around.
+- **A release is newer than what it replaces, and the publish job checks.** The update check only
+  offers a build newer than the one installed, so a version that sorts older than one already on its
+  channel would publish and reach nobody. `tools/check_publish_version.py` compares the version with
+  the newest release on the same channel, using the app's own comparator, and refuses it with a
+  message naming the release it would have sat under. Semver puts a prerelease before the release it
+  leads to, so a candidate carries the next version number: `0.2.2-rc.1` sorts after `0.2.1`, while
+  `0.2.1-rc.1` sorts before it.
 - **The announcement is ours, not the bot's.** `docs/release-announcement-template.md` is the
   wording, `tools/announcement.py` fills it from the channel and the release notes, and the publish
   job writes the result into the release body between the tracker's `<!-- tracker:announce -->`

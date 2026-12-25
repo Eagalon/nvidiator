@@ -10,6 +10,24 @@ things: that it was built from the exact APK this phone has installed, that the 
 release published, and that the file that comes out is byte for byte the published APK and is signed
 with the key this app is signed with. Any doubt at all falls back to the full download.
 
+## Why that patch was 12 MB, and the one setting that makes the next one smaller
+
+Most of those 12.2 MB were not a change. 80 MB of the APK was byte-identical and 300 of the 308 zip
+entries matched, but the Python archives did not. Chaquopy compiles every module to a `.pyc` while the
+APK is built, and a `.pyc` carries the source file's modification time in its header. A fresh
+checkout, and a fresh pip install, stamp those files with the time of the build, so the same source
+built twice gave different bytes in 1,605 of the 2,582 modules of `requirements-common.imy` - and all
+but 14 of those differed only in that four-byte field. The patch carried the archives so the rebuilt
+APK would match the published one; it had nothing else to do.
+
+The build now sets `SOURCE_DATE_EPOCH` (in the `env:` block of `.github/workflows/android.yml`), and
+`py_compile` then writes a hash of the source in place of the timestamp. Two builds of the same source
+produce the same archives, so a patch carries only what a person actually changed.
+`tests/test_python_archives.py` checks the mechanism and that the build sets it.
+
+A patch that is a tenth of the APK when almost nothing changed is telling you the build is not
+reproducible, not that the change was large.
+
 ## What a release publishes
 
 The publish job runs `tools/publish_patches.py --channel <the release's channel>` after the release exists. It takes the newest release

@@ -110,7 +110,22 @@ def channelRank(channel):
 	return CHANNELS.index(channel) if channel in CHANNELS else 0
 
 
-def accepts(installedChannel, releaseChannel):
+def releaseChannel(tag, prerelease=False):
+	"""The channel a published release sits on.
+
+	The marker in its tag decides. A release published as a pre-release on GitHub whose tag carries
+	no marker of its own is a candidate on the version line it was built from: only installs that
+	follow pre-releases are offered it, which is how a build can sit on the stable line without
+	reaching stable users. The app and the publish job both work the channel out here, so a release
+	cannot be published onto one update path and offered from another."""
+	channel = channelOf(tag)
+	v = parseVersion(tag)
+	if v is not None and not v["pre"] and prerelease:
+		channel = "rc"
+	return channel
+
+
+def accepts(installedChannel, channel):
 	"""Whether an install on one channel may be offered a release from another.
 
 	An install whose version carries no channel marker follows every channel, pre-release
@@ -119,7 +134,7 @@ def accepts(installedChannel, releaseChannel):
 	docs/update-channels.md."""
 	if installedChannel == "stable":
 		return True
-	return channelRank(releaseChannel) <= channelRank(installedChannel)
+	return channelRank(channel) <= channelRank(installedChannel)
 
 
 def _comparePre(a, b):
@@ -203,12 +218,7 @@ def pickRelease(releases, installedVersion, abi=""):
 		v = parseVersion(tag)
 		if v is None:
 			continue
-		channel = channelOf(tag)
-		if not v["pre"] and rel.get("prerelease"):
-			# Published as a pre-release on GitHub, on a version line that carries no channel
-			# marker of its own: only installs that follow pre-releases are offered it. That is
-			# how a build can be a candidate on the stable line without reaching stable users.
-			channel = "rc"
+		channel = releaseChannel(tag, bool(rel.get("prerelease")))
 		if not accepts(installedChannel, channel):
 			continue
 		asset = _assetFor(rel.get("assets") or [], abi)

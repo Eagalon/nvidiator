@@ -94,6 +94,24 @@ flag and the tag say different things, and the rule below is what the app does w
 
 The release notes file is `docs/release-notes/<tag>.md`, as it already is.
 
+### A release has to be newer than the one it replaces
+
+The update check only offers a build newer than the one installed (`updateClient.isNewer`), so a
+version that sorts older than one already on its channel is not a release at all: it publishes, it
+reads fine on the release page, and it is offered to nobody. The publish job therefore compares the
+version with the newest published release on the channel it will join, using the app's own
+comparator, and refuses it with a message that names the release it would have sat under
+(`tools/check_publish_version.py`). A draft does not count, and neither does a release on another
+channel. The channel of the build being published is worked out once at the top of the publish job,
+together with the pre-release flag, so the gate and the release itself cannot disagree about which
+channel it is.
+
+This is written for a case that nearly shipped: a candidate on the `0.2.1` line was numbered
+`0.2.1-rc.1+build.11`, and semver puts a prerelease before the release it leads to, so it sorted
+below the `0.2.1+build.10` already on the `rc` channel. The answer is the next version number,
+`0.2.2-rc.1+build.11`, which sorts above both. A patch keeps the label of the build it patches, but
+its `versionName` still moves forward, for the same reason.
+
 ### What happens to the releases that already exist
 
 `v0.2.1`, `v0.2.1+build.2`, `v0.2.1+build.3` and `v0.2.1+build.4` carry no channel marker, and

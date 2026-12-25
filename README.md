@@ -46,6 +46,12 @@ Keep your regular screen reader installed. Test Nvidiator alongside it. Report w
 
 <!-- CHANGELOG:START - generated from CHANGELOG.md by tools/changelog.py --write; do not edit by hand -->
 
+### 0.2.2 rc.1 build 11 - 25 December 2026
+- **Help, About** is a screen of its own: the version you are running and the name it shows, the update channel this build belongs to, and three buttons for where to find Nvidiator - GitHub releases, the Telegram channel, and the source code.
+- **Check for updates no longer says you are up to date when it could not look.** If the app has just started and its Python side is not up yet, it waits, says it is starting, and then looks; if it still cannot check it says so and asks you to try again in a moment.
+- **A build takes updates from its own channel and the quieter ones below it**, and never from a louder one: a stable build takes stable builds, a release candidate takes release candidates and stable, and so on.
+- 1 more change is in CHANGELOG.md.
+
 ### 0.2.1 build 9 patch 2 - 25 December 2026
 - Firefox pages are read: its links, images, landmarks and lists carry names the reader understands now, a named section no longer hides the text inside it, and a status message is spoken when it changes.
 - With split tap turned on, the reader hands your fingers back to Android when the app in front is a game or has gone quiet, and takes them again when it is back in charge.
@@ -57,12 +63,6 @@ Keep your regular screen reader installed. Test Nvidiator alongside it. Report w
 - A notification says which app it came from before it reads it - "Telegram: Sam: are you free later" - on the lock screen and in the shade alike, because both arrive the same way.
 - My reports: every report this phone has filed, newest first, each with its status and how many replies, and a box to add a reply while the ticket is open.
 - 7 more changes are in CHANGELOG.md.
-
-### 0.2.1 build 8 - 24 December 2026
-- The main screen speaks for itself while the reader is off.
-- An install whose version carries no channel marker now follows the newest release of any kind, pre-release included.
-- The tutorial and the quick reference taught three gestures wrong: swipe up then down opens the actions menu (the mode switch is three-finger double tap), three-finger swipe down scrolls forward rather than reading to the end, and three-finger swipe up scrolls back rather than reporting focus.
-- 3 more changes are in CHANGELOG.md.
 
 The full list, with the date of each build and what was not verified in it, is in [CHANGELOG.md](CHANGELOG.md).
 <!-- CHANGELOG:END -->

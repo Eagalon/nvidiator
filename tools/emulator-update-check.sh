@@ -61,7 +61,13 @@ echo "Feed serving $FEED_DIR on port $PORT, update APK is $SIZE bytes."
 # Closed, then running with its Python core up: the check before this one leaves a screen open that
 # swallows the next intent, and a cold app has not started Python, which both of the screens below
 # depend on. tools/emulator-warm-up.sh explains both failures.
-sh tools/emulator-warm-up.sh --best-effort
+#
+# Not --best-effort here, unlike the About check: the update client is Python, so without the core
+# this check cannot look at anything. Carrying on without one does not make the check cheaper, it
+# makes it fail later and about the wrong thing - which is what happened on 51747961575, where the
+# run reported "the app did not offer the newer build from the feed" three minutes after the core
+# had in fact never started.
+sh tools/emulator-warm-up.sh
 
 adb logcat -c
 # Through the debug trampoline: UpdateActivity is unexported on purpose.

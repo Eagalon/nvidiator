@@ -40,7 +40,12 @@ done
 
 echo "Running processes that look like the app:"
 adb shell ps -A 2>/dev/null | grep -i nvidiator || true
+echo "The app's own log lines:"
 adb logcat -d -s Nvidiator 2>/dev/null | tail -20 || true
+# Unfiltered, because a run where the app never reached its own logging says nothing at all under
+# that tag, and then the only clue left is what the rest of the system logged.
+echo "The last lines of the whole log:"
+adb logcat -d -t 200 2>/dev/null | tail -200 || true
 
 # The update check cannot run without the core, so for it this is a failure. The About screen opens
 # perfectly well without one - its Python line simply says so - so a check that only needs the screen

@@ -80,7 +80,22 @@ must be answered in the notes, not ignored.
 ## Commits carry the owner's name only
 
 Commits are authored by the repository owner. No agent, tool or co-author trailers, no
-`Co-authored-by`, no `Generated-by`, no tool attribution in the message or the author field.
+`Co-authored-by`, no `Generated-by`, no tool attribution in the message or the author field. This is
+about agents and tools, not about people: someone else's commit is brought in unchanged, with their
+name in its author field, and this rule never justifies replacing it.
+
+## The original contributor is always credited
+
+He drew the line on 25 December 2026: "always credit the original contributer, that is the line I
+wont cross." So a contribution is credited by name in two places: on the pull request, when it is
+taken in or closed, and in the release notes for the build it ships in. Where the contributor's
+authorship exists in the commit, it is preserved there as well: their commit is brought in
+unchanged, with its author intact, and our own fixes go in a separate commit.
+
+The case that prompted the rule is why the written credit is not optional. Four pull requests from
+James-NelsonDev's fork carried the owner's own author identity in their commits, so bringing them in
+preserved nothing of the contributor's, and the credit on the pull request and in the release notes
+was the only record that the work was his.
 
 ## Documentation lives in the repo
 

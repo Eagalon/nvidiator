@@ -23,7 +23,7 @@ WHY="Deliberate crash from the debug door, for the crash report check"
 
 echo "Crashing the app on purpose through the debug door."
 adb logcat -c
-adb shell am start -W -n "$PKG/$DOOR" --es target crash --es why "'$WHY'" >/dev/null
+adb shell am start -W -n "$PKG/$DOOR" --es target crash --es why "'$WHY'"
 
 i=0
 while [ "$i" -lt 30 ]; do
@@ -34,7 +34,8 @@ while [ "$i" -lt 30 ]; do
 	sleep 1
 done
 if [ -n "$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')" ]; then
-	echo "::error::the app is still running after a crash it was told to have; the crash handler may have swallowed it"
+	echo "::error::the app is still running after a crash it was told to have. What the app logged:"
+	adb logcat -d -s NvidiatorTrampoline NvidiatorCrash AndroidRuntime | tail -40 | sed 's/^/  /'
 	exit 1
 fi
 echo "The app died, as a crash should, after $i seconds."

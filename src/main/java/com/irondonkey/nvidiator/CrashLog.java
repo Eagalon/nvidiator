@@ -72,7 +72,15 @@ public final class CrashLog {
             } catch (Throwable ignored) {
                 // Never let the reporter replace the crash it was called for.
             }
-            if (previous != null) previous.uncaughtException(thread, error);
+            if (previous != null) {
+                previous.uncaughtException(thread, error);
+            } else {
+                // No platform handler to hand over to. Dying is the point: a crash that leaves the
+                // app running with half its state is worse than one that stops, and the check that
+                // proves this on an emulator failed the first time because the process survived.
+                android.os.Process.killProcess(android.os.Process.myPid());
+                System.exit(10);
+            }
         });
     }
 

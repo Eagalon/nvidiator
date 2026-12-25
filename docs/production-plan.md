@@ -238,6 +238,22 @@ and the first one to run is the proof. A pull request from a branch of this repo
 test, because it does receive the secret.
 **Size:** S.
 
+### 0.17 A patch on a build is named as one
+He asked for the next release to be called build 9 patch 2, which the version scheme could not say.
+The build number in `versionName` is the only part the update check compares, so a version of
+`0.2.1+build.9.2` reads as build 9 in the comparison carried inside a phone on build 9: it would have
+been offered to build 8 and withheld from the people the patch is for. The release is therefore
+`0.2.1+build.10` with the label "0.2.1 build 9 patch 2", and the walkthrough gate now compares
+`docs/getting-started.md` against the label the app announces rather than against a name derived from
+`versionName`. `docs/update-channels.md` records the rule.
+**Done when:** the app announces "0.2.1 build 9 patch 2", a phone on build 9 is offered the release,
+the tag is `v0.2.1+build.10`, and the walkthrough gate passes on the page that names the label.
+**Status:** done. `tests/test_walkthrough.py` covers the label being the thing compared: a page naming
+the label passes, a label that does not match the page fails, and the publish job passes the label to
+the gate. Not verified on a phone: that the About screen shows the label as written, which the string
+itself is the whole of.
+**Size:** S.
+
 ## Phase 1: make the tests a test suite
 
 Phase 0 makes the suite honest. This phase makes it capable, because speech correctness and reliability both need machinery that does not exist: a way to capture what the app says, a way to drive the Java half, and a way to run the whole thing in CI.

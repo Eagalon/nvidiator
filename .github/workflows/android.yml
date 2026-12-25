@@ -441,11 +441,16 @@ jobs:
           INPUT_PRERELEASE: ${{ inputs.prerelease }}
         run: |
           VERSION=$(grep -oP 'versionName\s*=\s*"\K[^"]+' build.gradle)
+          # The label is what a person reads, and it is what the walkthrough has to name: a patch
+          # on a build is called "0.2.1 build 9 patch 2" while its versionName carries the next
+          # build number, so the gate compares the page with the label rather than with a name
+          # derived from the version.
+          LABEL=$(grep -oP '<string name="app_version_label">\K[^<]+' src/main/res/values/strings.xml)
           # The tag is the version, and nothing else: the updater reads the channel out of it, so
           # a tag that does not carry the version would put a build on the wrong path.
           TAG=${INPUT_TAG:-v${VERSION}}
           CHANNEL=$(python3 tools/check_version.py --version "$VERSION" --tag "$TAG" \
-                    --walkthrough docs/getting-started.md)
+                    --label "$LABEL" --walkthrough docs/getting-started.md)
           # Notes are written by hand, in the repository, per tag: a release that says what it
           # contains cannot be generated from commit subjects. The fallback is deliberately plain
           # rather than pretending to be a description.

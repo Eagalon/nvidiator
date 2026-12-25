@@ -62,9 +62,9 @@ def temp_doc(text):
 
 version = version_of()
 label = label_of()
-human = re.match(r"^(\d+\.\d+\.\d+)", version).group(1)
-build = re.search(r"\+build\.(\d+)", version)
-human = human + (" build " + build.group(1) if build else "")
+# The page has to name the build the app announces, which is the label: a patch on a build keeps
+# its own name ("0.2.1 build 9 patch 2") while versionName carries the next build number.
+human = label
 
 with open(DOC, encoding="utf-8") as handle:
 	doc = handle.read()
@@ -91,16 +91,25 @@ check("and it is an error line for CI", out.startswith("::error::"), True)
 # --- a page that names no build at all ---------------------------------------------------------
 
 # \s+ rather than a space: the headline may be wrapped, and a wrapped version is still a version.
-plain = temp_doc(re.sub(r"\d+\.\d+\.\d+\s+build\s+\d+", "the current build", doc))
+plain = temp_doc(re.sub(r"\d+\.\d+\.\d+\s+build\s+\d+(?:\s+patch\s+\d+)?", "the current build", doc))
 code, out = run(version, plain)
 check("a walkthrough that names no build fails", code, 1)
 check("and says so plainly", "no build at all" in out, True)
 
 # --- a version broken across a line is still the version ----------------------------------------
 
-wrapped = temp_doc(doc.replace("**%s**" % human, "**%s\n%s**" % tuple(human.split(" build ")) if " build " in human else "**%s**" % human))
+# The wrap keeps the word "build": the page breaks the line, not the version.
+wrapped_head = ("**%s\nbuild %s**" % tuple(human.split(" build ", 1))) if " build " in human else "**%s**" % human
+wrapped = temp_doc(doc.replace("**%s**" % human, wrapped_head))
 code, out = run(version, wrapped)
 check("a version wrapped onto the next line still counts", code, 0)
+
+# --- the label is what the gate compares against -----------------------------------------------
+
+proc = subprocess.run([sys.executable, TOOL, "--version", version, "--label", "0.2.1 build 9",
+	"--walkthrough", DOC], capture_output=True, text=True)
+check("a label that does not match the page fails the gate", proc.returncode, 1)
+check("and the failure names the label the app announces", "not 0.2.1 build 9." in proc.stdout + proc.stderr, True)
 
 # --- the gate runs where a release happens -----------------------------------------------------
 
@@ -108,8 +117,8 @@ with open(WORKFLOW, encoding="utf-8") as handle:
 	workflow = handle.read()
 check("CI runs the check with the walkthrough",
 	"check_version.py --version \"$VERSION\" --label \"$LABEL\" \\\n                    --walkthrough docs/getting-started.md" in workflow, True)
-check("and the publish job does too",
-	"check_version.py --version \"$VERSION\" --tag \"$TAG\" \\\n                    --walkthrough docs/getting-started.md" in workflow, True)
+check("and the publish job does too, with the label the app announces",
+	"check_version.py --version \"$VERSION\" --tag \"$TAG\" \\\n                    --label \"$LABEL\" --walkthrough docs/getting-started.md" in workflow, True)
 check("both call sites, not just one", workflow.count("--walkthrough docs/getting-started.md"), 2)
 
 print("%d failed" % fails)

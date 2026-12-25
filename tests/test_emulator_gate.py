@@ -101,7 +101,11 @@ checkTrue("and fails when they differ",
 # them has to close the app first.
 for name in ("emulator-update-check.sh", "emulator-about-check.sh"):
 	text = open(os.path.join(ROOT, "tools", name), encoding="utf-8").read()
-	checkTrue("%s closes the app before starting a screen" % name, "am force-stop" in text)
+	checkTrue("%s warms the app up before starting a screen" % name, "tools/emulator-warm-up.sh" in text)
+
+warm = open(os.path.join(ROOT, "tools", "emulator-warm-up.sh"), encoding="utf-8").read()
+checkTrue("the warm-up closes the app first", "am force-stop" in warm)
+checkTrue("and waits for the Python core", "NVDA core ready" in warm)
 
 print("")
 print("%d failed" % fails)

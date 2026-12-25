@@ -32,12 +32,10 @@ textNow() {
 		| sed 's/&#10;/\n/g' | grep -v '^$' || true
 }
 
-# Start from a closed app. The check before this one leaves its screen open - the report screen stays
-# up when nothing is filed - and `am start` then delivers the intent to the running top activity
-# instead of creating the debug door, so the screen under test never opens at all. That is not a
-# theory: it is what the first run after the filing gate was fixed did, to both of the checks that
-# run after the install check.
-adb shell am force-stop com.irondonkey.nvidiator.sidebyside
+# Closed, then running with its Python core up: the check before this one leaves a screen open that
+# swallows the next intent, and a cold app has not started Python, which both of the screens below
+# depend on. tools/emulator-warm-up.sh explains both failures.
+sh tools/emulator-warm-up.sh
 
 adb logcat -c
 adb shell am start -W -n "$PKG/com.irondonkey.nvidiator.DebugTrampoline" --es target about

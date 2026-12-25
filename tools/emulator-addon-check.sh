@@ -49,7 +49,9 @@ echo "Installed: $installed"
 adb shell am force-stop "$PKG"
 adb logcat -c
 echo "Opening the add-on's settings panel."
-adb shell am start -W -n "$PKG/$DOOR" --es target settings --es openAddonPanel "$PANEL" >/dev/null
+# The panel's title has spaces in it, and adb shell splits on them: without the inner quotes the
+# device receives "--es openAddonPanel Navigation Sound Effects" and the title arrives truncated.
+adb shell am start -W -n "$PKG/$DOOR" --es target settings --es openAddonPanel "'$PANEL'" >/dev/null
 
 found=""
 i=0

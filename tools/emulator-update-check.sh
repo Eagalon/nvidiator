@@ -61,7 +61,7 @@ echo "Feed serving $FEED_DIR on port $PORT, update APK is $SIZE bytes."
 # Closed, then running with its Python core up: the check before this one leaves a screen open that
 # swallows the next intent, and a cold app has not started Python, which both of the screens below
 # depend on. tools/emulator-warm-up.sh explains both failures.
-sh tools/emulator-warm-up.sh
+sh tools/emulator-warm-up.sh --best-effort
 
 adb logcat -c
 # Through the debug trampoline: UpdateActivity is unexported on purpose.

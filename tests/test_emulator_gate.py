@@ -103,9 +103,15 @@ for name in ("emulator-update-check.sh", "emulator-about-check.sh"):
 	text = open(os.path.join(ROOT, "tools", name), encoding="utf-8").read()
 	checkTrue("%s warms the app up before starting a screen" % name, "tools/emulator-warm-up.sh" in text)
 
-about = open(os.path.join(ROOT, "tools", "emulator-about-check.sh"), encoding="utf-8").read()
-checkTrue("the About check does not fail over a core it does not need",
-	"emulator-warm-up.sh --best-effort" in about)
+# Neither check fails over the core: the app waits for it itself and says so when it cannot, which
+# is where that patience belongs.
+for name in ("emulator-about-check.sh", "emulator-update-check.sh"):
+	text = open(os.path.join(ROOT, "tools", name), encoding="utf-8").read()
+	checkTrue("%s does not fail over the core" % name, "emulator-warm-up.sh --best-effort" in text)
+
+workflow = open(os.path.join(ROOT, ".github", "workflows", "android.yml"), encoding="utf-8").read()
+checkTrue("the About check runs before the update check, which loads the emulator",
+	workflow.index("emulator-about-check.sh") < workflow.index("emulator-update-check.sh"))
 
 warm = open(os.path.join(ROOT, "tools", "emulator-warm-up.sh"), encoding="utf-8").read()
 checkTrue("the warm-up closes the app first", "am force-stop" in warm)

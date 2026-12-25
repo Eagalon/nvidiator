@@ -1858,10 +1858,10 @@ public class NvidiatorService extends AccessibilityService {
         commands.put("title", new Cmd(getString(R.string.cmd_title), () -> speak(windowTitle())));
         commands.put("readWindow", new Cmd(getString(R.string.cmd_read_window), this::readWindow));
         commands.put("activate", new Cmd(getString(R.string.cmd_activate), this::activate));
-        commands.put("nodeActions", new Cmd("Actions menu for focused item", this::openNodeActionsMenu));
+        commands.put("nodeActions", new Cmd(getString(R.string.cmd_node_actions), this::openNodeActionsMenu));
         commands.put("speechMode", new Cmd(getString(R.string.cmd_speech_mode), this::cycleSpeechMode));
-        commands.put("focusNavBar", new Cmd("Focus navigation bar", () -> focusSystemBar(false)));
-        commands.put("focusStatusBar", new Cmd("Focus status bar", () -> focusSystemBar(true)));
+        commands.put("focusNavBar", new Cmd(getString(R.string.cmd_focus_nav_bar), () -> focusSystemBar(false)));
+        commands.put("focusStatusBar", new Cmd(getString(R.string.cmd_focus_status_bar), () -> focusSystemBar(true)));
         commands.put("symbolLevel", new Cmd(getString(R.string.cmd_symbol_level), this::cycleSymbolLevel));
         commands.put("typedChars", new Cmd(getString(R.string.cmd_typed_chars), () -> toggleEcho(Prefs.TYPED_CHARS, true, "typedCharsFmt", "Speak typed characters {mode}")));
         commands.put("typedWords", new Cmd(getString(R.string.cmd_typed_words), () -> toggleEcho(Prefs.TYPED_WORDS, false, "typedWordsFmt", "Speak typed words {mode}")));

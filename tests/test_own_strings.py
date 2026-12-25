@@ -50,6 +50,16 @@ check("the store uses its two strings",
 check("and the English label is gone from it", "Add-ons inside the app" in store, False)
 check("nor is there a bare Help button left", 'Ui.button(this, list, "Help"' in store, False)
 
+# The online store's external download button: its label, the description beside it and the sentence
+# it speaks were English written into the Java, on a screen whose other words are all strings.
+online = read("OnlineAddonsActivity.java")
+check("the store's download-site button is a string", 'name="online_download_site"' in strings, True)
+check("and the sentence it speaks is one too", 'name="online_opening_site"' in strings, True)
+check("the online store uses both",
+      "R.string.online_download_site" in online and "R.string.online_opening_site" in online, True)
+check("and the English label is gone from it", "Download from official site" in online, False)
+check("nor is the sentence left in the code", "Opening official download page for " in online, False)
+
 service = read("NvidiatorService.java")
 check("the slider's percentage comes from the strings file",
       "R.string.slider_percent_fmt, pct" in service, True)

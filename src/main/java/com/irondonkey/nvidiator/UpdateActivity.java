@@ -67,22 +67,47 @@ public class UpdateActivity extends Activity {
 
     private void check(boolean manual) {
         checkButton.setEnabled(false);
-        status.setText(getString(R.string.update_checking));
+        // If the core is not up yet, say what is happening: the update client is Python, and a
+        // check asked for before it exists has nothing to ask. Silence here reads as "nothing
+        // found", which is the one thing it is not.
+        status.setText(NvdaPy.ready()
+                ? getString(R.string.update_checking)
+                : getString(R.string.update_starting));
         new Thread(() -> {
             JSONObject o = Updater.check(this, feed);
-            Prefs.put(this, Updater.LAST_CHECK, String.valueOf(System.currentTimeMillis()));
+            // Only a check that actually ran counts as one. Recording a check that could not run
+            // would silence the next launch check for six hours, which is the same mistake as
+            // saying "up to date" without looking.
+            if (!UpdateAnswer.tryAgainLater(o.optString("state", UpdateAnswer.UNREADABLE))) {
+                Prefs.put(this, Updater.LAST_CHECK, String.valueOf(System.currentTimeMillis()));
+            }
             runOnUiThread(() -> show(o, manual));
         }).start();
     }
 
     private void show(JSONObject o, boolean manual) {
         checkButton.setEnabled(true);
-        String error = o.optString("error", "");
-        if (!error.isEmpty()) {
-            status.setText(error);
+        // The state decides, not the presence of fields: an object with no "available" used to
+        // mean "up to date", and an empty one meant it too, which is how a check that never ran
+        // could tell someone they were current.
+        String state = o.optString("state", UpdateAnswer.UNREADABLE);
+        if (UpdateAnswer.tryAgainLater(state)) {
+            status.setText(getString(R.string.update_could_not_check));
+            installButton.setVisibility(Button.GONE);
+            skipButton.setVisibility(Button.GONE);
+            notes.setVisibility(TextView.GONE);
+            if (manual) Ui.speak(getString(R.string.update_could_not_check));
             return;
         }
-        if (!o.optBoolean("available", false)) {
+        String error = o.optString("error", "");
+        if (UpdateAnswer.ERROR.equals(state) && !error.isEmpty()) {
+            status.setText(error);
+            installButton.setVisibility(Button.GONE);
+            skipButton.setVisibility(Button.GONE);
+            notes.setVisibility(TextView.GONE);
+            return;
+        }
+        if (!UpdateAnswer.AVAILABLE.equals(state)) {
             status.setText(getString(R.string.update_none, BuildConfig.VERSION_NAME));
             installButton.setVisibility(Button.GONE);
             skipButton.setVisibility(Button.GONE);

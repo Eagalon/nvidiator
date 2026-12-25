@@ -1032,5 +1032,38 @@ public class DecisionTests {
 				AboutLinks.host("https://github.com:443/Eagalon/nvidiator"), "github.com");
 		check("an allowed host on its port is still allowed",
 				AboutLinks.openable("https://github.com:443/Eagalon/nvidiator"), true);
+
+		// Check for updates must never say "you are current" without having looked. The update
+		// client is Python, so a check asked for before the core is up has nothing to ask: that is
+		// a check that could not run, not a check that found nothing.
+		check("a client that was not ready is not a check",
+				UpdateAnswer.state(false, true, false, false), UpdateAnswer.NOT_READY);
+		check("and it cannot be reported as up to date",
+				UpdateAnswer.saysCurrent(UpdateAnswer.state(false, true, false, false)), false);
+		check("nor can it say a build is available",
+				UpdateAnswer.state(false, true, false, true), UpdateAnswer.NOT_READY);
+		check("it asks the person to try again",
+				UpdateAnswer.tryAgainLater(UpdateAnswer.state(false, true, false, false)), true);
+
+		check("an answer that could not be read is not a check either",
+				UpdateAnswer.state(true, false, false, false), UpdateAnswer.UNREADABLE);
+		check("and it cannot be reported as up to date",
+				UpdateAnswer.saysCurrent(UpdateAnswer.state(true, false, false, false)), false);
+
+		check("an error from the client is an error",
+				UpdateAnswer.state(true, true, true, false), UpdateAnswer.ERROR);
+		check("and it is not up to date either",
+				UpdateAnswer.saysCurrent(UpdateAnswer.state(true, true, true, false)), false);
+
+		check("only a check that looked and found nothing says up to date",
+				UpdateAnswer.state(true, true, false, false), UpdateAnswer.NONE);
+		check("and that one does say it",
+				UpdateAnswer.saysCurrent(UpdateAnswer.state(true, true, false, false)), true);
+		check("a newer build is a newer build",
+				UpdateAnswer.state(true, true, false, true), UpdateAnswer.AVAILABLE);
+		check("which is not the same as being current",
+				UpdateAnswer.saysCurrent(UpdateAnswer.state(true, true, false, true)), false);
+		check("and it is not a try-again case",
+				UpdateAnswer.tryAgainLater(UpdateAnswer.state(true, true, false, true)), false);
 	}
 }

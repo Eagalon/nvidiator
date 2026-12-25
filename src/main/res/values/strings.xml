@@ -690,6 +690,8 @@
     <string name="update_other_channel">This update is signed for a different channel, so it cannot be installed over this build. Each channel has its own key: a stable build only takes stable updates, and so on.</string>
     <string name="update_check">Check for updates</string>
     <string name="update_checking">Checking...</string>
+    <string name="update_starting">Starting Nvidiator\'s Python, then checking...</string>
+    <string name="update_could_not_check">The update check could not run yet, because Nvidiator\'s Python is still starting. Try again in a moment.</string>
     <string name="update_none">Nvidiator %1$s is the newest build on this channel.</string>
     <string name="update_available">Version %1$s is available.</string>
     <string name="update_install">Download and install</string>

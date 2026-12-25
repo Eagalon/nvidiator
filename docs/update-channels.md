@@ -138,6 +138,13 @@ pre-release flag, which says the same thing the other way.
 
 - **A check on launch, at most every six hours**, and a manual check in Help, About and the main
   screen. There is no polling and no nagging.
+- **A check never says "up to date" without having looked.** The update client is Python, so a
+  check asked for before the core is up has nothing to ask: it waits up to twenty seconds, says it
+  is starting the core, and if the core never comes up it says the check could not run yet and asks
+  the person to try again. Only a check that looked and found nothing newer may call the build
+  current, and a check that could not run does not count as one for the six-hour launch interval.
+  `UpdateAnswer` holds that rule, and the JVM tests check that a not-ready client can never produce
+  an up-to-date result.
 - **A skipped version stays skipped.** "Skip this version" remembers the version string, and a
   later one is offered again.
 - **The APK for this phone is chosen by ABI**: the phone's own, else the universal build.

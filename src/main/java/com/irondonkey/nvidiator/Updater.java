@@ -30,15 +30,73 @@ final class Updater {
         return check(c, BuildConfig.RELEASES_API);
     }
 
-    /** Blocks: call on a worker thread. Always returns an object, with "error" when it failed. */
+    /** How long a check waits for the Python core before saying it could not check yet. */
+    static final long CORE_WAIT_MS = 20000;
+
+    /**
+     * Blocks: call on a worker thread. Always returns an object, and always with a "state" from
+     * {@link UpdateAnswer}, so a caller can never read "the client was not ready" as "you are
+     * current" - which is what an empty object used to look like.
+     */
     static JSONObject check(Context c, String feed) {
-        NvdaPy.ensure(c);
+        boolean coreReady = waitForCore(c);
+        if (!coreReady) {
+            JSONObject o = new JSONObject();
+            try {
+                o.put("state", UpdateAnswer.NOT_READY);
+                o.put("error", NvdaPy.error() == null ? "" : NvdaPy.error());
+            } catch (Exception ignored) {
+            }
+            return o;
+        }
         String answer = PyNet.call("nvidiator.updateClient", "checkJson",
                 BuildConfig.VERSION_NAME, abi(), feed);
+        if (answer == null || answer.trim().isEmpty()) {
+            return state(UpdateAnswer.UNREADABLE, "no answer");
+        }
+        JSONObject o;
         try {
-            return new JSONObject(answer == null ? "{\"error\":\"no answer\"}" : answer);
+            o = new JSONObject(answer);
         } catch (Exception e) {
-            return new JSONObject();
+            return state(UpdateAnswer.UNREADABLE, "an answer that could not be read");
+        }
+        String error = o.optString("error", "");
+        String st = UpdateAnswer.state(true, true, !error.isEmpty(), o.optBoolean("available", false));
+        try {
+            o.put("state", st);
+        } catch (Exception ignored) {
+        }
+        return o;
+    }
+
+    /** An answer object carrying only a state and a reason, for the checks that never ran. */
+    private static JSONObject state(String st, String reason) {
+        JSONObject o = new JSONObject();
+        try {
+            o.put("state", st);
+            o.put("error", reason);
+        } catch (Exception ignored) {
+        }
+        return o;
+    }
+
+    /**
+     * Waits up to {@link #CORE_WAIT_MS} for the Python core. The update client is Python, so a
+     * check asked for a second after the app starts has nothing to ask yet: without this wait the
+     * screen said "up to date" because the call returned nothing, which is the one answer it must
+     * never give without having looked.
+     */
+    static boolean waitForCore(Context c) {
+        long end = System.currentTimeMillis() + CORE_WAIT_MS;
+        while (true) {
+            if (NvdaPy.ensure(c)) return true;
+            if (System.currentTimeMillis() >= end) return NvdaPy.ready();
+            try {
+                Thread.sleep(500);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return NvdaPy.ready();
+            }
         }
     }
 

@@ -50,7 +50,11 @@ def checkWalkthrough(path, version, label=None):
 	# near the top - so a stale headline fails even if the version turns up further down in a
 	# changelog mention.
 	flat = re.sub(r"\s+", " ", text)
-	found = re.search(r"\d+\.\d+\.\d+ build \d+(?: patch \d+)?", flat)
+	# The label the app shows carries the channel marker when the build has one - "0.2.2 rc.1
+	# build 11" - so the marker is part of the shape this looks for. Without it the gate could
+	# never pass for an rc, beta or dev build, because the page cannot name a build the check will
+	# not recognise.
+	found = re.search(r"\d+\.\d+\.\d+(?: [a-z]+\.\d+)? build \d+(?: patch \d+)?", flat)
 	says = found.group(0) if found else "no build at all"
 	if says == want:
 		return

@@ -77,6 +77,31 @@ check("the walkthrough in the tree names this build, so the gate passes", code, 
 # must not fail a test that hardcoded "stable": the check has to print the marker the tree carries.
 channel = version.split("+")[0].split("-")[1].split(".")[0] if "-" in version.split("+")[0] else "stable"
 check("and the check prints the channel the version carries", out, channel)
+# A label on a marked version line carries the marker, so the shape the gate looks for has to allow
+# one: otherwise an rc, beta or dev build could never pass this check, and the version being
+# prepared for release is an rc.
+def run_labelled(version, label, text):
+	path = temp_doc(text)
+	try:
+		proc = subprocess.run([sys.executable, TOOL, "--version", version, "--label", label,
+			"--walkthrough", path], capture_output=True, text=True)
+		return proc.returncode, (proc.stdout + proc.stderr).strip()
+	finally:
+		os.unlink(path)
+
+
+marked = "This page describes the build. Everything here describes **0.2.2 rc.1 build 11**, the " \
+	"pre-release on the Releases page.\n"
+code, out = run_labelled("0.2.2-rc.1+build.11", "0.2.2 rc.1 build 11", marked)
+check("a marked label is recognised", code, 0)
+check("and the check prints its channel", out, "rc")
+code, out = run_labelled("0.2.2-dev.1+build.12", "0.2.2 dev.1 build 12",
+	"This page describes the build. Everything here describes **0.2.2 dev.1 build 12**.\n")
+check("a dev marker is recognised too", code, 0)
+code, out = run_labelled("0.2.2-rc.1+build.11", "0.2.2 rc.1 build 11",
+	"This page describes the build. Everything here describes **0.2.1 build 9 patch 2**.\n")
+check("a page naming the older build still fails", code, 1)
+
 check("the page names this build near the top", re.search(r"\*\*%s\*\*" % re.escape(human), doc) is not None, True)
 
 # --- an older build, which is what was found ---------------------------------------------------

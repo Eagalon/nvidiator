@@ -187,7 +187,9 @@ button, tap again, and check both counts; then a scroll, and a key of the on-scr
 to type once. Shipped with the switch **off** in build 9: the finger path is gated on the setting, on
 shutdown and on another reader, but not on game-quiet or sleep mode, so a single-finger tap in an app
 Nvidiator has stepped back from may not pass through, and a person who cannot navigate cannot reach the
-setting to turn it off.
+setting to turn it off. Since then the fingers go back to Android while a sleeping app or a game is on
+the screen. That needs a device too: its test would put an app with a counting button to sleep, tap the
+button once, and check that it counted, then wake the app and split tap the button.
 **Size:** M.
 
 ### 0.15 Buttons without a name

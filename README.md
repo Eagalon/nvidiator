@@ -49,8 +49,8 @@ Keep your regular screen reader installed. Test Nvidiator alongside it. Report w
 ### 0.2.1 build 9 - 25 December 2026
 - A notification says which app it came from before it reads it - "Telegram: Sam: are you free later" - on the lock screen and in the shade alike, because both arrive the same way.
 - My reports: every report this phone has filed, newest first, each with its status and how many replies, and a box to add a reply while the ticket is open.
-- Putting a finger on the screen stops speech straight away instead of waiting for the next item.
-- 4 more changes are in CHANGELOG.md.
+- The accessibility service now declares `android:canPerformGestures`.
+- 5 more changes are in CHANGELOG.md.
 
 ### 0.2.1 build 8 - 24 December 2026
 - The main screen speaks for itself while the reader is off.

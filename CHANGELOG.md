@@ -28,6 +28,11 @@ build 7 or earlier follows the stable path and is not.
   file it as a new report.
 
 ### Changed
+- The accessibility service now declares `android:canPerformGestures`. The app has injected gestures
+  for several builds - the double-tap and swipe commands are built on it - but the declaration that
+  allows it was missing, so this is the first build where the system records that Nvidiator may
+  perform gestures in any app. It is the strongest thing this app is allowed to do, and it is now
+  declared rather than assumed.
 - Putting a finger on the screen stops speech straight away instead of waiting for the next item.
   On by default; Settings, Speech turns it off, and the setting now says what it does.
 - A reinstall or a restore keeps your reports: the installation id travels in Android's backup and

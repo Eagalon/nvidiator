@@ -6,7 +6,7 @@ It is not made or endorsed by NV Access.
 
 This page is for someone who has just installed it and has never opened it. It goes screen by
 screen: what you land on, what is there, and what to do next. Everything here describes
-**0.2.1 build 9**, the pre-release on the Releases page.
+**0.2.1 build 9 patch 2**, the pre-release on the Releases page.
 
 Keep your current screen reader installed. Nvidiator is a pre-release and is not yet meant to be
 your only reader.
@@ -207,8 +207,8 @@ does instead of doing it, and the same gesture turns it off again.
 
 ## Touch gestures
 
-These are the defaults in build 9. Input gestures is where to look if yours differ, because you or
-an add-on can change any of them.
+These are the defaults in build 9 patch 2. Input gestures is where to look if yours differ, because
+you or an add-on can change any of them.
 
 One finger, every Android version:
 
@@ -289,7 +289,19 @@ In a web page, while you are not typing in an edit box and not in focus mode, **
 Single letter navigation works while you are not typing in an edit box and not in focus mode:
 **H** heading, **K** link, **B** button, **E** edit field, **F** form field, **X** check box,
 **C** combo box, **R** radio button, **L** list, **I** list item, **G** graphic, **D** landmark,
-**T** table. Hold **Shift** to go back.
+**T** table. Hold **Shift** to go back. In a web page they search the whole page, also the part that is
+not on the screen, and swipes and say all scroll the page by themselves.
+
+Firefox pages are read the same way Chrome's are: its links, images, landmarks and lists carry names
+the reader understands, and a named section no longer hides the text inside it. Speech starts sooner
+after a swipe, because the screen's items are listed while your finger is still moving.
+
+Two things to know in a web page. Swipes and say all scroll the page themselves when they reach the
+edge of what is on the screen, so they carry on into the rest of the page, and letter keys ask the
+browser to search the whole page rather than the part on the screen. Parts of a page above or below
+the window are skipped rather than listed, because listing a long article took seconds. And say all
+has no stopping point of its own: on a page that keeps loading more as you scroll, it keeps going
+until you stop it.
 
 ## Add-ons
 
@@ -347,6 +359,10 @@ tap once or twice with another to press it, again and again, without lifting the
 second-finger tap only works when both fingers are almost in the same place. It is off because it is
 new and has not been on many phones yet; if touch starts doing the wrong thing after you turn it on,
 turn it off again and tell us.
+
+Turned on, the reader now gives your fingers back to Android when the app in front is a game or has
+gone quiet, and takes them again when it is back in charge, so a tap in an app Nvidiator has stepped
+back from reaches the app rather than the reader.
 
 ## Notifications
 

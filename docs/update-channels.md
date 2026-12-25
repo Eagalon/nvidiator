@@ -29,6 +29,14 @@ number only ("0.2.1 build 8"). It does not say "pre-release": whether a build is
 is decided by the release flag and the tag, and a label that repeats it goes stale the moment a
 build is published differently from the way it was expected to be.
 
+A patch on a build keeps the name of the build it patches and adds the patch number: build 9 patch 2
+is announced as "0.2.1 build 9 patch 2". Its `versionName` still carries a new build number
+(`0.2.1+build.10`), because the number is the only part the update check compares: `0.2.1+build.9.2`
+is read as build 9 by the comparison inside a phone on build 9, so it would never be offered to the
+people the patch is for. The label and `versionName` are therefore allowed to differ in that one way,
+and the walkthrough check compares the page a new tester reads against the label, which is the name a
+person is actually told.
+
 | Marker | Channel | Who follows it |
 | --- | --- | --- |
 | none | stable | stable, pre-release, beta, dev |

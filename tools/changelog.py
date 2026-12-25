@@ -36,8 +36,9 @@ END = "<!-- CHANGELOG:END -->"
 SUMMARY_BUILDS = 3
 SUMMARY_CHANGES = 3
 
-# "## [0.2.1+build.6] - 2026-12-24", and a build that was withdrawn or never published says so
-# after the date: "## [0.3.0] - 2026-12-24, withdrawn".
+# "## [0.2.1+build.6] - 2026-12-24", and a note after the date says something about the build:
+# "## [0.3.0] - 2026-12-24, withdrawn" for one that was withdrawn or never published, or the name a
+# patch on an earlier build is known by: "## [0.2.1+build.10] - 2026-12-25, 0.2.1 build 9 patch 2".
 ENTRY = re.compile(r"^## \[(?P<version>[^\]]+)\] - (?P<date>\d{4}-\d{2}-\d{2})(?P<note>,[^\n]*)?\s*$")
 UNPUBLISHED = re.compile(r"withdrawn|never published", re.IGNORECASE)
 MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September",
@@ -104,8 +105,15 @@ def firstSentence(text):
 	return text[:end + 1]
 
 
-def versionLabel(version):
-	"""0.2.1+build.6 reads as 0.2.1 build 6, which is what the app says about itself."""
+def versionLabel(version, note=""):
+	"""0.2.1+build.6 reads as 0.2.1 build 6, which is what the app says about itself.
+
+	A build whose note names it - a patch on an earlier build, which keeps that build's name while its
+	version carries a later build number - is called by that name instead. A note that only says the
+	build was withdrawn or never published is not a name, so the version is used."""
+	note = (note or "").strip()
+	if note and not UNPUBLISHED.search(note):
+		return note
 	if "+" not in version:
 		return version
 	core, _, metadata = version.partition("+")
@@ -127,7 +135,7 @@ def renderSummary(entries):
 		"by hand -->"]
 	for entry in chosen:
 		out.append("")
-		out.append("### " + versionLabel(entry["version"]) + " - " + dateLabel(entry["date"]))
+		out.append("### " + versionLabel(entry["version"], entry["note"]) + " - " + dateLabel(entry["date"]))
 		for bullet in entry["bullets"][:SUMMARY_CHANGES]:
 			out.append("- " + firstSentence(bullet))
 		rest = len(entry["bullets"]) - SUMMARY_CHANGES

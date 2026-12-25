@@ -196,6 +196,25 @@ public class DecisionTests {
 		check("a focusable page section is no stop", StopLogic.isWebWrapper(true, 3, false, false, "main"), true);
 		check("a link with children is a stop", StopLogic.isWebWrapper(true, 1, false, false, "link"), false);
 		check("a native row is a stop", StopLogic.isWebWrapper(false, 2, false, false, ""), false);
+		// Firefox gives a named section its name as text; as a stop it hid the text inside.
+		check("a named section is no stop", StopLogic.isWebWrapper(true, 1, true, false, "region"), true);
+		check("an empty named section is one", StopLogic.isWebWrapper(true, 0, true, false, "region"), false);
+		check("a clickable box with a name is a stop", StopLogic.isWebWrapper(true, 1, true, false, "genericcontainer"), false);
+		check("a part above the window is skipped", StopLogic.sideOfWindow(-900, -10, 0, 2800), -1);
+		check("a part below it too", StopLogic.sideOfWindow(2800, 3000, 0, 2800), 1);
+		check("a part that reaches in is not", StopLogic.sideOfWindow(-900, 5, 0, 2800), 0);
+		check("a part without height is not", StopLogic.sideOfWindow(-20, -20, 0, 2800), 0);
+		check("E looks for a text field", FlowLogic.htmlElement("edit"), "TEXT_FIELD");
+		check("H looks for a heading", FlowLogic.htmlElement("heading"), "HEADING");
+		check("a list dot is no text", StopLogic.isBullet("\u2022"), true);
+		check("a list number is", StopLogic.isBullet("1."), false);
+		check("Firefox's button", WebRole.fromGecko("pushbutton", false, false), "button");
+		check("Firefox's image", WebRole.fromGecko("graphic", false, false), "image");
+		check("Firefox's page", WebRole.fromGecko("document", true, false), "rootwebarea");
+		check("a role both browsers share", WebRole.fromGecko("heading", true, true), "heading");
+		check("Firefox 162's heading has no role", WebRole.fromGecko("", true, true), "heading");
+		check("nor does its navigation", WebRole.fromGecko("", true, false), "landmark");
+		check("nothing known stays nothing", WebRole.fromGecko("", false, false), "");
 		check("a titled page does not swallow its text", StopLogic.swallowsChildren(false, true, true), false);
 		check("a button does", StopLogic.swallowsChildren(false, true, false), true);
 		java.util.List<String> rows = java.util.Arrays.asList("|Row|", "|Row|", "|Row|Display");

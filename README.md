@@ -46,6 +46,12 @@ Keep your regular screen reader installed. Test Nvidiator alongside it. Report w
 
 <!-- CHANGELOG:START - generated from CHANGELOG.md by tools/changelog.py --write; do not edit by hand -->
 
+### 0.2.1 build 9 patch 2 - 25 December 2026
+- Firefox pages are read: its links, images, landmarks and lists carry names the reader understands now, a named section no longer hides the text inside it, and a status message is spoken when it changes.
+- With split tap turned on, the reader hands your fingers back to Android when the app in front is a game or has gone quiet, and takes them again when it is back in charge.
+- Speech starts sooner after a swipe: the screen's items are listed while the finger is still moving, and the focus requests follow the speech instead of coming before it.
+- 4 more changes are in CHANGELOG.md.
+
 ### 0.2.1 build 9 - 25 December 2026
 - Split tap: keep one finger resting on an item and tap once or twice with another to press it, again and again, without lifting the first finger.
 - A notification says which app it came from before it reads it - "Telegram: Sam: are you free later" - on the lock screen and in the shade alike, because both arrive the same way.
@@ -57,10 +63,6 @@ Keep your regular screen reader installed. Test Nvidiator alongside it. Report w
 - An install whose version carries no channel marker now follows the newest release of any kind, pre-release included.
 - The tutorial and the quick reference taught three gestures wrong: swipe up then down opens the actions menu (the mode switch is three-finger double tap), three-finger swipe down scrolls forward rather than reading to the end, and three-finger swipe up scrolls back rather than reporting focus.
 - 3 more changes are in CHANGELOG.md.
-
-### 0.2.1 build 7 - 24 December 2026
-- An add-on no longer stops working because one of its commands failed.
-- An add-on command that only has a keyboard shortcut can be given a touch gesture again, from Input gestures: tap the command, pick the gesture.
 
 The full list, with the date of each build and what was not verified in it, is in [CHANGELOG.md](CHANGELOG.md).
 <!-- CHANGELOG:END -->
@@ -77,4 +79,6 @@ The full list, with the date of each build and what was not verified in it, is i
   each install is offered.
 - **[LICENSING.md](LICENSING.md)** - GPL version 3 or later, because every APK carries eSpeak NG
   alongside NVDA's own code, and what that means for redistribution.
+- **[CONTRIBUTING.md](CONTRIBUTING.md)** - how to send a change, what runs on your pull request,
+  and what green means when you cannot have the reporting key.
 - **[AGENTS.md](AGENTS.md)** - the house rules for anyone working in this repository.

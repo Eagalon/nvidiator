@@ -57,6 +57,12 @@ eSpeak build.
    done
    ```
 
+The reporting key is not in the tree either: `NVDA_INGEST_KEY` in the environment, or `ingest.key`
+in `local.properties`, and a build without it still works but cannot file a bug report. CI requires
+it for this repository's own runs and passes `-PrequireIngest`; a pull request from a fork has no
+secret to pass, so it builds without the key and everything else still runs. See
+[CONTRIBUTING.md](../CONTRIBUTING.md).
+
 CI does all of this on every push to `dev` and on every pull request, and uploads the APKs as an
 artifact. Publishing is manual only, by `workflow_dispatch` with the publish box ticked; the tag is
 the version, and the release is flagged pre-release unless the tag names the stable channel. See

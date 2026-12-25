@@ -165,12 +165,29 @@ was used as its name. Focusable parts of a web page swallowed the text inside th
 
 **Done when:** after TalkBack was turned off with Nvidiator on, touch, swipes and double tap work;
 every category in two-pane Settings says its title, and swipes go from one pane to the other; a page
-in Chrome is read item by item, with field labels, by touch and by keyboard.
+in Chrome and in Firefox is read item by item, with field labels, by touch and by keyboard.
 **Status:** done on `dev`. `tests/java` covers the switch, naming, pane order and browse keys, and
 `tests/test_bridge.py` covers field labels. Taking gesture detection back needs a device: its test
 would turn TalkBack on and off and check that a touch moves the navigator. A touch also silences the last
 item at once: on the same tablet, stopping the engine only when the next item was ready added about
 190 ms to every touch and swipe made while it was still speaking.
+Swipes were slower than touch for three reasons: the screen's items were listed after the swipe, and
+the focus request and the audio focus request both came before the speech. The items are now listed
+while the finger moves, and both requests follow the speech.
+Firefox names web roles in its own words, which nothing read, so its links, images and landmarks had
+no role and a named section hid the text inside it. `WebRole` translates them once.
+Chrome on this tablet lists only the part of a page that is on the screen, so swipes, letter keys and
+say all ended at its bottom edge. A swipe there now scrolls the page and goes on, also when a bar fixed
+to the screen comes next. Letter keys that find nothing on the screen ask the browser to search the
+rest of the page. Parts of a page above or below the window are skipped with everything in them:
+listing a long article took seconds.
+Firefox reports a live message from the text inside the live region, so its ancestors are searched for
+the live setting. It also reports any changed text as if it was typed, which is ignored outside a
+field. It does not report the chosen value of a closed drop-down, so only the label is read.
+These need a device. A test would open a page of 60 paragraphs between two headings in each browser,
+and one with bars fixed to the top and bottom, and check that swipes, H, Shift+H and say all reach the
+last paragraph and come back, that a status message is spoken when a button changes it, and that a
+button that renames itself says its new name once.
 **Size:** M.
 
 ### 0.14 Split tap
@@ -187,7 +204,9 @@ button, tap again, and check both counts; then a scroll, and a key of the on-scr
 to type once. Shipped with the switch **off** in build 9: the finger path is gated on the setting, on
 shutdown and on another reader, but not on game-quiet or sleep mode, so a single-finger tap in an app
 Nvidiator has stepped back from may not pass through, and a person who cannot navigate cannot reach the
-setting to turn it off.
+setting to turn it off. Since then the fingers go back to Android while a sleeping app or a game is on
+the screen. That needs a device too: its test would put an app with a counting button to sleep, tap the
+button once, and check that it counted, then wake the app and split tap the button.
 **Size:** M.
 
 ### 0.15 Buttons without a name
@@ -197,6 +216,42 @@ their text from screen readers, and a button without a name was skipped by swipe
 **Status:** done. `tests/java` covers the words. Reaching the button needs a device: its test would show
 two clickable views without text, one with an id, and swipe to it.
 **Size:** S.
+**Size:** S.
+
+### 0.16 A pull request from a fork can be green
+Every contributor's pull request ran red, and none of it was their fault. GitHub does not give a
+fork's pull request the repository's secrets, `NVDA_INGEST_KEY` is one of them, the APK step passed
+`-PrequireIngest` whether or not the key was there, and `verifyIngest` throws when it is empty. The
+build now decides once whether the run has the key. With it, the build requires it, as before. On a
+pull request without it, the build runs without it and every check that does not need it still runs.
+A push or a dispatch of this repository without the key still fails on purpose, and the publish job
+now refuses an APK built without it, so the release path is stricter than it was rather than looser.
+**Done when:** a pull request from a fork is green on everything except the one thing a fork cannot
+have, a run of this repository without the secret fails, and a release cannot be published from a
+build that could not report.
+**Status:** done. `tests/test_fork_pull_requests.py` runs the decision step under `sh` with the key
+present, absent on a pull request, and absent on a push, and checks that no gradle line names
+`-PrequireIngest` itself and that the publish job refuses on the build job's output. It fails six
+ways on the workflow before this change. `CONTRIBUTING.md` says what a contributor sees and what
+green means. Not verified end to end: no pull request from a fork has run on the new workflow yet,
+and the first one to run is the proof. A pull request from a branch of this repository is not that
+test, because it does receive the secret.
+**Size:** S.
+
+### 0.17 A patch on a build is named as one
+He asked for the next release to be called build 9 patch 2, which the version scheme could not say.
+The build number in `versionName` is the only part the update check compares, so a version of
+`0.2.1+build.9.2` reads as build 9 in the comparison carried inside a phone on build 9: it would have
+been offered to build 8 and withheld from the people the patch is for. The release is therefore
+`0.2.1+build.10` with the label "0.2.1 build 9 patch 2", and the walkthrough gate now compares
+`docs/getting-started.md` against the label the app announces rather than against a name derived from
+`versionName`. `docs/update-channels.md` records the rule.
+**Done when:** the app announces "0.2.1 build 9 patch 2", a phone on build 9 is offered the release,
+the tag is `v0.2.1+build.10`, and the walkthrough gate passes on the page that names the label.
+**Status:** done. `tests/test_walkthrough.py` covers the label being the thing compared: a page naming
+the label passes, a label that does not match the page fails, and the publish job passes the label to
+the gate. Not verified on a phone: that the About screen shows the label as written, which the string
+itself is the whole of.
 **Size:** S.
 
 ## Phase 1: make the tests a test suite

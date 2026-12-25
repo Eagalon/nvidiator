@@ -11,6 +11,40 @@ every push and in the publish job with the tag it is about to create, so a versi
 here, or a README section that has drifted from this file, fails the build and refuses the release.
 Write the entry in the commit that sets the version, before the tag.
 
+## [0.2.1+build.10] - 2026-12-25, 0.2.1 build 9 patch 2
+
+This is **build 9 patch 2**: the patch on build 9, and the name the app shows is "0.2.1 build 9
+patch 2". The build number in the version is 10 rather than 9.2 because the number is what a phone
+on build 9 compares against, using the comparison inside its own APK: `0.2.1+build.9.2` reads as
+build 9 there, so it would have been offered to build 8 and not to the people on build 9. Pre-release
+candidate on the 0.2.1 line, versionCode 85, debug-signed, published as a pre-release like every
+build of this app. An install on build 9 or build 8 is offered it through the app.
+
+### Added
+- Firefox pages are read: its links, images, landmarks and lists carry names the reader understands
+  now, a named section no longer hides the text inside it, and a status message is spoken when it
+  changes. This is serrebidev's work (#17).
+- With split tap turned on, the reader hands your fingers back to Android when the app in front is a
+  game or has gone quiet, and takes them again when it is back in charge. This is serrebidev's work
+  (#20), and it is the condition that was keeping split tap off by default.
+
+### Changed
+- Speech starts sooner after a swipe: the screen's items are listed while the finger is still
+  moving, and the focus requests follow the speech instead of coming before it.
+- Swipes, letter keys and say all go past the edge of the screen in a web page: a swipe there scrolls
+  the page and carries on, and a letter key that finds nothing on the screen asks the browser to
+  search the rest of the page. Say all scrolls on with no cap, so a page that keeps loading more
+  keeps it going until it is stopped; issue #21 is where that gets a stopping point.
+- Parts of a web page above or below the window are skipped rather than listed, because listing a
+  long article took seconds.
+- A pull request from a fork can be green. The build asked for the reporting key whether or not the
+  run had it, and GitHub does not give a fork's pull request this repository's secrets, so every
+  contributor's run was red for something that was not their change. The release path is stricter
+  than before: the publish job now refuses an APK built without the key.
+
+### Fixed
+- A touch, a swipe and a letter key in Chrome no longer stop at the bottom of the screen.
+
 ## [0.2.1+build.9] - 2026-12-25
 
 Pre-release candidate on the 0.2.1 line, versionCode 84, debug-signed, published as a pre-release

@@ -39,6 +39,8 @@ def checkTrue(label, got):
 check("a build reads as a build", c.versionLabel("0.2.1+build.6"), "0.2.1 build 6")
 check("a plain version is left alone", c.versionLabel("0.3.0"), "0.3.0")
 check("a channel marker is left alone", c.versionLabel("0.3.0-beta.2+build.7"), "0.3.0-beta.2 build 7")
+check("a build whose note names it is called by that name", c.versionLabel("0.2.1+build.10", "0.2.1 build 9 patch 2"), "0.2.1 build 9 patch 2")
+check("a withdrawn note is not a name", c.versionLabel("0.3.0", "withdrawn"), "0.3.0")
 check("a date reads as a date", c.dateLabel("2026-12-24"), "24 December 2026")
 check("a single-digit day loses its zero", c.dateLabel("2026-01-05"), "5 January 2026")
 

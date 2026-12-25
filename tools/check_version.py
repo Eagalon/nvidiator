@@ -33,9 +33,13 @@ def humanVersion(version):
 	return core + (" build " + m.group(1) if m else "")
 
 
-def checkWalkthrough(path, version):
-	"""The walkthrough has to name the build being released."""
-	want = humanVersion(version)
+def checkWalkthrough(path, version, label=None):
+	"""The walkthrough has to name the build being released.
+
+	It is compared with the label the app announces when there is one, not with a name derived from
+	versionName: a patch on a build is called "0.2.1 build 9 patch 2" while its versionName carries
+	the next build number, and the page has to name the build a person is told about."""
+	want = label or humanVersion(version)
 	try:
 		with open(path, encoding="utf-8") as handle:
 			text = handle.read()
@@ -46,7 +50,7 @@ def checkWalkthrough(path, version):
 	# near the top - so a stale headline fails even if the version turns up further down in a
 	# changelog mention.
 	flat = re.sub(r"\s+", " ", text)
-	found = re.search(r"\d+\.\d+\.\d+ build \d+", flat)
+	found = re.search(r"\d+\.\d+\.\d+ build \d+(?: patch \d+)?", flat)
 	says = found.group(0) if found else "no build at all"
 	if says == want:
 		return
@@ -81,7 +85,7 @@ def main():
 		fail("release tag %r is not v%s: the updater reads the channel from the tag, so a tag that is not the version would put a build on the wrong path." % (args.tag, args.version))
 
 	if args.walkthrough is not None:
-		checkWalkthrough(args.walkthrough, args.version)
+		checkWalkthrough(args.walkthrough, args.version, args.label)
 
 	print(channelOf(args.version))
 

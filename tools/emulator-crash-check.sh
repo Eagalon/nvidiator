@@ -22,8 +22,31 @@ DOOR=com.irondonkey.nvidiator.DebugTrampoline
 WHY="Deliberate crash from the debug door, for the crash report check"
 
 echo "Crashing the app on purpose through the debug door."
+# The update check runs before this one and leaves the app alive on its own screen, and a start
+# aimed at a package that is already running on top is delivered to the top activity instead of
+# the door: "intent has been delivered to currently running top-most instance". The door then
+# never runs, nothing crashes, and this check used to report that as a crash the app swallowed.
+# Stopping the package first makes the door a fresh launch every time.
+adb shell am force-stop "$PKG"
 adb logcat -c
 adb shell am start -W -n "$PKG/$DOOR" --es target crash --es why "'$WHY'"
+
+# The door says it is about to crash. Without that line there is no crash to look for, and the
+# two failures must not be reported as one: "the door never ran" is a broken harness, "the app
+# survived" is a broken app.
+i=0
+while [ "$i" -lt 15 ]; do
+	if adb logcat -d -s NvidiatorTrampoline | grep -q "crashing on purpose"; then
+		break
+	fi
+	i=$((i + 1))
+	sleep 1
+done
+if ! adb logcat -d -s NvidiatorTrampoline | grep -q "crashing on purpose"; then
+	echo "::error::the door never ran, so nothing was crashed. What the app logged:"
+	adb logcat -d | grep -i "trampoline\|top-most\|Activity not started" | tail -20 | sed 's/^/  /'
+	exit 1
+fi
 
 i=0
 while [ "$i" -lt 30 ]; do

@@ -165,7 +165,13 @@ public final class Prefs {
     public static boolean liftToType(Context c) { return b(c, LIFT_TO_TYPE, true); }
     public static boolean reportDynamic(Context c) { return b(c, REPORT_DYNAMIC, true); }
     public static boolean autoScroll(Context c) { return b(c, AUTO_SCROLL, true); }
-    public static boolean splitTap(Context c) { return b(c, SPLIT_TAP, true); }
+    /** Off in build 9, and the switch is the point: the finger path is gated on this setting, on
+     *  shutdown and on another reader, but not on game-quiet or sleep mode, so a single-finger tap
+     *  in an app Nvidiator has stepped back from may not reach the app. A person who cannot
+     *  navigate cannot reach the setting to turn it off again, so it is something they choose to
+     *  try rather than something done to them. Turning the default on is a decision for a release
+     *  once it has been on a few phones. */
+    public static boolean splitTap(Context c) { return b(c, SPLIT_TAP, false); }
     public static boolean tapInterrupt(Context c) { return b(c, TAP_INTERRUPT, true); }
     public static boolean sayCap(Context c) { return b(c, SAY_CAP, false); }
     public static boolean beepCaps(Context c) { return b(c, BEEP_CAPS, false); }

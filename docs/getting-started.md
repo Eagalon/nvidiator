@@ -338,6 +338,16 @@ When it goes through you get "Filed as NVIDIATOR-16. Quote that reference if you
 that reference: it is what the project tracks your report under. If it cannot be filed, the screen
 says so and you can try again.
 
+### Split tap
+
+On Android 13 and newer there is a **Split tap** switch in Settings, Touch interaction, and it is
+**off** in this build. Turned on, the reader takes your fingers from Android itself and works out
+every gesture from them, which is what makes split tap work: keep one finger resting on an item and
+tap once or twice with another to press it, again and again, without lifting the first. Android's own
+second-finger tap only works when both fingers are almost in the same place. It is off because it is
+new and has not been on many phones yet; if touch starts doing the wrong thing after you turn it on,
+turn it off again and tell us.
+
 ## Notifications
 
 Settings, Speech, **Announce notifications** puts every notification the phone receives through the

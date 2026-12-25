@@ -47,10 +47,10 @@ Keep your regular screen reader installed. Test Nvidiator alongside it. Report w
 <!-- CHANGELOG:START - generated from CHANGELOG.md by tools/changelog.py --write; do not edit by hand -->
 
 ### 0.2.1 build 9 - 25 December 2026
+- Split tap: keep one finger resting on an item and tap once or twice with another to press it, again and again, without lifting the first finger.
 - A notification says which app it came from before it reads it - "Telegram: Sam: are you free later" - on the lock screen and in the shade alike, because both arrive the same way.
 - My reports: every report this phone has filed, newest first, each with its status and how many replies, and a box to add a reply while the ticket is open.
-- The accessibility service now declares `android:canPerformGestures`.
-- 5 more changes are in CHANGELOG.md.
+- 7 more changes are in CHANGELOG.md.
 
 ### 0.2.1 build 8 - 24 December 2026
 - The main screen speaks for itself while the reader is off.

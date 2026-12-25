@@ -21,6 +21,13 @@ follow pre-releases, so it decides who can update, and that is his decision ever
 published as a normal release on the reasoning that it would then reach the people on build 7. It
 did, and it was still wrong: it changed the channel without his word.
 
+## Open pull requests are counted from the API
+
+Enumerate open pull requests by number, from the API, never from a rendered page. A rendered
+`pulls?q=is:pr+is:open` page showed one open pull request while the API showed three on the morning
+of 25 December 2026, and two real pull requests were missed and reported as absent because of it.
+State which source a list came from.
+
 ## No credentials are added to the owner's account
 
 An agent does not add credentials to the owner's account - no deploy key, no SSH key, no token, no

@@ -18,6 +18,12 @@ like every build of this app. An install on build 8 is offered it through the ap
 build 7 or earlier follows the stable path and is not.
 
 ### Added
+- Split tap: keep one finger resting on an item and tap once or twice with another to press it,
+  again and again, without lifting the first finger. Android's own second-finger tap only works when
+  both fingers are almost in the same place. **Off by default in this build** - Settings, Touch
+  interaction, Split tap - because the finger path is not yet gated on game-quiet or sleep mode, and
+  a person who cannot navigate cannot reach the setting to turn it off. Turning it on is what needs
+  trying on a phone.
 - A notification says which app it came from before it reads it - "Telegram: Sam: are you free
   later" - on the lock screen and in the shade alike, because both arrive the same way. With
   Android set to hide sensitive notification content the announcement becomes the app name alone,
@@ -39,6 +45,9 @@ build 7 or earlier follows the stable path and is not.
   registers onto the same tickets.
 
 ### Fixed
+- A button with no name of its own is now named from its id: Plex's "Can't Reach Server" screen could
+  not be left because its Retry and Close buttons hide their text, and a button with no name was
+  skipped by swipes and by touch. Reported by serrebidev.
 - The TalkBack switch turned off the first service whose name contained "talkback", which on a
   phone with Google's suite is Select to Speak, and touch stayed dead after TalkBack went off. This
   is serrebidev's work (#17), with two review fixes on top.

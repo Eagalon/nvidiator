@@ -58,6 +58,13 @@ trap 'kill $FEED_PID 2>/dev/null || true' EXIT
 sleep 2
 echo "Feed serving $FEED_DIR on port $PORT, update APK is $SIZE bytes."
 
+# Start from a closed app. The check before this one leaves its screen open - the report screen stays
+# up when nothing is filed - and `am start` then delivers the intent to the running top activity
+# instead of creating the debug door, so the screen under test never opens at all. That is not a
+# theory: it is what the first run after the filing gate was fixed did, to both of the checks that
+# run after the install check.
+adb shell am force-stop com.irondonkey.nvidiator.sidebyside
+
 adb logcat -c
 # Through the debug trampoline: UpdateActivity is unexported on purpose.
 adb shell am start -W -n \

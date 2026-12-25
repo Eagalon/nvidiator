@@ -32,6 +32,13 @@ textNow() {
 		| sed 's/&#10;/\n/g' | grep -v '^$' || true
 }
 
+# Start from a closed app. The check before this one leaves its screen open - the report screen stays
+# up when nothing is filed - and `am start` then delivers the intent to the running top activity
+# instead of creating the debug door, so the screen under test never opens at all. That is not a
+# theory: it is what the first run after the filing gate was fixed did, to both of the checks that
+# run after the install check.
+adb shell am force-stop com.irondonkey.nvidiator.sidebyside
+
 adb logcat -c
 adb shell am start -W -n "$PKG/com.irondonkey.nvidiator.DebugTrampoline" --es target about
 sleep 4

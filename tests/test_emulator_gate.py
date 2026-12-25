@@ -94,6 +94,15 @@ checkTrue("the check compares the installed versionCode with the build",
 checkTrue("and fails when they differ",
 	"every check below would be testing the wrong app" in script)
 
+# --- the checks after the install check start from a closed app ----------------------------------
+
+# The report screen stays open when nothing is filed, and `am start` then delivers the intent to it
+# instead of creating the debug door, so the update and About checks silently test nothing. Each of
+# them has to close the app first.
+for name in ("emulator-update-check.sh", "emulator-about-check.sh"):
+	text = open(os.path.join(ROOT, "tools", name), encoding="utf-8").read()
+	checkTrue("%s closes the app before starting a screen" % name, "am force-stop" in text)
+
 print("")
 print("%d failed" % fails)
 sys.exit(1 if fails else 0)

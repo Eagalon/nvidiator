@@ -6,6 +6,8 @@ This is not an official NVDA project, and it is not a finished screen reader you
 
 Just installed it? **[docs/getting-started.md](docs/getting-started.md)** is a walkthrough for a first-time user: what you land on, what each screen says, every gesture and key, and what to do when something goes wrong.
 
+Building it yourself? **[docs/BUILD.md](docs/BUILD.md)** takes a clean machine to a debug build on a phone: what to install and at which versions, the exact commands, how to run the tests, and why a build from your machine will be debug-signed.
+
 ## How it began
 
 Nvidiator started with Faiz, who built the first version of an NVDA port for Android with AI assistance from Sesame. That first version, shared with the group as the 7.4 source on 21 December 2026, was already surprisingly far along for something put together that way. Roughly half of the add-ons tried at the time worked. Synthesizer add-ons did not, which is probably the least surprising result in the whole project so far.

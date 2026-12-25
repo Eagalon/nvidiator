@@ -1,140 +1,212 @@
-# Building, testing and installing Nvidiator
+# Building Nvidiator from source
 
-These are the fork's build and install notes, moved out of the README when the project's own README
-took its place. The README is the story of the project; this is the part you need when you are
-building it or putting it on a phone.
+This page is for someone who wants to build the app rather than install a release: a contributor,
+a tester with a phone and a laptop, or anyone who wants to see a change run before trusting it. It
+goes from a clean machine to a debug build installed on a phone, and it says what the checks are and
+why they exist.
 
-## Installing beside the original Nvidiator
+You do not need any secret, account or key to build and test. Everything below works from a plain
+clone. The signing keys and the reporting key belong to the project owner and are not in the
+repository; what that means for you is in the last two sections, and it does not stop you building
+anything.
 
-This build installs as `com.irondonkey.nvidiator.sidebyside`, so it can sit on the same phone as the
-original author's build, which uses `com.irondonkey.nvidiator`.
+## What you need installed
 
-**If you already have the earlier 0.2.1 pre-release installed, uninstall it first.** That build used
-`com.irondonkey.nvidiator`, and Android treats a different package name as a different app: this
-build will not install over it, and the old one keeps its data. Nothing carries across either way,
-so your settings, add-ons, the NVDA folder and the extracted Python files start fresh here. The
-reason for the rename is the other half of it: both builds can now be installed at once.
+- A JDK, version 21. CI uses Temurin 21; the app's own source and target level is Java 11, so a
+  newer JDK works as long as Gradle accepts it.
+- The Android SDK, with the platform the app compiles against (`compileSdk` 36), a recent
+  build-tools, the platform tools for `adb`, and the emulator if you want to run the device checks.
+- The Android NDK, version 27.2.12479018. The two native libraries below are cross-compiled with it,
+  and CI installs exactly that version.
+- cmake 3.22.1, which CI installs beside the NDK. The app has no native build of its own yet; this
+  is what the Android Gradle plugin wants on the machine.
+- Python 3.13. The app embeds Python through Chaquopy, which targets 3.13 here and needs a build
+  interpreter of the same version. If it cannot find one, name yours in `local.properties` as
+  `python.build=/usr/bin/python3.13`.
+- `git`, and a phone on Android 7.0 (API 24) or newer, or an emulator.
 
-To give this build the permission for the one-step TalkBack switch, use its own package name, which
-the app prints in Settings, Add-ons:
+Gradle comes with the repository through the wrapper, so `./gradlew` is all you need; do not install
+a Gradle of your own.
+
+## Get the code
+
+```
+git clone https://github.com/Eagalon/nvidiator
+cd nvidiator
+git checkout dev
+```
+
+Work on `dev`, and target it with pull requests. That is the branch CI builds, and it is where the
+work is.
+
+Point Gradle at your SDK if it does not find it by itself: either open the project once in Android
+Studio, which writes `local.properties`, or write `sdk.dir=/path/to/Android/Sdk` in it. That file is
+not committed.
+
+## Two things are built, not committed
+
+The repository carries no binaries. The speech engine, the braille library and their data files are
+rebuilt from pinned upstream tags, so the tree never holds a `.so` or a data file that cannot be
+regenerated from the source it came from. Until you build them, the app compiles but has no voice
+and no braille, so build both first.
+
+```
+export ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/27.2.12479018
+sh tools/build_espeak_android.sh
+sh tools/build_liblouis_android.sh
+```
+
+The first writes `src/main/jniLibs/arm64-v8a/libespeak-ng.so`, the same for `x86_64`, and
+`src/main/assets/espeak-ng-data.zip` with the compiled voice data. The second writes `liblouis.so`
+for both ABIs and `src/main/assets/liblouis-tables.zip`. Each script explains at the top what it
+builds and why, including why the voice data comes from a host build: eSpeak compiles its own data
+by running its own binary, and an Android binary does not run on the machine doing the building.
+
+CI passes `-PrequireEspeak` and `-PrequireBraille` to Gradle, which turns a missing piece into a
+readable build failure instead of an APK that installs and then cannot speak. Use the same flags if
+you want the same guarantee:
+
+```
+./gradlew assembleDebug -PrequireEspeak -PrequireBraille
+```
+
+Without them the build succeeds with whatever is present, which is useful when you are working on
+something that has nothing to do with speech.
+
+## Build and install it
+
+```
+./gradlew assembleDebug
+adb install -r "$(find app/build/outputs -name '*arm64-v8a-debug.apk' | head -1)"
+```
+
+That builds one APK per ABI plus a universal one. The package is `com.irondonkey.nvidiator.sidebyside`,
+which is deliberate: it installs beside the original author's Nvidiator instead of replacing it, so
+you can keep a working screen reader on the phone while you test this one.
+
+If your phone is on arm64, install the arm64 APK as above; for an x86_64 emulator, use the
+`x86_64-debug.apk` one instead. The build is debug-signed with a key Android's build tools generate on
+your machine, which is normal for a debug build and is the reason a build from your machine will not
+install over a release build from the project's own keys.
+
+To give this build the permission for the one-step TalkBack switch, use its package name, which the
+app also prints in Settings, Add-ons:
 
 ```
 adb shell pm grant com.irondonkey.nvidiator.sidebyside android.permission.WRITE_SECURE_SETTINGS
 ```
 
-## Building it
+## Run the tests
 
-You need a JDK, the Android SDK with NDK r27c and cmake 3.22.1, and an Android NDK toolchain for the
-eSpeak build.
+Two sets, and both are quick.
 
-1. Build eSpeak NG for the two ABIs. The libraries and voice data are not in the repo:
+```
+sh tests/java/run.sh
+```
 
-   ```
-   ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/27.2.12479018 sh tools/build_espeak_android.sh
-   ```
+That runs the Java decision tests: the small classes that decide which update a build is offered, and
+which channel it belongs to. They need nothing but a JVM, and they are the tests to run when you
+change any rule about versions or updates.
 
-   This writes `src/main/jniLibs/arm64-v8a/libespeak-ng.so`, `src/main/jniLibs/x86_64/libespeak-ng.so`
-   and `src/main/assets/espeak-ng-data.zip`. Without them the APK builds but has no built-in voice,
-   so CI passes `-PrequireEspeak` to make a missing piece a hard failure.
+The Python tests are the same list CI runs, and they need the two native builds above:
 
-2. Build the APKs:
+```
+for t in test_about test_addon_api_version test_addon_library test_addons test_braille_louis test_bridge \
+         test_changelog test_console test_displaystring test_emulator_gate test_espeak_files test_exit_codes \
+         test_announcement test_apk_certificate test_fork_pull_requests test_gestures test_patch \
+         test_health test_inbox_gate test_keystores test_menu test_notifications test_own_strings test_package_name \
+         test_publish_version test_python_archives test_settings_panel \
+         test_report test_reports test_store test_ticket_client test_update test_v26_speech test_walkthrough test_wx; do
+  echo "== $t"
+  python3 "tests/$t.py" || exit 1
+done
+```
 
-   ```
-   ./gradlew assembleDebug          # debug-signed, one APK per ABI plus a universal one
-   ./gradlew assembleRelease        # release-signed, needs NVDA_KEYSTORE_FILE and friends
-   ```
+Other files in `tests/` exist and are not in that list: they need fixture add-on bundles and an
+NVDA source tree from a build machine, so they are not part of a plain clone's run. A test that fails
+for a missing fixture says which file it wanted.
 
-3. Run the tests. The Java decision tests need only a JVM; the Python tests CI runs are the
-   ones listed in `.github/workflows/android.yml`, because the rest of `tests/` needs fixture
-   bundles from a build machine:
+## The debug door, and the device checks
 
-   ```
-   sh tests/java/run.sh
-   for t in test_addon_library test_addons test_bridge test_console test_displaystring \
-            test_gestures test_health test_inbox_gate test_menu test_package_name \
-            test_store test_v26_speech test_wx; do
-     python3 "tests/$t.py" || exit 1
-   done
-   ```
+Most of the app's screens are `android:exported="false"`, on purpose: nothing outside the app should
+be able to open the report screen and make it send something. That makes a device test awkward, since
+a test drives the app from the shell. The answer is a door that exists only in the debug variant:
+`src/debug/java/com/irondonkey/nvidiator/DebugTrampoline.java`. It forwards the extras it was given
+and finishes at once.
 
-The reporting key is not in the tree either: `NVDA_INGEST_KEY` in the environment, or `ingest.key`
-in `local.properties`, and a build without it still works but cannot file a bug report. CI requires
-it for this repository's own runs and passes `-PrequireIngest`; a pull request from a fork has no
-secret to pass, so it builds without the key and everything else still runs. See
-[CONTRIBUTING.md](../CONTRIBUTING.md).
+```
+adb shell am start -n com.irondonkey.nvidiator.sidebyside/com.irondonkey.nvidiator.DebugTrampoline \
+  --es target about     # opens Help, About
+  --es target update    # opens Check for updates
+  --es target core      # starts the Python core and nothing else
+  (no target)           # opens Report a bug, and with --ez autosend true sends it
+```
 
-CI does all of this on every push to `dev` and on every pull request, and uploads the APKs as an
-artifact. Publishing is manual only, by `workflow_dispatch` with the publish box ticked; the tag is
-the version, and the release is flagged pre-release unless the tag names the stable channel. See
-[docs/update-channels.md](update-channels.md).
+Starting the app does not start Python. On a phone the accessibility service does that when the
+reader is turned on, and the screens that need it start it themselves, so a test that needs the core
+has to ask for it, which is what `target core` is for.
 
-## Signing a release
+The release build has none of this: `tools/check-manifests.sh` checks that the door and the report
+screen's autosend extra are absent from the release manifest, and CI prints both manifests so the
+rule is visible rather than assumed.
 
-Each channel has its own APK signing key. A key is an app's identity to Android: a build signed with
-another channel's key cannot install over it, so a dev build cannot land on a stable install and a
-stable build cannot overwrite a dev one. The cost is the same fact seen from the other side, and it
-is real: **moving between channels is an uninstall and a fresh install**, never an in-app update.
+Four scripts use that door, and CI runs them on an emulator for every build:
 
-Until the four keys exist, every build is debug-signed with a key Android's build tools make fresh on
-the machine that builds it. That is why an update by patch cannot work yet: a patch rebuilds the APK
-the phone has installed, and that APK has to be replaced by a build signed with the same key.
+- `tools/emulator-install-check.sh` installs the debug APK, files one real report through the app,
+  and prints the ticket reference it got back. It proves the app installs and that a report reaches
+  the tracker from inside an installed build, not from a test of the client module alone.
+- `tools/emulator-about-check.sh` opens Help, About, keeps screenshots of it and prints its text in
+  order. It proves what the screen shows on a real Android, as pictures a person can look at.
+- `tools/emulator-update-check.sh` runs a small HTTP server on the machine running the emulator,
+  serving a GitHub-shaped release list with a newer build on the same channel, and starts the app
+  with that feed. It proves the app asks, decides the build is an update, and downloads it.
+- `tools/emulator-warm-up.sh` leaves the app closed and then running with its core up, because a
+  check that drives a screen needs the app in a known state first: a screen left open swallows the
+  next intent instead of opening the door.
 
-### Making the four keys
+To run them yourself, start your emulator, build a debug APK, and run them in that order. They take
+the package name from the tree and need `adb` on the path.
 
-One command, no prompts, no passwords typed anywhere:
+## Release builds, and why yours will be debug-signed
+
+`./gradlew assembleRelease` builds the release variant, but signing it needs four values that are
+not in the repository and will not be: `NVDA_KEYSTORE_FILE`, `NVDA_KEYSTORE_PASSWORD`,
+`NVDA_KEY_ALIAS` and `NVDA_KEY_PASSWORD`. Each update channel has its own key, and those keys are the
+project's identity on that channel. Without them a release build is unsigned and cannot be installed,
+so the honest thing to do is build the debug variant and expect a debug signature. That is not a
+limitation of your setup; it is how the project keeps its keys.
+
+CI does the same thing: with no keystore secret it builds a debug APK, names it plainly, and the
+publish job refuses to publish anything debug-signed. A build from a fork's pull request is in that
+position by design, because GitHub does not give a fork's workflow this repository's secrets.
+
+The keys themselves are made by one command that writes four keystores and the sixteen values the
+repository secrets take, prints no password, and refuses to run twice because a new key is a new
+identity:
 
 ```
 python3 tools/make_keystores.py --out ~/nvidiator-keys
 ```
 
-It writes `nvidiator-stable.jks`, `nvidiator-rc.jks`, `nvidiator-beta.jks` and `nvidiator-dev.jks`,
-each a PKCS#12 keystore with its own alias (`nvidiator-stable` and so on), its own 32-character
-password, and a 4096-bit RSA key valid for 10000 days. Beside them it writes `secrets.env`, which
-holds the sixteen values the repository secrets take, and `BACKUP.txt`, which says what to keep. It
-prints no password and no base64 blob, and it checks that no two channels share an alias, a password
-or a certificate.
+That is the owner's job, not a contributor's, and the keystores have to be backed up offline: lose
+one and no future build can update that channel's installs, because Android only replaces an app with
+one signed by the same key. The full picture, including what moving between channels costs, is in
+[docs/update-channels.md](update-channels.md).
 
-It refuses to run a second time. A new key would be a new identity, and every install on that channel
-would have to be uninstalled; if that is really what you want, delete the directory first and accept
-that cost.
+## The reporting key
 
-### What has to be backed up, and where
-
-The four `.jks` files and `secrets.env`, offline, in a password manager or vault, with a second copy
-somewhere else. They are each channel's identity. Lose a keystore or its password and no future build
-can ever update that channel's installs, because Android only replaces an app with one signed by the
-same key; the recovery is a new key and everyone on that channel uninstalling and installing again.
-Anyone who has a keystore and its password can sign a build that installs over it, so they are
-secrets in the ordinary sense.
-
-### Putting them into the repository
-
-```
-python3 tools/make_keystores.py --out ~/nvidiator-keys --set-secrets --repo Eagalon/nvidiator
-```
-
-That reads `secrets.env` and sets, for each channel, `ANDROID_KEYSTORE_BASE64_<CHANNEL>`,
-`ANDROID_KEYSTORE_PASSWORD_<CHANNEL>`, `ANDROID_KEY_ALIAS_<CHANNEL>` and
-`ANDROID_KEY_PASSWORD_<CHANNEL>`, without printing any of them. It makes no new key, so it is safe to
-run again on the same directory.
-
-A channel with its own key never falls back to another channel's, because that would be the very
-install the keys exist to prevent. The unsuffixed `ANDROID_KEYSTORE_BASE64` and its companions are
-used only while a channel has none of its own; they are what a single-key repository had before the
-split.
-
-Nothing else is needed. `build.gradle` reads `NVDA_KEYSTORE_FILE` and the three values, the workflow
-writes the keystore from the secret, and the publish job stops refusing a debug-signed APK. The next
-build on that channel is release-signed.
-
-Every install made before that change has to be uninstalled once more, because Android will not
-replace an app signed by another key. After that, updates install over the previous build within a
-channel, and patches can be used.
+A build without `NVDA_INGEST_KEY` still installs, speaks and updates; it cannot file a bug report.
+Put it in the environment, or as `ingest.key` in `local.properties`, if you have it. CI requires it
+for this repository's own runs through `-PrequireIngest`, and does not ask for it on a fork's pull
+request, so everything that does not need the key still runs there. See
+[CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## Where the documentation is
 
-- `docs/production-plan.md` is the record: what is planned, what is done, and what "done" means for
-  each step.
+- `docs/getting-started.md` is the walkthrough for a person using the app, not building it.
+- `docs/update-channels.md` is how channels, versions and update paths work.
+- `docs/patch-updates.md` is how an update arrives as a patch instead of a whole APK.
+- `docs/production-plan.md` is the record: what is planned, what is done, and what "done" means.
 - `docs/analysis.md` is the audit this fork started from.
 - `docs/nvidiator-75-comparison.md` is the comparison with the original author's 7.5 source.
 - `docs/fork-study.md` is the study of TalkBack and its forks.

@@ -81,5 +81,15 @@ check("and not the old upstream address", "m83384682-coder" in strings, False)
 check("the changelog waits for an update, not a first install",
       "if (previous.isEmpty() || previous.equals(current)) return;" in main, True)
 
+# --- a check box says its state once -------------------------------------------------------------
+# Every toggle on the Settings screen used to put its state into its own description as well
+# ("Play sounds, checked"), and the check box's state is what speaks it: the reader said "Play
+# sounds, checked, check box, checked", and TalkBack reads the description and then the state in the
+# same order. The description is the label alone; the state comes from the widget.
+check("the settings check box describes its label, not its state",
+      "cb.setContentDescription(label);" in settings, True)
+check("no state word is written into a description",
+      '", checked"' in settings or '", not checked"' in settings, False)
+
 print("%d failed" % fails)
 sys.exit(1 if fails else 0)

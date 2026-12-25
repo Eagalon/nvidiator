@@ -118,9 +118,14 @@ public class SettingsActivity extends Activity {
                 names.add((dn.isEmpty() ? code : Character.toUpperCase(dn.charAt(0)) + dn.substring(1)) + ", " + code);
             }
         } catch (Exception ignored) {}
-        spinner(col, t("language"), names, codes.indexOf(prefs.getString(Prefs.LANGUAGE, "")), i -> {
+        // A list that came back empty must not cost anybody their language: the saved code is put
+        // into the list and shown, and the spinner's own initial callback is not a choice.
+        String savedLang = prefs.getString(Prefs.LANGUAGE, "");
+        int langRow = SpinnerChoice.indexOfOrAdd(codes, names, savedLang,
+                savedLang.isEmpty() ? getString(R.string.user_default_language) : savedLang);
+        spinner(col, t("language"), names, langRow, i -> {
             String code = codes.get(i);
-            if (code.equals(prefs.getString(Prefs.LANGUAGE, ""))) return;
+            if (!SpinnerChoice.isChange(code, prefs.getString(Prefs.LANGUAGE, ""))) return;
             prefs.edit().putString(Prefs.LANGUAGE, code).apply();
             NvidiatorService s = NvidiatorService.get();
             if (s != null) s.setLanguage(code);
@@ -508,18 +513,20 @@ public class SettingsActivity extends Activity {
                 }
             } catch (Exception ignored) {
             }
+            // Same rule as the language: a synthesizer list that failed or came back empty shows
+            // what is saved instead of falling back to row 0, which the callback would then save.
             String savedSynth = prefs.getString(Prefs.SYNTH, "");
-            int cur;
-            if (!savedSynth.isEmpty()) {
-                cur = Math.max(0, pkgs.indexOf("addon:" + savedSynth));
-            } else {
-                cur = Math.max(0, pkgs.indexOf(prefs.getString(Prefs.ENGINE, "")));
-            }
+            String savedSynthValue = savedSynth.isEmpty()
+                    ? prefs.getString(Prefs.ENGINE, "") : "addon:" + savedSynth;
+            String savedSynthLabel = savedSynth.isEmpty()
+                    ? (savedSynthValue.isEmpty() ? getString(R.string.phone_default_engine) : savedSynthValue)
+                    : savedSynth + " (" + getString(R.string.addon_word) + ")";
+            int cur = SpinnerChoice.indexOfOrAdd(pkgs, labels, savedSynthValue, savedSynthLabel);
             bindSpinner(sp, labels, cur, i -> {
                 String val = pkgs.get(i);
                 if (val.startsWith("addon:")) {
                     String name = val.substring(6);
-                    if (name.equals(prefs.getString(Prefs.SYNTH, ""))) return;
+                    if (!SpinnerChoice.isChange(name, prefs.getString(Prefs.SYNTH, ""))) return;
                     prefs.edit().putString(Prefs.SYNTH, name).putString("voice", "").apply();
                     // Select synthesizer FIRST on background thread, then refresh voices without clobbering synthActive.
                     new Thread(() -> {
@@ -533,7 +540,7 @@ public class SettingsActivity extends Activity {
                 }
                 boolean wasAddon = !prefs.getString(Prefs.SYNTH, "").isEmpty();
                 prefs.edit().putString(Prefs.SYNTH, "").apply();
-                if (!wasAddon && val.equals(prefs.getString(Prefs.ENGINE, ""))) return;
+                if (!wasAddon && !SpinnerChoice.isChange(val, prefs.getString(Prefs.ENGINE, ""))) return;
                 if (!val.equals(prefs.getString(Prefs.ENGINE, ""))) {
                     prefs.edit().putString(Prefs.ENGINE, val).apply();
                 }
@@ -584,10 +591,11 @@ public class SettingsActivity extends Activity {
                             if (!id.isEmpty()) { ids.add(id); labels.add(nm); }
                         }
                     } catch (Exception ignored) { }
-                    int cur = Math.max(0, ids.indexOf(savedVoice));
+                    int cur = SpinnerChoice.indexOfOrAdd(ids, labels, savedVoice,
+                            savedVoice.isEmpty() ? "Default" : savedVoice);
                     bindSpinner(voiceSpinner, labels, cur, i -> {
                         String v = ids.get(i);
-                        if (v.equals(prefs.getString("voice", ""))) return;
+                        if (!SpinnerChoice.isChange(v, prefs.getString("voice", ""))) return;
                         prefs.edit().putString("voice", v).apply();
                         changed();
                     });
@@ -629,10 +637,11 @@ public class SettingsActivity extends Activity {
                 }
             } catch (Throwable ignored) { }
             if (holder[0] != null) try { holder[0].shutdown(); } catch (Throwable ignored) {}
-            int cur = Math.max(0, ids.indexOf(savedVoice));
+            int cur = SpinnerChoice.indexOfOrAdd(ids, labels, savedVoice,
+                    savedVoice.isEmpty() ? "Default" : savedVoice);
             bindSpinner(voiceSpinner, labels, cur, i -> {
                 String v = ids.get(i);
-                if (v.equals(prefs.getString("voice", ""))) return;
+                if (!SpinnerChoice.isChange(v, prefs.getString("voice", ""))) return;
                 prefs.edit().putString("voice", v).apply();
                 changed();
             });

@@ -15,6 +15,7 @@ The dialog is exercised without its wx plumbing: the object is made with __new__
 because what is under test is the order and the failure behaviour, not the widgets.
 """
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -84,6 +85,26 @@ check("a postSave failure still counts as saved", dialog(p)._savePanel(), True)
 
 # The write to disk is part of the save, not a separate later step.
 check("saving the panel writes the configuration", callable(settingsDialogs._saveConfigNow), True)
+
+# --- a spinner must never save a value nobody chose ---------------------------------------------
+# The bug: the language list came back empty because the Python core was slow, the saved language
+# was not in it, the spinner fell back to row 0, and its own selection callback wrote "" as the
+# language and saved it. The person's language was gone and nothing said so. The rule lives in
+# SpinnerChoice and is tested on the JVM; this checks that the screen calls it, because a rule the
+# screen does not use is a rule that does not exist.
+SETTINGS = os.path.join(HERE, "..", "src", "main", "java", "com", "irondonkey", "nvidiator",
+	"SettingsActivity.java")
+with open(SETTINGS, encoding="utf-8") as handle:
+	screen = handle.read()
+for lookup in ("codes.indexOf", "pkgs.indexOf", "ids.indexOf"):
+	check("no saved value is clamped to row 0 when the list lacks it: " + lookup,
+		re.search(r"Math\.max\(\s*0\s*,\s*" + re.escape(lookup), screen) is None, True)
+check("the language spinner shows a saved value the list does not hold",
+	"SpinnerChoice.indexOfOrAdd(codes" in screen, True)
+check("the synthesizer spinner does too", "SpinnerChoice.indexOfOrAdd(pkgs" in screen, True)
+check("and both voice spinners", screen.count("SpinnerChoice.indexOfOrAdd(ids") == 2, True)
+check("a handler ignores the selection it made itself",
+	screen.count("SpinnerChoice.isChange(") >= 2, True)
 
 print("%d failed" % fails)
 sys.exit(1 if fails else 0)

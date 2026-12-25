@@ -1065,5 +1065,34 @@ public class DecisionTests {
 				UpdateAnswer.saysCurrent(UpdateAnswer.state(true, true, false, true)), false);
 		check("and it is not a try-again case",
 				UpdateAnswer.tryAgainLater(UpdateAnswer.state(true, true, false, true)), false);
+
+		// --- a spinner must never save a value nobody chose ---------------------------------------
+		// The bug this is for: the language list came back empty because the Python core was slow,
+		// the saved language was not in it, the spinner fell back to row 0, and its own callback
+		// wrote "" as the language and saved it. The person's language was gone and nothing said so.
+		java.util.List<String> values = new java.util.ArrayList<>(java.util.Arrays.asList("", "en_US"));
+		java.util.List<String> labels = new java.util.ArrayList<>(java.util.Arrays.asList("Default", "English"));
+		check("a saved value the list has keeps its row",
+				SpinnerChoice.indexOfOrAdd(values, labels, "en_US", "en_US"), 1);
+		check("and nothing is added to the list", values.size(), 2);
+		check("a saved value the list does not have is shown, not replaced by row 0",
+				SpinnerChoice.indexOfOrAdd(values, labels, "fr_FR", "fr_FR"), 1);
+		check("and the row is the saved value", values.get(1), "fr_FR");
+		check("and it is labelled as such", labels.get(1), "fr_FR");
+		check("with the default row still first", values.get(0), "");
+		check("so the spinner's own initial callback is not a choice",
+				SpinnerChoice.isChange(values.get(1), "fr_FR"), false);
+		check("while picking another value is",
+				SpinnerChoice.isChange("en_US", "fr_FR"), true);
+		check("and picking the saved value again is not",
+				SpinnerChoice.isChange("fr_FR", "fr_FR"), false);
+		java.util.List<String> none = new java.util.ArrayList<>();
+		java.util.List<String> noLabels = new java.util.ArrayList<>();
+		check("an empty list gets the saved value as its only row",
+				SpinnerChoice.indexOfOrAdd(none, noLabels, "de_DE", "de_DE"), 0);
+		check("and that row is the saved value, not the default",
+				none.get(0), "de_DE");
+		check("so the callback that follows writes nothing",
+				SpinnerChoice.isChange(none.get(0), "de_DE"), false);
 	}
 }

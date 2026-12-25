@@ -254,6 +254,26 @@ the gate. Not verified on a phone: that the About screen shows the label as writ
 itself is the whole of.
 **Size:** S.
 
+### 0.18 Updates by patch, not a full download
+He asked whether an update could download only what changed, because 120 MB per update is a lot of
+data for people on limited plans. Measured first, on the real pair: build 9 to build 9 patch 2 has 300
+of 308 zip entries identical, 80 MB of the 120 MB untouched, and a patch of 12.2 MB, a tenth of the
+APK. The release step builds one patch per ABI and publishes it with a manifest; the app picks the
+patch whose base is the build installed, applies it to its own APK, and installs the result only after
+the length, the patch's sha256, the manifest's sha256 and the signing certificate all agree. Anything
+else is the full download.
+**Done when:** a phone on the previous build updates from a patch of about a tenth of the APK, and any
+doubt at all - no patch, another base, a damaged patch, a different signature - ends in the full
+download and never in an install.
+**Status:** done on `dev`. `tests/test_patch.py` builds a patch, applies it, and proves the refusals: a
+patch for another base, a damaged patch, a truncated patch, a rebuilt file that does not match the
+manifest, and the app answering "fall back" rather than raising for each. Measured on the real APKs:
+12,184,737 bytes for the arm64 pair, built in 6.4 s, applied in 0.3 s to a file whose sha256 is the
+published APK's. Not verified on a phone: the apply and the installer hand-off need a device, and the
+first patch cannot be used until releases share a signing key, because today every build is debug-
+signed with a fresh key and an update has to uninstall first.
+**Size:** M.
+
 ## Phase 1: make the tests a test suite
 
 Phase 0 makes the suite honest. This phase makes it capable, because speech correctness and reliability both need machinery that does not exist: a way to capture what the app says, a way to drive the Java half, and a way to run the whole thing in CI.

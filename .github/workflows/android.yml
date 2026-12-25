@@ -275,7 +275,7 @@ jobs:
         run: |
           for t in test_addon_api_version test_addon_library test_addons test_braille_louis test_bridge \
                    test_changelog test_console test_displaystring test_espeak_files test_exit_codes \
-                   test_fork_pull_requests test_gestures \
+                   test_fork_pull_requests test_gestures test_patch \
                    test_health test_inbox_gate test_menu test_notifications test_own_strings test_package_name test_settings_panel \
                    test_report test_reports test_store test_ticket_client test_update test_v26_speech test_walkthrough test_wx; do
             echo "== $t"
@@ -489,6 +489,25 @@ jobs:
             "${FLAGS[@]}" \
             "${NOTES_ARGS[@]}"
           echo "Published $TAG from $GITHUB_SHA on the $CHANNEL channel" >> "$GITHUB_STEP_SUMMARY"
+
+      # A patch for the next update, a few MB instead of the whole APK. It runs after the release
+      # exists, and it cannot fail the release: continue-on-error shows a red step without turning
+      # the job red, because a missing patch only means the app downloads the whole APK, which is
+      # what it did before patches existed. See docs/patch-updates.md.
+      - name: Build and publish update patches
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NVDA_PATCH_TOKEN: ${{ secrets.NVDA_PATCH_TOKEN }}
+        run: |
+          if [ -z "$NVDA_PATCH_TOKEN" ]; then
+            echo "::notice::No NVDA_PATCH_TOKEN secret, so no update patch is published for this release. The app falls back to the full APK download."
+            exit 0
+          fi
+          python3 tools/publish_patches.py --repo "$GITHUB_REPOSITORY" \
+            --gh-token "$GH_TOKEN" --patch-token "$NVDA_PATCH_TOKEN" \
+            --workdir "$RUNNER_TEMP/patches" \
+            --upload https://ttbot.cinovasoft.com/nvidiator-updates
 
   # Installs the built APK on an Android emulator and files a real report through the app, so
   # "it installs" and "a report reaches the tracker" are things this workflow proves rather than

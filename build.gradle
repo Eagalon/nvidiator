@@ -108,6 +108,10 @@ android {
         // Where the update check reads releases from: GitHub's API for this repository.
         buildConfigField "String", "RELEASES_API",
                 "\"${localProps.getProperty('releases.api', 'https://api.github.com/repos/Eagalon/nvidiator/releases?per_page=30')}\""
+        // Where the patch manifest lives: the release step publishes it beside the patches. A debug
+        // build can be pointed at a local one, the same way the release feed can.
+        buildConfigField "String", "PATCHES_API",
+                "\"${localProps.getProperty('patches.api', 'https://ttbot.cinovasoft.com/nvidiator-updates/manifest.json')}\""
     }
 
     packaging {

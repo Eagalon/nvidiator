@@ -8,6 +8,9 @@ package com.irondonkey.nvidiator;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.Signature;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -20,6 +23,7 @@ import android.widget.TextView;
 import org.json.JSONObject;
 
 import java.io.File;
+import java.util.Arrays;
 
 public class UpdateActivity extends Activity {
     private static final String TAG = "NvidiatorUpdate";
@@ -29,6 +33,8 @@ public class UpdateActivity extends Activity {
     private JSONObject found;
     /** Where the check reads releases from. A debug build can be pointed elsewhere for a test. */
     private String feed = BuildConfig.RELEASES_API;
+    /** Where the patch manifest lives. Pointed elsewhere in a debug build, like the feed. */
+    private String patches = BuildConfig.PATCHES_API;
     /** Debug only: check and download without a tap, so an emulator run can prove the path. */
     private boolean auto = false;
 
@@ -51,6 +57,8 @@ public class UpdateActivity extends Activity {
         if (BuildConfig.DEBUG) {
             String f = getIntent().getStringExtra("feed");
             if (f != null && !f.isEmpty()) feed = f;
+            String p = getIntent().getStringExtra("patches");
+            if (p != null && !p.isEmpty()) patches = p;
             auto = getIntent().getBooleanExtra("autoupdate", false);
             if (feed.startsWith("http://")) PyNet.call("nvidiator.updateClient", "allowInsecure");
         }
@@ -119,11 +127,92 @@ public class UpdateActivity extends Activity {
         }
         installButton.setEnabled(false);
         status.setText(getString(R.string.update_downloading));
+        final String version = found.optString("version", "");
         new Thread(() -> {
+            // A patch first: it is a few MB instead of the whole APK. If anything about it is in
+            // doubt - no patch for this build, a checksum that does not match, a signature that is
+            // not this app's - this returns null and the full download happens as it always has.
+            String patched = tryPatch(version);
+            if (patched != null) {
+                runOnUiThread(() -> downloaded(patchedAnswer(patched)));
+                return;
+            }
             String answer = PyNet.call("nvidiator.updateClient", "downloadJson",
                     url, ApkProvider.dir(this).getAbsolutePath(), name);
             runOnUiThread(() -> downloaded(answer));
         }).start();
+    }
+
+    /** The new APK rebuilt from this install, or null to download the whole thing instead. */
+    private String tryPatch(String version) {
+        try {
+            String answer = PyNet.call("nvidiator.patchUpdate", "patchJson",
+                    BuildConfig.VERSION_NAME, Updater.abi(), getApplicationInfo().sourceDir,
+                    ApkProvider.dir(this).getAbsolutePath(), version, "", patches);
+            JSONObject o = new JSONObject(answer == null ? "{}" : answer);
+            String path = o.optString("patched", "");
+            if (path.isEmpty()) {
+                Log.i(TAG, "UPDATE-PATCH-SKIPPED: " + o.optString("fallback", "no patch"));
+                return null;
+            }
+            File apk = new File(path);
+            if (!sameSignature(apk)) {
+                // The rebuilt file is not signed by the key this app was installed with. Nothing
+                // else matters after this: it is deleted and the full download runs.
+                Log.w(TAG, "UPDATE-PATCH-REJECTED: the rebuilt APK is signed by another key");
+                //noinspection ResultOfMethodCallIgnored
+                apk.delete();
+                return null;
+            }
+            Log.i(TAG, "UPDATE-PATCHED: bytes=" + o.optInt("bytes", 0)
+                    + " patchBytes=" + o.optInt("patchBytes", 0));
+            return path;
+        } catch (Exception e) {
+            Log.w(TAG, "UPDATE-PATCH-REJECTED: the patch could not be used", e);
+            return null;
+        }
+    }
+
+    /** The same shape the full download answers with, so one handler reads both. */
+    private String patchedAnswer(String path) {
+        JSONObject o = new JSONObject();
+        try {
+            o.put("path", path);
+            o.put("bytes", new File(path).length());
+        } catch (Exception e) {
+            return "{}";
+        }
+        return o.toString();
+    }
+
+    /** Whether this APK is signed by the same key as the app that is running. */
+    private boolean sameSignature(File apk) {
+        try {
+            PackageManager pm = getPackageManager();
+            int flags = Build.VERSION.SDK_INT >= 28
+                    ? PackageManager.GET_SIGNING_CERTIFICATES
+                    : PackageManager.GET_SIGNATURES;
+            PackageInfo mine = pm.getPackageInfo(getPackageName(), flags);
+            PackageInfo theirs = pm.getPackageArchiveInfo(apk.getAbsolutePath(), flags);
+            if (theirs == null || !getPackageName().equals(theirs.packageName)) return false;
+            return Arrays.equals(certificates(mine), certificates(theirs));
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static byte[] certificates(PackageInfo info) {
+        Signature[] signatures;
+        if (Build.VERSION.SDK_INT >= 28) {
+            if (info.signingInfo == null) return new byte[0];
+            signatures = info.signingInfo.hasMultipleSigners()
+                    ? info.signingInfo.getApkContentsSigners()
+                    : info.signingInfo.getSigningCertificateHistory();
+        } else {
+            signatures = info.signatures;
+        }
+        if (signatures == null || signatures.length == 0) return new byte[0];
+        return signatures[0].toByteArray();
     }
 
     private void downloaded(String answer) {

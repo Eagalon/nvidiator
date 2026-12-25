@@ -111,6 +111,20 @@ pre-release flag, which says the same thing the other way.
 - **A debug-signed build is marked as such** before the person taps install, because it cannot
   be installed over a signed one and they would have to uninstall first.
 
+## Updates by patch
+
+An update is normally a patch against the build that is installed, a few MB instead of the whole
+APK, rebuilt on the phone and checked against the published file before anything is installed. The
+manifest it reads is published beside the releases, and any doubt at all - no patch for this build, a
+checksum that does not match, a signature that is not this app's - falls back to the full download.
+`docs/patch-updates.md` is the whole of it.
+
+One thing blocks patches from being useful today, and it is not the patch code: every build is
+debug-signed with a key made fresh on the build machine, so no build can install over the previous
+one, and a patch has nothing to apply itself to. A release key is the owner's decision - see
+`docs/BUILD.md` for what it takes - and until there is one, an update is still uninstall, install,
+set the app up again.
+
 ## Reporting a bug, and the ingest key
 
 Report a bug and Send feedback post to the tracker bot's ingest door

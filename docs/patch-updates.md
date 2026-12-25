@@ -1,0 +1,97 @@
+# Updating by patch instead of 120 MB
+
+An update used to be a 120 MB download every time. Most of an APK does not change between two builds:
+in the 0.2.1 build 9 to build 9 patch 2 pair, 300 of the 308 entries were byte-identical and 80 MB of
+the 120 MB was untouched. So the app now downloads a patch, rebuilds the new APK from the one it has,
+and installs that. The patch for that pair was 12.2 MB, about a tenth of the APK.
+
+Nothing about the safety of an update changed. A patch is only ever used when the app can prove three
+things: that it was built from the exact APK this phone has installed, that the patch is the one the
+release published, and that the file that comes out is byte for byte the published APK and is signed
+with the key this app is signed with. Any doubt at all falls back to the full download.
+
+## What a release publishes
+
+The publish job runs `tools/publish_patches.py` after the release exists. It takes the newest release
+and the one before it, downloads their APKs for each ABI, and builds one patch per ABI with
+`tools/make_patch.py`. It publishes the patch, and then the manifest, to the patch host:
+
+```
+https://ttbot.cinovasoft.com/nvidiator-updates/manifest.json
+https://ttbot.cinovasoft.com/nvidiator-updates/nvidiator-0.2.1-build.9-to-10-arm64.patch
+```
+
+The manifest lists every patch that is still useful, so someone a build behind can patch too:
+
+```json
+{"format": 1,
+ "patches": [
+   {"name": "nvidiator-0.2.1-build.9-to-10-arm64.patch",
+    "url": "https://ttbot.cinovasoft.com/nvidiator-updates/nvidiator-0.2.1-build.9-to-10-arm64.patch",
+    "abi": "arm64-v8a",
+    "base": "0.2.1+build.9",
+    "result": "0.2.1+build.10",
+    "size": 12184737,
+    "sha256": "...", "resultSha256": "...", "resultSize": 120136616, "baseBytes": 120123116}]}
+```
+
+Three rules the release keeps:
+
+- **A patch is only published when it is worth it.** If it is not below 75% of the APK, it is not
+  published at all: the saving is gone and the applier is one more thing that can fail.
+- **Nothing about this can fail the release.** The step runs after the release is created and is
+  allowed to fail without turning the job red. A missing patch only means the app downloads the whole
+  APK, which is what it did before.
+- **No token, no patches.** Without the `NVDA_PATCH_TOKEN` secret the step says so and stops.
+
+The host serves the manifest with `no-store` and the patches as `immutable`, because a patch is never
+edited in place: a new pair is a new name. A missing manifest is a 404, and the app reads that as "no
+patches", not as an error.
+
+## What the app does
+
+`src/main/python/nvidiator/patchUpdate.py` does the work, and `UpdateActivity` calls it before it
+starts a full download:
+
+1. Fetch the manifest. A 404, an empty file or a format it does not know means no patches.
+2. Pick a patch whose `base` is the version installed **and** whose `abi` is this phone's **and**
+   whose `result` is the version being offered. Nothing else is considered.
+3. Download it over HTTPS, capped at 64 MB, and check the patch's own sha256 against the manifest.
+4. Apply it to the installed APK (`ApplicationInfo.sourceDir`), streaming both ways: a `COPY` seeks in
+   the installed APK and writes what it finds, an `ADD` inflates a deflated run. Memory stays at one
+   chunk, so a phone with little RAM is fine.
+5. Check the result: the length the patch promised, then its sha256, then the manifest's own
+   `resultSha256`.
+6. Ask Android for the signature of the rebuilt file and compare it with the signature this app was
+   installed with. A different key means the file is deleted and the full download runs.
+7. Only then hand it to the package installer.
+
+Every failure at any of those steps deletes what was produced and returns a reason, and the caller
+does what it always did. The app logs `UPDATE-PATCHED` when a patch was used, and
+`UPDATE-PATCH-SKIPPED` or `UPDATE-PATCH-REJECTED` with the reason when it was not, so an emulator run
+can tell which path happened.
+
+## The patch format
+
+Written down at the top of `tools/make_patch.py`. A header names the base APK by sha256, the result by
+sha256 and length, and then the file is a list of steps: copy a run of the base, or add a deflated
+run. It is not bsdiff on purpose: bsdiff needs the whole file in memory to build its suffix array (it
+was killed on a 120 MB APK here) and a bsdiff patch applied on a phone wants a few times the file size
+in RAM. The builder uses the zip's own entry boundaries first, so an unchanged entry costs 13 bytes,
+and a rolling-hash match inside the entries that did change, so a small edit to a compressed archive
+costs its edit rather than the whole archive.
+
+## What this does not solve
+
+- **The first install.** It is still the full APK. A patch only helps an update.
+- **Anyone more than one build behind**, unless a patch for that pair is still in the manifest. The
+  release step publishes the newest pair; publishing more pairs is a `--pairs` argument away.
+- **The size of the app.** 55 MB of the 120 MB is the 20 bundled add-ons, 48.7 MB the Chaquopy
+  runtime and 9.2 MB the eSpeak voice data. Splitting those out is a separate decision.
+- **Reproducible Python bytecode.** Chaquopy rebuilds its import archives on every build, and their
+  compressed bytes change wholesale even where no code changed, which is why 10.3 MB of the 12.2 MB
+  patch is one file. Making those archives deterministic would take a patch like this to a couple of
+  MB. That is the next thing to do here, not more patcher work.
+- **A different signing key per build.** The applier checks the signature, but with a fresh debug key
+  every build no update can install over the previous one anyway, so a patch has nothing to apply
+  itself to. A stable release key has to come first; see `docs/update-channels.md`.

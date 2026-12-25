@@ -68,6 +68,36 @@ artifact. Publishing is manual only, by `workflow_dispatch` with the publish box
 the version, and the release is flagged pre-release unless the tag names the stable channel. See
 [docs/update-channels.md](update-channels.md).
 
+## Signing a release
+
+Every build so far is debug-signed with a key Android's build tools make fresh on the machine that
+builds it. That is why every release note says to expect an uninstall first, and it is why an update
+by patch cannot work yet: a patch rebuilds the APK this phone has installed, and that APK has to be
+replaced by a build signed with the same key.
+
+Signing properly is four steps, and the first two are the owner's:
+
+1. Make the key once, on a machine he controls:
+
+   ```
+   keytool -genkeypair -keystore nvidiator-release.jks -alias nvidiator -keyalg RSA -keysize 4096 -validity 10000
+   ```
+
+2. Keep two copies of `nvidiator-release.jks` and its passwords somewhere he controls. It is the
+   app's identity: lose it and no future build can ever update an installed app, and anyone who has
+   it can sign a build that installs over this one.
+
+3. Add four repository secrets: `ANDROID_KEYSTORE_BASE64` (`base64 -w0 nvidiator-release.jks`),
+   `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
+
+4. Nothing else. `build.gradle` reads `NVDA_KEYSTORE_FILE` and the three passwords, the workflow
+   writes the keystore from the secret, and the publish job stops refusing a debug-signed APK. The
+   next build is release-signed.
+
+Every install made before that change has to be uninstalled once more, because Android will not
+replace an app signed by another key. After that, updates install over the previous build, and
+patches can be used.
+
 ## Where the documentation is
 
 - `docs/production-plan.md` is the record: what is planned, what is done, and what "done" means for

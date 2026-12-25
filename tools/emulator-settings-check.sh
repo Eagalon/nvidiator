@@ -104,6 +104,125 @@ if [ "$after" != "$before" ]; then
 	exit 1
 fi
 
-echo "Settings check passed: the saved language survived a visit with an empty language list."
+echo "Opening Settings changed nothing, which is what the fix is for."
+
+# The second half: a selection event that carries the value already saved must not change it.
+#
+# This is the guard's own job, and it is what the finding is really about. On the broken tree the
+# spinner was seeded at row 0, so the row it offered was "Default" - and its callback wrote "" as
+# the language, losing the saved value on a selection the person never meant to make. Here the
+# screen is opened again, the language row is chosen the way a person chooses it, and the saved
+# value is read afterwards: it must be the same one. A guard that only exists on paper would let
+# this overwrite it.
+echo "Opening Settings again and choosing the language row the way a person does."
+adb shell am force-stop "$PKG"
+adb logcat -c
+adb shell am start -W -n "$PKG/$DOOR" --es target settings --ez noCore true >/dev/null
+
+i=0
+while [ "$i" -lt 40 ]; do
+	if adb logcat -d -s Settings | grep -q "SETTINGS-BUILT"; then
+		break
+	fi
+	i=$((i + 1))
+	sleep 1
+done
+if ! adb logcat -d -s Settings | grep -q "SETTINGS-BUILT"; then
+	echo "::error::Settings never finished building the second time, so the selection was not tried."
+	exit 1
+fi
+sleep 2
+
+adb shell uiautomator dump /sdcard/settings.xml >/dev/null 2>&1 || true
+adb shell cat /sdcard/settings.xml > /tmp/settings.xml 2>/dev/null || true
+
+# The language spinner, by its description, and then the row it offers.
+python3 - <<'PY'
+import re, sys, xml.etree.ElementTree as ET
+try:
+    root = ET.parse("/tmp/settings.xml").getroot()
+except Exception as e:
+    print("::error::the settings screen could not be read: %s" % e)
+    sys.exit(1)
+nodes = list(root.iter("node"))
+sp = None
+for n in nodes:
+    if "language" in (n.get("content-desc") or "").lower():
+        sp = n
+        break
+if sp is None:
+    print("::error::no language spinner was found on the screen")
+    print("  what it held: %r" % [n.get("content-desc") for n in nodes if n.get("content-desc")][:10])
+    sys.exit(1)
+m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", sp.get("bounds") or "")
+if not m:
+    print("::error::the language spinner has no bounds")
+    sys.exit(1)
+x1, y1, x2, y2 = (int(v) for v in m.groups())
+open("/tmp/spin-xy.txt", "w").write("%d %d\n" % ((x1 + x2) // 2, (y1 + y2) // 2))
+print("The language spinner is at %d,%d and describes itself as %r"
+      % ((x1 + x2) // 2, (y1 + y2) // 2, sp.get("content-desc")))
+PY
+
+adb shell input tap $(cat /tmp/spin-xy.txt)
+sleep 2
+adb shell uiautomator dump /sdcard/settings.xml >/dev/null 2>&1 || true
+adb shell cat /sdcard/settings.xml > /tmp/settings.xml 2>/dev/null || true
+
+SAVED_LANG="$before" python3 - <<'PY'
+import os, re, sys, xml.etree.ElementTree as ET
+
+# The row to choose is the one carrying the saved language when the list offers it: choosing the
+# value that is already saved must change nothing, and that is the guard's whole job. When the list
+# does not offer it - the broken case, where only "Default" is there - the first row is chosen,
+# because that is the only thing the person could have picked.
+saved = os.environ.get("SAVED_LANG", "")
+try:
+    root = ET.parse("/tmp/settings.xml").getroot()
+except Exception as e:
+    print("::error::the open list could not be read: %s" % e)
+    sys.exit(1)
+rows = []
+for n in root.iter("node"):
+    label = (n.get("text") or "") or (n.get("content-desc") or "")
+    if not label or "language" in label.lower():
+        continue
+    m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", n.get("bounds") or "")
+    if not m:
+        continue
+    x1, y1, x2, y2 = (int(v) for v in m.groups())
+    rows.append(((x1 + x2) // 2, (y1 + y2) // 2, label))
+if not rows:
+    print("::error::the language list did not open, so no row could be chosen")
+    sys.exit(1)
+pick = None
+if saved:
+    for r in rows:
+        if saved in r[2]:
+            pick = r
+            break
+if pick is None:
+    pick = rows[0]
+    print("The list does not offer the saved language (%r); it offers %r"
+          % (saved, [r[2] for r in rows][:6]))
+else:
+    print("The list offers the saved language: %r" % (pick[2],))
+open("/tmp/row-xy.txt", "w").write("%d %d\n" % (pick[0], pick[1]))
+print("Choosing the row at %d,%d" % (pick[0], pick[1]))
+PY
+
+adb shell input tap $(cat /tmp/row-xy.txt)
+sleep 3
+adb shell am force-stop "$PKG"
+chosen=$(read_pref language)
+echo "Saved language after choosing a row: $chosen"
+
+if [ "$chosen" != "$before" ]; then
+	echo "::error::choosing a row overwrote the saved language: it was '$before' and it is now '$chosen'"
+	echo "  That is the guard's job: a selection that carries the value already saved must change nothing."
+	exit 1
+fi
+
+echo "Settings check passed: the saved language survived a visit with an empty list, and a selection event did not overwrite it."
 
 

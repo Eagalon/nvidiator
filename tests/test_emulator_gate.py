@@ -103,6 +103,10 @@ for name in ("emulator-update-check.sh", "emulator-about-check.sh"):
 	text = open(os.path.join(ROOT, "tools", name), encoding="utf-8").read()
 	checkTrue("%s warms the app up before starting a screen" % name, "tools/emulator-warm-up.sh" in text)
 
+about = open(os.path.join(ROOT, "tools", "emulator-about-check.sh"), encoding="utf-8").read()
+checkTrue("the About check does not fail over a core it does not need",
+	"emulator-warm-up.sh --best-effort" in about)
+
 warm = open(os.path.join(ROOT, "tools", "emulator-warm-up.sh"), encoding="utf-8").read()
 checkTrue("the warm-up closes the app first", "am force-stop" in warm)
 checkTrue("and waits for the Python core", "NVDA core ready" in warm)

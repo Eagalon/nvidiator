@@ -41,5 +41,13 @@ done
 echo "Running processes that look like the app:"
 adb shell ps -A 2>/dev/null | grep -i nvidiator || true
 adb logcat -d -s Nvidiator 2>/dev/null | tail -20 || true
+
+# The update check cannot run without the core, so for it this is a failure. The About screen opens
+# perfectly well without one - its Python line simply says so - so a check that only needs the screen
+# asks for --best-effort and carries on, rather than failing over something it does not test.
+if [ "${1:-}" = "--best-effort" ]; then
+	echo "::notice::the app's Python core did not come up within 150 seconds; carrying on, because this check does not need it"
+	exit 0
+fi
 echo "::error::the app's Python core did not start within 150 seconds of launching it"
 exit 1

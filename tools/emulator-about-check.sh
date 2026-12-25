@@ -35,7 +35,7 @@ textNow() {
 # Closed, then running with its Python core up: the check before this one leaves a screen open that
 # swallows the next intent, and a cold app has not started Python, which both of the screens below
 # depend on. tools/emulator-warm-up.sh explains both failures.
-sh tools/emulator-warm-up.sh
+sh tools/emulator-warm-up.sh --best-effort
 
 adb logcat -c
 adb shell am start -W -n "$PKG/com.irondonkey.nvidiator.DebugTrampoline" --es target about

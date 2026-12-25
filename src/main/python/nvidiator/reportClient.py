@@ -6,8 +6,11 @@
 # Part of Nvidiator Android, an unofficial port of NVDA to Android.
 # Not affiliated with NV Access. Covered by the GNU General Public License, version 2.
 
+import hashlib
 import json
+import re
 import urllib.error
+import urllib.parse
 import urllib.request
 
 #: The tracker bot's ingest door. The key is not here: the app carries it as a build constant
@@ -189,6 +192,103 @@ def submit(endpoint, key, kind, subject, text, reporter="", context=None, timeou
 		raise ReportError("The tracker accepted the report but sent no reference, so it may not be "
 			"filed. Try again in a minute.", retry=True)
 	return {"ref": ref, "kind": payload["kind"]}
+
+
+# --- the files that go with a report -----------------------------------------------------------
+#
+# The door's attachment path, one file per request:
+#   PUT <base>/attachments/<REF>/<name>, raw bytes, x-device-token, Content-Length the real length
+#   201 {"ok": true, "ref": ..., "file": ..., "bytes": N, "sha256": "<64 hex>"}
+# The file name is a name only: letters, digits, dot, dash, underscore, starting with a letter or a
+# digit. The sha256 is of the bytes as stored, so a file that arrived whole can be proved.
+#
+# Nothing here can lose a report: every failure is reported back as a sentence, and the report has
+# already been filed by the time this runs. The inline body is the fallback, not this.
+
+ATTACHMENTS = "attachments"
+MAX_ATTACHMENT_BYTES = 5242880
+_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$")
+
+
+def attachmentsBase(endpoint):
+	"""The attachment path beside the ingest door: .../ttbot/ingest -> .../ttbot/attachments."""
+	base = (endpoint or DEFAULT_ENDPOINT).rstrip("/")
+	if base.endswith("/ingest"):
+		base = base[:-len("/ingest")]
+	return base + "/" + ATTACHMENTS
+
+
+def upload(endpoint, ref, name, data, token, timeout=60):
+	"""Sends one file with a report. Returns {"ok": True, "bytes": N, "sha256": ...}.
+
+	Raises ReportError with a sentence for anything else, including a size the door would refuse
+	and a name it would refuse, before either is sent."""
+	name = str(name or "")
+	if not _NAME.match(name):
+		raise ReportError("The attachment name is not one the tracker takes.")
+	ref = str(ref or "").strip()
+	if not ref:
+		raise ReportError("There is no ticket to attach to.")
+	data = data if isinstance(data, bytes) else str(data or "").encode("utf-8")
+	if not data:
+		raise ReportError("The attachment is empty.")
+	if len(data) > MAX_ATTACHMENT_BYTES:
+		raise ReportError("The attachment is bigger than the tracker takes.")
+	token = str(token or "").strip()
+	if not token:
+		raise ReportError("This phone has no device token, so nothing can be attached.")
+	url = "%s/%s/%s" % (attachmentsBase(endpoint), urllib.parse.quote(ref, safe=""),
+	                    urllib.parse.quote(name, safe=""))
+	if not _allowInsecure and not url.lower().startswith("https://"):
+		raise ReportError("Reports are only sent to a secure (https) address.")
+	digest = hashlib.sha256(data).hexdigest()
+	head = {
+		"Content-Type": "application/octet-stream",
+		"Content-Length": str(len(data)),
+		"x-device-token": token,
+		"User-Agent": _USER_AGENT,
+		"Accept": "application/json",
+	}
+	req = urllib.request.Request(url, data=data, method="PUT", headers=head)
+	try:
+		with _opener().open(req, timeout=timeout) as r:
+			raw = r.read(4096).decode("utf-8", "replace")
+	except urllib.error.HTTPError as e:
+		code = e.code
+		detail = _serverError(e)
+		if code == 401:
+			raise ReportError(detail or "This phone is no longer recognised by the tracker.")
+		if code == 413:
+			raise ReportError("The attachment is bigger than the tracker takes.")
+		if code == 429:
+			raise ReportError(detail or "The tracker is busy right now.")
+		raise ReportError(detail or ("The tracker answered with error %d." % code))
+	except ReportError:
+		raise
+	except (urllib.error.URLError, OSError, TimeoutError) as e:
+		raise ReportError("Could not reach the tracker to attach the file.") from e
+	try:
+		answer = json.loads(raw) if raw else {}
+	except ValueError:
+		answer = {}
+	if not isinstance(answer, dict) or not answer.get("ok"):
+		raise ReportError("The tracker did not confirm the file arrived.")
+	stored = str(answer.get("sha256") or "").lower()
+	if stored and stored != digest:
+		# The bytes that landed are not the bytes that were sent: say so rather than trust it.
+		raise ReportError("The file did not arrive whole.")
+	return {"ok": True, "bytes": len(data), "sha256": digest,
+	        "stored": int(answer.get("bytes") or len(data))}
+
+
+def uploadJson(endpoint, ref, name, text, token) -> str:
+	"""upload, as {"ok": true, ...} or {"error": message}. Never raises."""
+	try:
+		return json.dumps(upload(endpoint, ref, name, text, token))
+	except ReportError as e:
+		return json.dumps({"error": str(e)})
+	except Exception:
+		return json.dumps({"error": "The file could not be attached."})
 
 
 # --- for the Java side: never raise, always JSON ----------------------------------------------

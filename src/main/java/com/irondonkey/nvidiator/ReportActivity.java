@@ -11,6 +11,7 @@ package com.irondonkey.nvidiator;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Context;
 import android.os.Build;
 import android.os.Bundle;
 import android.text.InputType;
@@ -188,6 +189,7 @@ public class ReportActivity extends Activity {
             // The inline text above is the report; these are the whole logs, which ride along
             // once the tracker has somewhere to put them. Nothing is invented for the endpoint:
             // while it is not wired the answer says so and the trimmed text is what arrived.
+            ReportUploads.use(new TrackerSink(this));
             String upload = ReportUploads.send(refOf(answer),
                     attachments(withSpeech, withAppLog, withCrash));
             runOnUiThread(() -> done(answer, upload));
@@ -303,6 +305,62 @@ public class ReportActivity extends Activity {
         }
     }
 
+    /** The tracker's attachment door: one file per request, after the report holds a reference. */
+    private static final class TrackerSink implements ReportUploads.Sink {
+        private final Context ctx;
+
+        TrackerSink(Context c) {
+            ctx = c.getApplicationContext();
+        }
+
+        @Override
+        public String send(String ref, java.util.List<ReportUploads.Attachment> files) {
+            String token = DeviceToken.ensure(ctx);
+            if (token == null || token.isEmpty()) return "attachments: no device token";
+            StringBuilder bad = new StringBuilder();
+            for (ReportUploads.Attachment f : files) {
+                String text = f.text();
+                // An empty file is not sent: the crash log is empty unless something crashed, and
+                // a 400 for an empty body would read like a failure of the report itself.
+                if (text.isEmpty()) continue;
+                // The door takes 5 MB a file. A log longer than that is cut to its most recent
+                // part, because the end of a log is where the thing that went wrong is.
+                byte[] bytes;
+                try {
+                    bytes = text.getBytes("UTF-8");
+                } catch (Exception e) {
+                    continue;
+                }
+                if (bytes.length > UPLOAD_MAX) {
+                    int from = bytes.length - UPLOAD_MAX;
+                    while (from < bytes.length && (bytes[from] & 0xC0) == 0x80) from++;
+                    byte[] tail = new byte[bytes.length - from];
+                    System.arraycopy(bytes, from, tail, 0, tail.length);
+                    bytes = tail;
+                }
+                String answer = PyNet.call("nvidiator.reportClient", "uploadJson",
+                        BuildConfig.INGEST_ENDPOINT, ref, f.name,
+                        new String(bytes, java.nio.charset.StandardCharsets.UTF_8), token);
+                String why = uploadError(answer);
+                if (!why.isEmpty()) bad.append(f.name).append(": ").append(why).append("; ");
+            }
+            return bad.toString();
+        }
+
+        /** "" when the file went, otherwise the sentence the client gave. */
+        private static String uploadError(String answer) {
+            try {
+                JSONObject o = new JSONObject(answer == null ? "{}" : answer);
+                return o.optBoolean("ok", false) ? "" : o.optString("error", "not confirmed");
+            } catch (Exception e) {
+                return "not confirmed";
+            }
+        }
+    }
+
+    /** What the tracker takes in one file. */
+    private static final int UPLOAD_MAX = 5000000;
+
     /** The ticket reference in a filed report's answer, or "" when it was not filed. */
     private static String refOf(String answer) {
         try {
@@ -321,7 +379,7 @@ public class ReportActivity extends Activity {
                 this::speechHistoryText));
         if (appLog) out.add(new ReportUploads.Attachment("app-log.txt", "text/plain",
                 this::appLogText));
-        if (crash) out.add(new ReportUploads.Attachment("crash.txt", "text/plain",
+        if (crash) out.add(new ReportUploads.Attachment("crash-log.txt", "text/plain",
                 this::crashText));
         return out;
     }

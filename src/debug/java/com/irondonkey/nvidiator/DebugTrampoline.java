@@ -33,7 +33,10 @@ public class DebugTrampoline extends Activity {
             // not depend on whether an extra survived a hand-off.
             String kind = getIntent().getStringExtra(ReportActivity.EXTRA_KIND);
             i.putExtra(ReportActivity.EXTRA_KIND, kind == null ? "bug" : kind);
-            i.putExtra("autosend", getIntent().getBooleanExtra("autosend", true));
+            // Default false, not true: a launch that does not say "file this" must not file. With
+            // true here, every emulator run that opened the report screen filed a real ticket,
+            // because an extra that failed to arrive reads exactly like an extra that said yes.
+            i.putExtra("autosend", getIntent().getBooleanExtra("autosend", false));
         }
         Log.i(TAG, "TRAMPOLINE: starting "
                 + (update ? "the update screen" : about ? "the About screen" : "the report screen"));

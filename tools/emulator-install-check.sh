@@ -44,6 +44,21 @@ adb shell pm list packages | grep -q "$PKG" || {
 }
 echo "Installed: the package manager lists $PKG."
 
+# The installed build must be the one this run just made. The emulator is created fresh, so there
+# should be nothing else to find, but "should" is what this check is for: a stale install would run
+# an old app while every check below reported on it as if it were this one.
+BUILT_CODE=$(grep -oP 'versionCode\s*=\s*\K[0-9]+' build.gradle | head -1)
+INSTALLED_CODE=$(adb shell dumpsys package "$PKG" | grep -m1 'versionCode=' | sed 's/.*versionCode=\([0-9]*\).*/\1/' | tr -d '\r')
+if [ -z "$INSTALLED_CODE" ]; then
+	echo "::error::the package manager did not report a versionCode for $PKG, so nothing here proves which build is installed"
+	exit 1
+fi
+if [ "$BUILT_CODE" != "$INSTALLED_CODE" ]; then
+	echo "::error::the installed build is versionCode $INSTALLED_CODE but this run built $BUILT_CODE: every check below would be testing the wrong app"
+	exit 1
+fi
+echo "Installed versionCode $INSTALLED_CODE, which is the build this run made."
+
 # One install id for every CI run, written before the app's first launch, so the tracker sees one
 # device for CI instead of a new one per run. It is a CI value and never a person's: the emulator
 # is wiped between runs, so without this every run registers a fresh device, leaves a row on the
@@ -82,12 +97,20 @@ else
 	AUTOSEND=false
 fi
 
+# Every multi-word value is quoted *inside* the argument, so the device's shell keeps it whole. adb
+# joins its arguments into one command string and the outer quotes are gone by the time the device
+# sees them: that is how every run since the first probe filed a report with the subject "Emulator",
+# the first word of "Emulator install check", while the body and the autosend gate that followed it
+# never arrived at all.
+#
+# autosend is also passed first, so that a future argument which splits again cannot leave the gate
+# behind it and turn a run that asked for nothing into a ticket.
 adb shell am start -W -n \
 	com.irondonkey.nvidiator.sidebyside/com.irondonkey.nvidiator.DebugTrampoline \
+	--ez autosend "$AUTOSEND" \
 	--es kind bug \
-	--es subject "Emulator install check" \
-	--es body "Filed by the CI emulator from an installed debug build, to prove the path from the app to the tracker." \
-	--ez autosend "$AUTOSEND"
+	--es subject "'Emulator install check'" \
+	--es body "'Filed by the CI emulator from an installed debug build, to prove the path from the app to the tracker.'"
 
 # The app registers as soon as it starts; if it ignored the id seeded above it would have written
 # its own, and every run would be a new device at the tracker again.
@@ -104,6 +127,15 @@ if [ "$AUTOSEND" = "false" ]; then
 	adb shell dumpsys activity activities | grep -m1 'ResumedActivity' || true
 	if ! adb shell dumpsys activity activities | grep -q 'com.irondonkey.nvidiator.ReportActivity'; then
 		echo "::error::the report screen did not open in the installed app"
+		exit 1
+	fi
+	# ...and nothing may have gone out. The app writes files/last-report.txt when a send finishes, so
+	# the file existing here means a report was filed whatever the screen said. This is the check that
+	# would have caught the gate not holding on the first run, instead of the tracker catching it
+	# seventeen probes later.
+	sleep 2
+	if adb shell run-as "$PKG" cat files/last-report.txt >/dev/null 2>&1; then
+		echo "::error::a report was filed although file_report is off: $(adb shell run-as "$PKG" cat files/last-report.txt 2>/dev/null | tr -d '\r' | head -1)"
 		exit 1
 	fi
 	echo "Installed, and the report screen opened; nothing filed (file_report is off)."

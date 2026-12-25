@@ -185,7 +185,12 @@ public class ReportActivity extends Activity {
                     withAppLog ? appLogText() : "",
                     withCrash ? crashText() : "");
             String answer = file(subj, full, reporter, ctx, idem);
-            runOnUiThread(() -> done(answer));
+            // The inline text above is the report; these are the whole logs, which ride along
+            // once the tracker has somewhere to put them. Nothing is invented for the endpoint:
+            // while it is not wired the answer says so and the trimmed text is what arrived.
+            String upload = ReportUploads.send(refOf(answer),
+                    attachments(withSpeech, withAppLog, withCrash));
+            runOnUiThread(() -> done(answer, upload));
         }).start();
     }
 
@@ -298,7 +303,30 @@ public class ReportActivity extends Activity {
         }
     }
 
-    private void done(String answer) {
+    /** The ticket reference in a filed report's answer, or "" when it was not filed. */
+    private static String refOf(String answer) {
+        try {
+            return new JSONObject(answer == null ? "{}" : answer).optString("ref", "");
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    /** The ticked files, with the whole log behind each one rather than the trimmed copy that
+     *  travelled inline. Read only if a sink is going to send them. */
+    private java.util.List<ReportUploads.Attachment> attachments(boolean speech, boolean appLog,
+                                                                 boolean crash) {
+        java.util.List<ReportUploads.Attachment> out = new java.util.ArrayList<>();
+        if (speech) out.add(new ReportUploads.Attachment("speech-history.txt", "text/plain",
+                this::speechHistoryText));
+        if (appLog) out.add(new ReportUploads.Attachment("app-log.txt", "text/plain",
+                this::appLogText));
+        if (crash) out.add(new ReportUploads.Attachment("crash.txt", "text/plain",
+                this::crashText));
+        return out;
+    }
+
+    private void done(String answer, String upload) {
         send.setEnabled(true);
         JSONObject o;
         try {
@@ -314,6 +342,7 @@ public class ReportActivity extends Activity {
             // really reached the tracker, not just that the screen said so.
             Log.i(TAG, "REPORT-REF: " + ref + " kind=" + kind);
             writeOutcome("REF=" + ref + " kind=" + kind);
+            if (!upload.isEmpty()) writeOutcome("UPLOAD=" + upload);
             // Remembered so the list can tell "nothing filed yet" from a token that went away.
             DeviceToken.noteFiled(this, ref);
             new AlertDialog.Builder(this)

@@ -23,6 +23,14 @@ import java.util.Map;
 public class DecisionTests {
 	private static int fails;
 
+	static String sendThroughThrowingSink() {
+		ReportUploads.use((ref, files) -> {
+			throw new IllegalStateException("no route");
+		});
+		return ReportUploads.send("NVIDIATOR-41", java.util.Collections.singletonList(
+				new ReportUploads.Attachment("crash.txt", "text/plain", () -> "x")));
+	}
+
 	private static void check(String label, Object got, Object want) {
 		boolean ok = got == null ? want == null : got.equals(want);
 		if (!ok) fails++;
@@ -1130,5 +1138,26 @@ public class DecisionTests {
 				bigSpeech.toString(), bigApp.toString(), bigCrash.toString());
 		check("a report longer than the door takes is not made longer",
 				typedLong.length() <= 8100, true);
+
+		// --- the upload seam invents nothing -------------------------------------------------------
+		// The tracker's attachment endpoint is not built yet, so the wired sink says so rather than
+		// guessing a path, and nothing is read for a file that is not going to be sent.
+		ReportUploads.use(null);
+		final boolean[] read = {false};
+		ReportUploads.Attachment a = new ReportUploads.Attachment("app-log.txt", "text/plain", () -> {
+			read[0] = true;
+			return "line";
+		});
+		java.util.List<ReportUploads.Attachment> one = java.util.Collections.singletonList(a);
+		check("with no reference there is nothing to attach to", ReportUploads.send("", one), "");
+		check("and the log is not read for it", read[0], false);
+		check("with no uploader the report says so",
+				ReportUploads.send("NVIDIATOR-41", one).contains("not wired"), true);
+		check("a sink that throws is a sentence, not a crash",
+				sendThroughThrowingSink(), "attachments: IllegalStateException");
+		ReportUploads.use((ref, files) -> "");
+		check("a wired sink that sends them all says nothing",
+				ReportUploads.send("NVIDIATOR-41", one), "");
+		ReportUploads.use(null);
 	}
 }

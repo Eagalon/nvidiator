@@ -356,6 +356,7 @@ public class SettingsActivity extends Activity {
             return;
         }
         if (openingPanel) return; // a second tap while one is opening does nothing
+        CrashLog.note("opening add-on settings panel: " + title);
         openingPanel = true;
         prefs.edit().putString("panelOpening", title).commit();
         new Thread(() -> {

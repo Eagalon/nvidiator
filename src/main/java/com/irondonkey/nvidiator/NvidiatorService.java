@@ -146,6 +146,7 @@ public class NvidiatorService extends AccessibilityService {
         // Debug only: this is the point where the Python core is started, so a start-path problem
         // needs to show whether the service ever got here at all.
         if (BuildConfig.DEBUG) Log.i("Nvidiator", "core: accessibility service connected");
+        CrashLog.note("accessibility service connected");
         instance = this;
         Sounds.init(this);
         SpeechHistory.init(this);
@@ -300,6 +301,7 @@ public class NvidiatorService extends AccessibilityService {
                     Sounds.play("error");
                     String why = NvdaPy.error();
                     Log.e(TAG, "NVDA core did not start: " + why);
+                    CrashLog.note("NVDA core did not start: " + why);
                     speak(getString(R.string.core_start_failed_fmt,
                             why == null ? getString(R.string.core_start_unknown) : why), false);
                 }

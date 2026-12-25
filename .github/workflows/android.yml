@@ -792,7 +792,7 @@ jobs:
           # Python core can take a minute or more to come up, which is a poor moment to photograph a
           # screen that reports on the core. Both are best effort about the core now: the app itself
           # waits for it and says so when it cannot, which is the right place for that patience.
-          script: sh tools/emulator-install-check.sh; REPORT=$?; sh tools/emulator-about-check.sh; ABOUT=$?; sh tools/emulator-update-check.sh; UPDATE=$?; [ "$ABOUT" = "0" ] && [ "$UPDATE" = "0" ] && [ "$REPORT" = "0" ]
+          script: sh tools/emulator-install-check.sh; REPORT=$?; sh tools/emulator-about-check.sh; ABOUT=$?; sh tools/emulator-update-check.sh; UPDATE=$?; sh tools/emulator-crash-check.sh; CRASH=$?; [ "$ABOUT" = "0" ] && [ "$UPDATE" = "0" ] && [ "$REPORT" = "0" ] && [ "$CRASH" = "0" ]
 
       # The picture is the point of the About check: a screenshot answers "is this the screen a
       # person gets, in this order", which no assertion in a headless test can. Uploaded on every

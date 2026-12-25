@@ -24,6 +24,23 @@ public class DebugTrampoline extends Activity {
         String target = getIntent().getStringExtra("target");
         boolean update = "update".equals(target);
         boolean about = "about".equals(target);
+        if ("crash".equals(target)) {
+            // A crash on purpose, so the crash report can be proved on a device instead of hoped
+            // for. Off the main thread, a moment later, so this door finishes first and the crash
+            // arrives with the app running normally rather than during a screen transition.
+            Log.i(TAG, "TRAMPOLINE: crashing on purpose");
+            final String why = getIntent().getStringExtra("why");
+            new Thread(() -> {
+                try {
+                    Thread.sleep(400);
+                } catch (InterruptedException ignored) {
+                }
+                throw new RuntimeException(why == null || why.isEmpty()
+                        ? "Deliberate crash from the debug door, for the crash report check" : why);
+            }, "trampoline-crash").start();
+            finish();
+            return;
+        }
         if ("core".equals(target)) {
             // Launching the app does not start Python: on a phone the accessibility service does
             // that when the reader is turned on, and the screens that need it start it themselves.

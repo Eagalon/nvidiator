@@ -160,6 +160,10 @@ Four scripts use that door, and CI runs them on an emulator for every build:
 - `tools/emulator-update-check.sh` runs a small HTTP server on the machine running the emulator,
   serving a GitHub-shaped release list with a newer build on the same channel, and starts the app
   with that feed. It proves the app asks, decides the build is an update, and downloads it.
+- `tools/emulator-crash-check.sh` crashes the app on purpose through the debug door, then reads
+  what it left behind: the stack, the last log lines and the build, in the app's own files. It
+  proves the crash report is written and that the next start offers to send it, which is the only
+  way to know that a crash will be visible rather than lost with the process.
 - `tools/emulator-warm-up.sh` leaves the app closed and then running with its core up, because a
   check that drives a screen needs the app in a known state first: a screen left open swallows the
   next intent instead of opening the door.

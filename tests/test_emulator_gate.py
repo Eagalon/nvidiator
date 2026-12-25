@@ -124,6 +124,13 @@ checkTrue("and says which file it served", "copied from $APK" in update)
 workflow = open(os.path.join(ROOT, ".github", "workflows", "android.yml"), encoding="utf-8").read()
 checkTrue("the About check runs before the update check, which loads the emulator",
 	workflow.index("emulator-about-check.sh") < workflow.index("emulator-update-check.sh"))
+# A crash that leaves nothing behind is a bug nobody can find. The harness crashes the app on
+# purpose and reads the file the handler wrote, and its exit code has to fail the job like the
+# other checks do.
+checkTrue("the emulator crashes the app on purpose and checks what it left",
+	"emulator-crash-check.sh" in workflow)
+checkTrue("and a crash report that was not written fails the run",
+	'"$CRASH" = "0"' in workflow)
 
 # A signed run builds both variants, so the artifact holds a release APK and a debug one. What
 # reaches a release must be decided by the artifact rather than by the order of the steps: the

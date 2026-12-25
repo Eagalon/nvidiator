@@ -140,6 +140,7 @@ public class ReportActivity extends Activity {
         send.setEnabled(false);
         status.setText(getString(R.string.report_sending));
         Log.i(TAG, "REPORT-SENDING kind=" + kind);
+        CrashLog.note("report sending, kind " + kind);
         final boolean bug = "bug".equals(kind);
         final String ctx = bug ? context().toString() : "";
         final String reporter = name.getText().toString().trim();

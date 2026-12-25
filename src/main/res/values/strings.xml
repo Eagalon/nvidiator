@@ -715,4 +715,8 @@
     <string name="menu_send_feedback">Send feedback...</string>
     <string name="menu_check_updates">Check for updates...</string>
     <string name="update_available_button">Update available: version %1$s</string>
+
+    <string name="crash_notif_title">Nvidiator closed unexpectedly</string>
+    <string name="crash_notif_text">Tap to send the details. Nothing is sent unless you press Send.</string>
+    <string name="crash_report_subject">Crash report</string>
 </resources>

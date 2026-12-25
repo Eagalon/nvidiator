@@ -42,8 +42,14 @@ public class NvidiatorApp extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        // Before anything else: if this process dies, the reason has to survive it. The offer is
+        // made after the migration so the crash file, which lives in the same storage, is where the
+        // handler will look for it.
+        CrashLog.install(this);
         migrateIfUnlocked(this);
         registerIfNeeded();
+        CrashLog.offerIfPending(this);
+        CrashLog.note("app started, version " + BuildConfig.VERSION_NAME);
     }
 
     /** Registers this installation with the tracker once, so reports filed from the app carry the

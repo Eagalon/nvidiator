@@ -53,6 +53,13 @@ install**, never an in-app update, and the announcements say so. `tools/make_key
 four keys once, each with its own alias and password, and `docs/BUILD.md` says what has to be backed
 up and what losing one costs.
 
+Which key signed a build is a fact to read off the build, not a thing to assume from the workflow
+that made it: `python3 tools/apk_certificate.py <apk>` prints the SHA-256 fingerprint of every
+certificate in it, in the form `keytool -list` prints, so the fingerprint of the APK and of the
+channel's keystore can be compared directly. The builds here carry no `META-INF/*.RSA` at all, so it
+reads the v2/v3 APK Signing Block, and it fails rather than printing nothing when it finds no
+signature - silence read as a pass is how a debug-signed build gets published as a release.
+
 The update path is decided by the version: the workflow signs with the key of the channel in
 `versionName`, and the app reads `<host>/<its own channel>/manifest.json` and nothing else. A build on
 one channel cannot install over a build on another, and a stable install cannot be offered a dev build

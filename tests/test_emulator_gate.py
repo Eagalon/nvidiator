@@ -103,11 +103,19 @@ for name in ("emulator-update-check.sh", "emulator-about-check.sh"):
 	text = open(os.path.join(ROOT, "tools", name), encoding="utf-8").read()
 	checkTrue("%s warms the app up before starting a screen" % name, "tools/emulator-warm-up.sh" in text)
 
-# Neither check fails over the core: the app waits for it itself and says so when it cannot, which
-# is where that patience belongs.
-for name in ("emulator-about-check.sh", "emulator-update-check.sh"):
-	text = open(os.path.join(ROOT, "tools", name), encoding="utf-8").read()
-	checkTrue("%s does not fail over the core" % name, "emulator-warm-up.sh --best-effort" in text)
+# The About screen opens without the Python core - its own line says so - so that check asks the
+# warm-up to carry on. The update check is the opposite: its client is Python, so without the core
+# it cannot look at anything, and carrying on does not make it cheaper, only later and about the
+# wrong thing. That is what run 51747961575 did: it reported "the app did not offer the newer build
+# from the feed" three minutes after the core had in fact never started.
+about = open(os.path.join(ROOT, "tools", "emulator-about-check.sh"), encoding="utf-8").read()
+checkTrue("the About check does not fail over the core",
+	"emulator-warm-up.sh --best-effort" in about)
+update = open(os.path.join(ROOT, "tools", "emulator-update-check.sh"), encoding="utf-8").read()
+checkTrue("the update check fails when the core does not come up",
+	"emulator-warm-up.sh --best-effort" not in update)
+checkTrue("and it still warms the app up before it looks",
+	"sh tools/emulator-warm-up.sh" in update)
 
 workflow = open(os.path.join(ROOT, ".github", "workflows", "android.yml"), encoding="utf-8").read()
 checkTrue("the About check runs before the update check, which loads the emulator",

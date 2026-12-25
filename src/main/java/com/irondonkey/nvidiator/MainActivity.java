@@ -81,6 +81,7 @@ public class MainActivity extends Activity {
         if (!LaunchGate.shouldCheck(System.currentTimeMillis(), last, lastTry)) return;
         new Thread(() -> {
             org.json.JSONObject o = Updater.check(this);
+            String state = o.optString("state", UpdateAnswer.UNREADABLE);
             // What the launch check actually got, said once, so a device test can tell a check
             // that ran from one that could not - and so a person reading a log can see why
             // nothing was offered.
@@ -89,7 +90,6 @@ public class MainActivity extends Activity {
             // already keeps (UpdateActivity). Recording it before the check meant a check that
             // could not run - the usual case when GitHub rate-limits the address - silenced the
             // next six hours, so the person saw nothing and nothing told them why.
-            String state = o.optString("state", UpdateAnswer.UNREADABLE);
             // The attempt is recorded whatever came of it, so a check that could not run is retried
             // in twenty minutes rather than on every launch. Only a check that really ran is
             // recorded as one, which is what keeps the six hours honest.

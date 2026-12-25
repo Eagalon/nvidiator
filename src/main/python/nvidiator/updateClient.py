@@ -274,6 +274,148 @@ def check(installedVersion, abi="", api=API):
 	return pickRelease(releases, installedVersion, abi)
 
 
+# --- the release index on the app's own host ---------------------------------------------------
+#
+# The index is the first thing a check asks. It is the app's own host, so it can answer "is there a
+# newer build for me" with no GitHub at all, it can describe a build on a channel this install is
+# not on, and it says whether a build was published as a pre-release - a fact About needs, and one
+# GitHub's release list gives per release rather than per build. GitHub stays the fallback for a
+# phone that cannot reach the host, and if neither answers the check says it could not run.
+#
+# The file is <base>/index.json:
+#   {"schema": 1, "updated": "<iso time>",
+#    "builds": [{"version": "0.2.2-dev.1+build.1", "channel": "dev", "prerelease": true,
+#                "published": "<iso time>",
+#                "apks": {"arm64-v8a": {"url": "...", "sha256": "...", "size": 120392503},
+#                         "universal": {"url": "...", "size": ...}}}]}
+# A missing or unreadable index is not an error for the person: the check falls back to GitHub.
+
+INDEX_FILE = "index.json"
+
+
+def indexUrl(base=UPDATES_BASE):
+	"""Where the index lives on the host."""
+	return "%s/%s" % (base.rstrip("/"), INDEX_FILE)
+
+
+def _getHost(url, timeout=20):
+	if not _allowInsecure and not url.lower().startswith("https://"):
+		raise UpdateError("Updates are only fetched from a secure (https) address.")
+	req = urllib.request.Request(url, headers={
+		"User-Agent": _USER_AGENT,
+		"Accept": "application/json",
+	})
+	try:
+		return _opener().open(req, timeout=timeout)
+	except urllib.error.HTTPError as e:
+		raise UpdateError("The update index answered with error %d." % e.code) from e
+	except (urllib.error.URLError, OSError, TimeoutError) as e:
+		raise UpdateError("Could not reach the update index.") from e
+
+
+def readIndex(base=None):
+	"""The builds the host's index lists. Raises UpdateError when there is no usable index."""
+	with _getHost(indexUrl(UPDATES_BASE if base is None else base)) as r:
+		raw = r.read(2 * 1024 * 1024).decode("utf-8", "replace")
+	try:
+		doc = json.loads(raw)
+	except ValueError as e:
+		raise UpdateError("The update index could not be read.") from e
+	builds = doc.get("builds") if isinstance(doc, dict) else None
+	if not isinstance(builds, list):
+		raise UpdateError("The update index has no builds in it.")
+	return builds
+
+
+def _apkIn(apks, abi):
+	"""The APK for this phone out of an index entry: its own ABI, then the universal build."""
+	if isinstance(apks, list):
+		return _assetFor(apks, abi)
+	if not isinstance(apks, dict):
+		return None
+	wanted = ([abi.lower()] if abi else []) + ["universal"]
+	for name in wanted:
+		for key, val in apks.items():
+			if str(key).lower() != name or not isinstance(val, dict):
+				continue
+			url = str(val.get("url") or "")
+			if not url:
+				continue
+			return {"name": "%s.apk" % key, "browser_download_url": url,
+			        "size": int(val.get("size") or 0)}
+	return None
+
+
+def pickFromIndex(builds, installedVersion, abi=""):
+	"""The newest build in the index this install may be offered, or None.
+
+	The same rules as pickRelease, read from the index instead of GitHub: the version marker is
+	the channel, a build is only offered to a channel that accepts it, and only when it is newer
+	than what is installed. The pre-release flag is carried but never gates receipt."""
+	installedChannel = channelOf(installedVersion)
+	best = None
+	for b in builds if isinstance(builds, list) else []:
+		if not isinstance(b, dict):
+			continue
+		v = parseVersion(str(b.get("version") or ""))
+		if v is None:
+			continue
+		channel = str(b.get("channel") or channelOf(v["text"])).lower()
+		if channel not in CHANNELS:
+			continue
+		if not accepts(installedChannel, channel):
+			continue
+		asset = _apkIn(b.get("apks"), abi)
+		if asset is None:
+			continue
+		if not isNewer(v["text"], installedVersion):
+			continue
+		if best is None or compareVersions(v["text"], best["version"]) > 0:
+			best = {
+				"version": v["text"],
+				"tag": "v" + v["text"],
+				"channel": channel,
+				"name": v["text"],
+				"notes": str(b.get("notes_text") or "")[:4000],
+				"url": asset["browser_download_url"],
+				"asset": asset["name"],
+				"size": asset["size"],
+				"published": str(b.get("published") or ""),
+				"prerelease": bool(b.get("prerelease")),
+				"debugSigned": "debug-signed" in asset["name"].lower(),
+			}
+	return best
+
+
+def installedEntry(builds, installedVersion):
+	"""What the index says about the build that is installed, or None when it does not list it."""
+	me = parseVersion(installedVersion)
+	if me is None:
+		return None
+	for b in builds if isinstance(builds, list) else []:
+		if not isinstance(b, dict):
+			continue
+		v = parseVersion(str(b.get("version") or ""))
+		if v is None or compareVersions(v["text"], me["text"]) != 0:
+			continue
+		return {
+			"version": v["text"],
+			"channel": str(b.get("channel") or channelOf(v["text"])),
+			"prerelease": bool(b.get("prerelease")),
+			"published": str(b.get("published") or ""),
+		}
+	return None
+
+
+def checkFromHost(installedVersion, abi="", base=None):
+	"""The update the host's index offers, and what it says about the installed build.
+
+	Raises UpdateError only when the index could not be read, which is what lets the caller fall
+	back to GitHub. An index that answers and offers nothing newer is an answer."""
+	builds = readIndex(base)
+	return pickFromIndex(builds, installedVersion, abi), installedEntry(builds, installedVersion)
+
+
 def download(url, destDir, name="update.apk", timeout=120):
 	"""Downloads an APK into destDir. Returns its path. HTTPS only, and capped, so a wrong or
 	hostile answer cannot fill the phone."""
@@ -318,18 +460,38 @@ def allowInsecure() -> str:
 	return "true"
 
 
-def checkJson(installedVersion, abi="", api=API) -> str:
-	"""check, as {"available": bool, ...} or {"error": message}."""
+def checkJson(installedVersion, abi="", api=API, base=None) -> str:
+	"""check, as {"available": bool, ...} or {"error": message}.
+
+	The host's index is asked first, because it is the app's own and it can answer without GitHub.
+	GitHub is the fallback for a phone that cannot reach the host, and if neither answers the
+	answer is an error: a check that could not run is never "you are current"."""
+	channel = channelOf(installedVersion)
+	base = UPDATES_BASE if base is None else base
+	mine = None
 	try:
-		found = check(installedVersion, abi, api)
-	except UpdateError as e:
-		return json.dumps({"error": str(e)})
+		found, mine = checkFromHost(installedVersion, abi, base)
+		source = "host"
+	except UpdateError as hostError:
+		try:
+			found = check(installedVersion, abi, api)
+			source = "github"
+		except UpdateError as e:
+			return json.dumps({"error": str(e), "channel": channel,
+			                   "hostError": str(hostError)})
+		except Exception:
+			return json.dumps({"error": "The update check failed.", "channel": channel})
 	except Exception:
-		return json.dumps({"error": "The update check failed."})
-	if found is None:
-		return json.dumps({"available": False, "channel": channelOf(installedVersion)})
-	found["available"] = True
-	return json.dumps(found)
+		return json.dumps({"error": "The update check failed.", "channel": channel})
+	out = {"available": found is not None, "channel": channel, "source": source}
+	if found is not None:
+		out.update(found)
+		out["available"] = True
+	if mine is not None:
+		# What the index says about the build that is running: About says this rather than
+		# guessing a channel from a version with no marker in it.
+		out["installed"] = mine
+	return json.dumps(out)
 
 
 def downloadJson(url, destDir, name="update.apk") -> str:

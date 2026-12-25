@@ -102,6 +102,49 @@ than `0.2.1+build.4` and a rebuild is offered as an update. `versionCode` still 
 with every build: it is what Android uses, and a build that installs over another must be a
 later one.
 
+## The release index on the host
+
+The app asks the host first: `<host>/index.json`. It is the app's own file, so it answers the one
+question that matters without GitHub at all, it can describe a build on a channel this install is
+not on, and it says whether a build was published as a pre-release - which is a fact About needs
+and GitHub's release list gives per release rather than per build.
+
+```json
+{
+  "schema": 1,
+  "updated": "2026-12-25T21:00:00Z",
+  "builds": [
+    {
+      "version": "0.2.2-dev.1+build.1",
+      "channel": "dev",
+      "prerelease": true,
+      "published": "2026-12-25T20:40:00Z",
+      "apks": {
+        "arm64-v8a": {"url": "https://.../dev/nvidiator-arm64-v8a.apk", "sha256": "...", "size": 120392503},
+        "universal": {"url": "https://.../dev/nvidiator-universal.apk", "sha256": "...", "size": 120000000}
+      }
+    }
+  ]
+}
+```
+
+`channel` is the build's own channel; when it is missing the app reads it from the version marker,
+which is the same rule as everywhere else. `prerelease` is carried and reported, and it never gates
+receipt. `apks` is keyed by ABI, with `universal` as the fallback for a phone whose own ABI is not
+listed; an entry with no APK for this phone is skipped rather than offered.
+
+The order a check follows, and what each step means:
+
+1. **The index.** If it answers, its answer is the answer - including "nothing newer", which ends
+   the check. GitHub is not consulted after a host answer, so the host cannot be overruled.
+2. **GitHub Releases**, when the index could not be read at all: no file, an error, an unreadable
+   document, or no `builds` list.
+3. **The check could not run.** Neither source answered, so the app says so and does not record the
+   check as one that happened.
+
+The index is not the patch manifest. `<host>/<channel>/manifest.json` lists patches between builds
+and is read only after an update has been chosen; the index is what chooses it.
+
 ## The release tags
 
 A release tag is `v` followed by the exact `versionName`, for example `v0.3.0-beta.2+build.7`.

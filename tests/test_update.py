@@ -183,6 +183,9 @@ server = http.server.HTTPServer(("127.0.0.1", 0), Github)
 threading.Thread(target=server.serve_forever, daemon=True).start()
 API = "http://127.0.0.1:%d/releases" % server.server_port
 u._allowInsecure = True
+# The host's index is asked before GitHub now. Point it at this server's 404 path so these tests
+# are about GitHub alone and never reach the real host; the index has its own section below.
+u.UPDATES_BASE = "http://127.0.0.1:%d/no-index-here" % server.server_port
 
 check("the check finds the beta for a beta install",
 	u.check("0.2.1-beta.1", "arm64-v8a", API)["version"], "0.3.0-beta.2")
@@ -210,6 +213,87 @@ check("checkJson names the channel of the release it offers",
 Github.state["code"] = 500
 check("checkJson turns a server error into a message",
 	"error" in json.loads(u.checkJson("0.2.1", "", API)), True)
+
+# --- the release index on the host -------------------------------------------------------------
+
+def build(version, channel=None, prerelease=True, abis=("arm64-v8a", "universal")):
+	return {
+		"version": version,
+		"channel": channel or u.channelOf(version),
+		"prerelease": prerelease,
+		"published": "2026-12-25T20:00:00Z",
+		"apks": dict((a, {"url": "https://e.test/%s-%s.apk" % (version, a), "size": 1000}) for a in abis),
+	}
+
+INDEX = [build("0.3.0-dev.2"), build("0.3.0-beta.1"), build("0.2.2"), build("0.2.1+build.9")]
+
+check("the index offers a dev install its newest acceptable build",
+	u.pickFromIndex(INDEX, "0.2.1-dev.1", "arm64-v8a")["version"], "0.3.0-dev.2")
+check("a stable install is offered only the stable build",
+	u.pickFromIndex(INDEX, "0.2.1+build.4", "arm64-v8a")["version"], "0.2.2")
+check("a build the install already has is not offered",
+	u.pickFromIndex(INDEX, "0.2.2", "arm64-v8a"), None)
+check("a build with no APK for this phone is skipped",
+	u.pickFromIndex([build("0.3.0", abis=("x86_64",))], "0.2.1", "arm64-v8a"), None)
+check("the pre-release flag comes through with the build",
+	u.pickFromIndex(INDEX, "0.2.1", "arm64-v8a")["prerelease"], True)
+check("the APK for this phone is chosen from the map",
+	u.pickFromIndex(INDEX, "0.2.1", "arm64-v8a")["url"], "https://e.test/0.2.2-arm64-v8a.apk")
+check("and the universal one when this phone's is not there",
+	u.pickFromIndex([build("0.3.0", abis=("universal",))], "0.2.1", "arm64-v8a")["url"],
+	"https://e.test/0.3.0-universal.apk")
+check("what the index says about the installed build",
+	u.installedEntry(INDEX, "0.2.2")["prerelease"], True)
+check("and nothing when it does not list it", u.installedEntry(INDEX, "0.1.0"), None)
+
+
+class Host(http.server.BaseHTTPRequestHandler):
+	state = {"code": 200, "payload": {"schema": 1, "builds": INDEX}}
+
+	def do_GET(self):
+		body = json.dumps(Host.state["payload"]).encode("utf-8")
+		self.send_response(Host.state["code"])
+		self.send_header("Content-Type", "application/json")
+		self.send_header("Content-Length", str(len(body)))
+		self.end_headers()
+		self.wfile.write(body)
+
+	def log_message(self, *a):
+		pass
+
+
+host = http.server.HTTPServer(("127.0.0.1", 0), Host)
+threading.Thread(target=host.serve_forever, daemon=True).start()
+BASE = "http://127.0.0.1:%d/updates" % host.server_port
+
+Github.state["code"], Github.state["payload"] = 200, RELEASES
+answer = json.loads(u.checkJson("0.2.1+build.4", "arm64-v8a", API, BASE))
+check("the host's index is asked first", answer["source"], "host")
+check("and its answer is what the app uses", answer["version"], "0.2.2")
+check("the answer carries what the index says about the installed build",
+	json.loads(u.checkJson("0.2.2", "arm64-v8a", API, BASE))["installed"]["channel"], "stable")
+
+Host.state["code"] = 404
+answer = json.loads(u.checkJson("0.2.1-dev.1", "arm64-v8a", API, BASE))
+check("a host with no index falls back to GitHub", answer["source"], "github")
+check("and GitHub's answer is used", answer["version"], "0.4.0-dev.3")
+
+Host.state["code"] = 200
+Github.state["code"] = 500
+answer = json.loads(u.checkJson("0.2.1+build.4", "arm64-v8a", API, BASE))
+check("a host that answers wins even when GitHub is broken", answer["source"], "host")
+
+Host.state["code"] = 500
+answer = json.loads(u.checkJson("0.2.1+build.4", "arm64-v8a", API, BASE))
+check("neither answering is an error, not an up-to-date answer", "error" in answer, True)
+check("and the error says the host was tried", "hostError" in answer, True)
+
+Host.state["code"] = 200
+Host.state["payload"] = {"schema": 1}
+Github.state["code"], Github.state["payload"] = 200, RELEASES
+check("an index with no builds in it is not an answer",
+	json.loads(u.checkJson("0.2.1", "", API, BASE))["source"], "github")
+
 
 # --- downloading -------------------------------------------------------------------------------
 

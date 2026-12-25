@@ -27,9 +27,21 @@ echo "The downloaded artifact holds:"
 find apks -type f | sort
 
 # The APK for this emulator: its own ABI, else the universal build, else whatever is there.
-APK=$(find apks -type f -name '*x86_64*.apk' | head -1)
+# The screens this check drives are reached through DebugTrampoline, which exists only in a debug
+# build, so this deliberately installs the debug variant. A run with a keystore builds both, and
+# the release APK in the same artifact is what gets published - this one is what gets driven. Say
+# which file was taken, so "the emulator passed" cannot later be read as "the release build was
+# installed".
+APK=$(find apks -type f -name '*x86_64*debug*.apk' | head -1)
+[ -n "$APK" ] || APK=$(find apks -type f -name '*debug*.apk' | head -1)
+[ -n "$APK" ] || APK=$(find apks -type f -name '*x86_64*.apk' | head -1)
 [ -n "$APK" ] || APK=$(find apks -type f -name '*universal*.apk' | head -1)
 [ -n "$APK" ] || APK=$(find apks -type f -name '*.apk' | head -1)
+echo "Installing $APK (the debug variant: the report screen and its debug door only exist there)"
+case "$APK" in
+  *debug*) ;;
+  *) echo "::warning::no debug variant in this artifact, so this check is driving a release build and the screens it needs may not exist" ;;
+esac
 if [ -z "$APK" ]; then
 	echo "::error::no APK in the downloaded artifact"
 	exit 1

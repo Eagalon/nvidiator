@@ -411,6 +411,14 @@ jobs:
         if: env.signed == 'true'
         run: ./gradlew --no-daemon assembleRelease -PrequireEspeak -PrequireBraille ${{ steps.ingest.outputs.flags }}
 
+      # The emulator job drives the About and update screens through DebugTrampoline, which exists
+      # only in a debug build. A signed run used to build the release variant alone, which left the
+      # emulator job with nothing it could drive; so a signed run builds both, and the release APK
+      # is the only one published.
+      - name: Build the debug variant as well, for the emulator
+        if: env.signed == 'true'
+        run: ./gradlew --no-daemon assembleDebug -PrequireEspeak -PrequireBraille ${{ steps.ingest.outputs.flags }}
+
       - name: Build a debug-signed APK (no keystore in this repository)
         if: env.signed != 'true'
         run: |
@@ -445,11 +453,15 @@ jobs:
             # leading app- so the name reads nvidiator-<flavour>-<abi>-<type>. The flavour is in
             # the name on purpose: this port installs beside the original author's build.
             base=${base#app-}
-            if [ "$signed" = "true" ]; then
-              cp "$apk" "out/nvidiator-${base}.apk"
-            else
-              cp "$apk" "out/nvidiator-${base}-DEBUG-SIGNED-not-a-release.apk"
-            fi
+            # The variant Gradle built is in its own file name, and that is what decides the
+            # published name. A run with a keystore builds both variants, so naming by the keystore
+            # rather than by the variant would hand a debug APK a release APK's name.
+            case "$base" in
+              *-debug|*-debug-*)
+                cp "$apk" "out/nvidiator-${base}-DEBUG-SIGNED-not-a-release.apk" ;;
+              *)
+                cp "$apk" "out/nvidiator-${base}.apk" ;;
+            esac
           done
           count=$(ls out/*.apk 2>/dev/null | wc -l)
           [ "$count" -gt 0 ] || { echo "::error::the build produced no APK"; exit 1; }
@@ -543,6 +555,59 @@ jobs:
             exit 1
           fi
 
+      # The gate above reads a file name, which is a label rather than evidence: a signed run now
+      # builds a debug variant as well, and the two sit in the same artifact. This one reads the
+      # signature out of each APK and keeps only the ones this channel's own keystore signed, so
+      # what reaches the release is decided by the artifact and not by the order of the steps.
+      - name: Keep only the APKs this channel's key signed
+        env:
+          CHANNEL: ${{ steps.channel.outputs.channel }}
+          KS_STABLE: ${{ secrets.ANDROID_KEYSTORE_BASE64_STABLE }}
+          KS_RC: ${{ secrets.ANDROID_KEYSTORE_BASE64_RC }}
+          KS_BETA: ${{ secrets.ANDROID_KEYSTORE_BASE64_BETA }}
+          KS_DEV: ${{ secrets.ANDROID_KEYSTORE_BASE64_DEV }}
+          PW_STABLE: ${{ secrets.ANDROID_KEYSTORE_PASSWORD_STABLE }}
+          PW_RC: ${{ secrets.ANDROID_KEYSTORE_PASSWORD_RC }}
+          PW_BETA: ${{ secrets.ANDROID_KEYSTORE_PASSWORD_BETA }}
+          PW_DEV: ${{ secrets.ANDROID_KEYSTORE_PASSWORD_DEV }}
+          AL_STABLE: ${{ secrets.ANDROID_KEY_ALIAS_STABLE }}
+          AL_RC: ${{ secrets.ANDROID_KEY_ALIAS_RC }}
+          AL_BETA: ${{ secrets.ANDROID_KEY_ALIAS_BETA }}
+          AL_DEV: ${{ secrets.ANDROID_KEY_ALIAS_DEV }}
+        run: |
+          set -e
+          case "$CHANNEL" in
+            stable) KS=$KS_STABLE; PW=$PW_STABLE; AL=$AL_STABLE ;;
+            rc) KS=$KS_RC; PW=$PW_RC; AL=$AL_RC ;;
+            beta) KS=$KS_BETA; PW=$PW_BETA; AL=$AL_BETA ;;
+            dev) KS=$KS_DEV; PW=$PW_DEV; AL=$AL_DEV ;;
+            *) echo "::error::unknown channel $CHANNEL"; exit 1 ;;
+          esac
+          if [ -z "$KS" ]; then
+            echo "::error::no keystore secret for the $CHANNEL channel, so nothing can be proved about what signed these APKs"
+            exit 1
+          fi
+          echo "$KS" | base64 -d > "$RUNNER_TEMP/channel.jks"
+          WANT=$(keytool -list -v -keystore "$RUNNER_TEMP/channel.jks" -storepass "$PW" -alias "$AL"             | grep -m1 'SHA256:' | sed 's/.*SHA256: //')
+          echo "The $CHANNEL channel's key is $WANT"
+          mkdir -p signed
+          for apk in apks/*.apk; do
+            GOT=$(python3 tools/apk_certificate.py "$apk" | head -1)
+            if [ "$GOT" = "$WANT" ]; then
+              cp "$apk" signed/
+              echo "$(basename "$apk") carries the $CHANNEL key"
+            else
+              echo "::warning::$(basename "$apk") is signed by $GOT, not by the $CHANNEL key, so it is not published"
+            fi
+          done
+          rm -f "$RUNNER_TEMP/channel.jks"
+          COUNT=$(ls signed/*.apk 2>/dev/null | wc -l)
+          if [ "$COUNT" -eq 0 ]; then
+            echo "::error::none of these APKs is signed by the $CHANNEL key, so there is nothing to publish"
+            exit 1
+          fi
+          echo "Publishing $COUNT APK(s) that carry the $CHANNEL key."
+
       # A release that is not in the changelog is the mistake AGENTS.md warns about, so the tag
       # is checked against CHANGELOG.md here, before anything is created. The same command also
       # refuses a README whose "Latest changes" section no longer matches the changelog.
@@ -630,7 +695,7 @@ jobs:
             FLAGS=()
             TITLE="Nvidiator ${TITLE_VERSION}"
           fi
-          gh release create "$TAG" apks/*.apk \
+          gh release create "$TAG" signed/*.apk \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "$TITLE" \

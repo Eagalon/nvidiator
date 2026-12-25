@@ -121,6 +121,22 @@ workflow = open(os.path.join(ROOT, ".github", "workflows", "android.yml"), encod
 checkTrue("the About check runs before the update check, which loads the emulator",
 	workflow.index("emulator-about-check.sh") < workflow.index("emulator-update-check.sh"))
 
+# A signed run builds both variants, so the artifact holds a release APK and a debug one. What
+# reaches a release must be decided by the artifact rather than by the order of the steps: the
+# publish job keeps only the APKs the channel's own keystore signed, and uploads from that set.
+checkTrue("the publish job proves each APK with the channel key",
+	"tools/apk_certificate.py" in workflow)
+checkTrue("and publishes only the APKs it proved",
+	"gh release create \"$TAG\" signed/*.apk" in workflow)
+checkTrue("and refuses when none of them carry it",
+	"none of these APKs is signed by the $CHANNEL key" in workflow)
+
+# The emulator drives screens that exist only in a debug build, so it has to pick that variant on
+# purpose and say which file it took.
+install = open(os.path.join(ROOT, "tools", "emulator-install-check.sh"), encoding="utf-8").read()
+checkTrue("the install check picks the debug variant first", "'*debug*.apk'" in install)
+checkTrue("and prints which file it installed", 'echo "Installing $APK' in install)
+
 warm = open(os.path.join(ROOT, "tools", "emulator-warm-up.sh"), encoding="utf-8").read()
 checkTrue("the warm-up closes the app first", "am force-stop" in warm)
 checkTrue("and waits for the Python core", "NVDA core ready" in warm)

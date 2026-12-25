@@ -23,7 +23,16 @@ adb shell am force-stop "$PKG"
 adb logcat -c
 # Started by its own activity rather than through monkey: monkey goes quiet when it cannot find a
 # launcher, and a silent failure here looked exactly like a core that would not start.
-adb shell am start -W -n "$PKG/com.irondonkey.nvidiator.MainActivity" >/dev/null 2>&1 || true
+#
+# The start's own output is printed rather than swallowed. A run where the app never came up at all
+# - no process, no log line - cannot be told from a run where it came up and the core stalled, if
+# the one command that launches it says nothing. This is how a silent failure gets read as a slow
+# core, and it has now cost several runs.
+echo "Starting the app:"
+adb shell am start -W -n "$PKG/com.irondonkey.nvidiator.MainActivity" || echo "am start exited $?"
+sleep 2
+echo "The app's process right after the start:"
+adb shell ps -A 2>/dev/null | grep -i nvidiator || echo "  none"
 
 # 150 seconds, not 90: this runs right after the update check has pulled a 120 MB APK through the
 # emulator, and on that loaded machine the core has taken far longer than the two seconds it needs

@@ -143,6 +143,9 @@ public class NvidiatorService extends AccessibilityService {
 
     @Override
     protected void onServiceConnected() {
+        // Debug only: this is the point where the Python core is started, so a start-path problem
+        // needs to show whether the service ever got here at all.
+        if (BuildConfig.DEBUG) Log.i("Nvidiator", "core: accessibility service connected");
         instance = this;
         Sounds.init(this);
         SpeechHistory.init(this);
@@ -352,12 +355,14 @@ public class NvidiatorService extends AccessibilityService {
 
     @Override
     public boolean onUnbind(Intent intent) {
+        if (BuildConfig.DEBUG) Log.i("Nvidiator", "core: accessibility service unbound");
         shutdown();
         return super.onUnbind(intent);
     }
 
     @Override
     public void onDestroy() {
+        if (BuildConfig.DEBUG) Log.i("Nvidiator", "core: accessibility service destroyed");
         // Turning NVDA off in accessibility settings lands here: say goodbye with NVDA's
         // own exit sound, the same way the start sound marks turning it on.
         if (!exiting) { try { Sounds.play("exit"); } catch (Throwable ignored) {} }

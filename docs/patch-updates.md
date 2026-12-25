@@ -28,6 +28,18 @@ produce the same archives, so a patch carries only what a person actually change
 A patch that is a tenth of the APK when almost nothing changed is telling you the build is not
 reproducible, not that the change was large.
 
+### What it measures, before and after
+
+| Pair | What changed | Patch |
+| --- | --- | --- |
+| `0.2.1+build.9` to `0.2.1+build.10` (build 9 patch 2) | real changes, and the archives above | 12,184,737 bytes |
+| `ea9f27d` to `3b6fa25` | the About screen: Java, strings, tests | 368,180 bytes (0.31%) |
+| `de12eb8` to `3b6fa25` | nothing in the app; only tools and the workflow | 6,706 bytes |
+
+The last row is the one that says the build is reproducible now: two builds whose app source is
+identical produce APKs that differ by the signing block and nothing else. Before, the same pair
+would have carried every Python archive.
+
 ## What a release publishes
 
 The publish job runs `tools/publish_patches.py --channel <the release's channel>` after the release exists. It takes the newest release

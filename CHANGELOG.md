@@ -11,32 +11,6 @@ every push and in the publish job with the tag it is about to create, so a versi
 here, or a README section that has drifted from this file, fails the build and refuses the release.
 Write the entry in the commit that sets the version, before the tag.
 
-
-## [0.2.2-rc.1+build.11] - 2026-12-25, 0.2.2 rc.1 build 11
-
-### Added
-
-- **Help, About** is a screen of its own: the version you are running and the name it shows, the
-  update channel this build belongs to, and three buttons for where to find Nvidiator - GitHub
-  releases, the Telegram channel, and the source code.
-
-### Changed
-
-- **Check for updates no longer says you are up to date when it could not look.** If the app has
-  just started and its Python side is not up yet, it waits, says it is starting, and then looks; if
-  it still cannot check it says so and asks you to try again in a moment. A check that could not run
-  also no longer counts as one of the six-hourly checks, so it cannot silence the next launch.
-- **A build takes updates from its own channel and the quieter ones below it**, and never from a
-  louder one: a stable build takes stable builds, a release candidate takes release candidates and
-  stable, and so on.
-
-### Important
-
-- **This is the first build signed with Nvidiator's own key rather than Android's debug key, so
-  installing it over the build you have means uninstalling that one first.** Android will not
-  replace a debug-signed app with a properly signed one. That is once, and only this time: every
-  release after this one installs over the last without an uninstall. Moving between channels still
-  means a fresh install, because each channel has its own key.
 ## [0.2.1+build.10] - 2026-12-25, 0.2.1 build 9 patch 2
 
 This is **build 9 patch 2**: the patch on build 9, and the name the app shows is "0.2.1 build 9

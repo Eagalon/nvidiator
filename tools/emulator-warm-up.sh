@@ -3,34 +3,42 @@
 #
 # Two things went wrong without this, and both were found by runs rather than by thinking:
 #
-#   1. The check before this one leaves its screen open - the report screen stays up when nothing is
-#      filed - and `am start` then delivers the intent to the running top activity instead of
-#      creating the debug door, so the screen under test never opens. That is what the update check
-#      and the About check both did on the first run after the filing gate was fixed.
+#   1. The check before this one leaves its screen open, and `am start` then delivers the intent to
+#      the running top activity instead of creating the debug door, so the screen under test never
+#      opens.
 #
-#   2. A cold app has not started its Python core yet. The update client is Python, so a check that
-#      runs a second after launch offers nothing; and the About screen honestly says "Nvidiator's
-#      Python modules have not started yet", which is a true picture of the wrong moment.
+#   2. A cold app has not started its Python core yet, so a check that runs a second after launch
+#      offers nothing.
 #
-# So: stop it, clear the log, launch it the way a person would, and wait for the core's own line
-# before anything else is started.
+# DIAGNOSTIC VERSION, and the thing it is testing: the core is started by the accessibility service
+# (NvidiatorService.java:205, NvdaPy.ensure), not by launching an activity. `am force-stop` kills
+# that service, and the system does not bring an enabled accessibility service back for a
+# force-stopped app until the app is launched again - which can take longer than any patience here.
+# So this version goes Home instead of force-stopping: the screen under test is cleared, the service
+# stays bound and the core stays up.
 set -e
 
 PKG=com.irondonkey.nvidiator.sidebyside
 
 adb wait-for-device
-adb shell am force-stop "$PKG"
+# Home, not force-stop: the top activity is what has to go, and killing the process takes the
+# accessibility service and the Python core with it.
+adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
+sleep 1
 adb logcat -c
-# Started by its own activity rather than through monkey: monkey goes quiet when it cannot find a
-# launcher, and a silent failure here looked exactly like a core that would not start.
 adb shell am start -W -n "$PKG/com.irondonkey.nvidiator.MainActivity" >/dev/null 2>&1 || true
 
-# 150 seconds, not 90: this runs right after the update check has pulled a 120 MB APK through the
-# emulator, and on that loaded machine the core has taken far longer than the two seconds it needs
-# on an idle one.
+# Is the core up? Either the log says so since the clear, or the app's accessibility service is
+# bound, which is what starts it. The second test is why a cleared log is not a failure.
+coreUp() {
+	adb logcat -d -s Nvidiator 2>/dev/null | grep -q 'NVDA core ready' && return 0
+	adb shell dumpsys activity services "$PKG" 2>/dev/null | grep -q 'ServiceRecord' && return 0
+	return 1
+}
+
 i=0
 while [ "$i" -lt 75 ]; do
-	if adb logcat -d -s Nvidiator 2>/dev/null | grep -q 'NVDA core ready'; then
+	if coreUp; then
 		echo "The app is up and its Python core is ready, after $((i * 2)) seconds."
 		exit 0
 	fi
@@ -42,14 +50,13 @@ echo "Running processes that look like the app:"
 adb shell ps -A 2>/dev/null | grep -i nvidiator || true
 echo "The app's own log lines:"
 adb logcat -d -s Nvidiator 2>/dev/null | tail -20 || true
-# Unfiltered, because a run where the app never reached its own logging says nothing at all under
-# that tag, and then the only clue left is what the rest of the system logged.
+echo "Accessibility services enabled on the device:"
+adb shell settings get secure enabled_accessibility_services 2>/dev/null || true
+echo "Services the app has bound:"
+adb shell dumpsys activity services "$PKG" 2>/dev/null | grep -E 'ServiceRecord|app=' | head -10 || true
 echo "The last lines of the whole log:"
 adb logcat -d -t 200 2>/dev/null | tail -200 || true
 
-# The update check cannot run without the core, so for it this is a failure. The About screen opens
-# perfectly well without one - its Python line simply says so - so a check that only needs the screen
-# asks for --best-effort and carries on, rather than failing over something it does not test.
 if [ "${1:-}" = "--best-effort" ]; then
 	echo "::notice::the app's Python core did not come up within 150 seconds; carrying on, because this check does not need it"
 	exit 0

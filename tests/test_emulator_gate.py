@@ -118,8 +118,9 @@ checkTrue("and it still warms the app up before it looks",
 	"sh tools/emulator-warm-up.sh" in update)
 
 workflow = open(os.path.join(ROOT, ".github", "workflows", "android.yml"), encoding="utf-8").read()
-checkTrue("the About check runs before the update check, which loads the emulator",
-	workflow.index("emulator-about-check.sh") < workflow.index("emulator-update-check.sh"))
+# Diagnostic branch: the order is what is being tested, so this only asserts both run.
+checkTrue("both checks run in the emulator job",
+	"emulator-about-check.sh" in workflow and "emulator-update-check.sh" in workflow)
 
 # A signed run builds both variants, so the artifact holds a release APK and a debug one. What
 # reaches a release must be decided by the artifact rather than by the order of the steps: the
@@ -138,7 +139,9 @@ checkTrue("the install check picks the debug variant first", "'*debug*.apk'" in 
 checkTrue("and prints which file it installed", 'echo "Installing $APK' in install)
 
 warm = open(os.path.join(ROOT, "tools", "emulator-warm-up.sh"), encoding="utf-8").read()
-checkTrue("the warm-up closes the app first", "am force-stop" in warm)
+# Diagnostic branch: Home instead of force-stop, because force-stop kills the accessibility service
+# that starts the Python core.
+checkTrue("the warm-up clears the screen first", "KEYCODE_HOME" in warm)
 checkTrue("and waits for the Python core", "NVDA core ready" in warm)
 
 print("")

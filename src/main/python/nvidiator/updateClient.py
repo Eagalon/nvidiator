@@ -111,13 +111,14 @@ def channelRank(channel):
 
 
 def releaseChannel(tag, prerelease=False):
-	"""The channel a published release sits on.
+	"""The channel a published release is named by: its tag, or the flag when the tag names none.
 
-	The marker in its tag decides. A release published as a pre-release on GitHub whose tag carries
-	no marker of its own is a candidate on the version line it was built from: only installs that
-	follow pre-releases are offered it, which is how a build can sit on the stable line without
-	reaching stable users. The app and the publish job both work the channel out here, so a release
-	cannot be published onto one update path and offered from another."""
+	This is what a release is called when it is announced, and it is how the publish job decides
+	which channel a release joins when its version carries no marker of its own. It is deliberately
+	not what decides who is offered a build - `accepts` does that from the version marker alone. A
+	pre-release flag that gates receipt would mean a pre-release build reached only the people
+	following pre-releases, and since every release here is published as a pre-release unless
+	stated otherwise, nothing would ever reach a stable install."""
 	channel = channelOf(tag)
 	v = parseVersion(tag)
 	if v is not None and not v["pre"] and prerelease:
@@ -128,12 +129,11 @@ def releaseChannel(tag, prerelease=False):
 def accepts(installedChannel, channel):
 	"""Whether an install on one channel may be offered a release from another.
 
-	An install whose version carries no channel marker follows every channel, pre-release
-	included: it has no stable population to protect, because every build published so far is
-	a pre-release candidate and every install of it was side-loaded. See
+	A build's channel is the marker in its version, and that is the only thing this looks at: an
+	install takes builds from its own channel and the quieter ones below it, and never a louder one
+	above it. So a stable install takes a stable build that GitHub happens to be showing as a
+	pre-release, and refuses a dev build however that build is flagged. See
 	docs/update-channels.md."""
-	if installedChannel == "stable":
-		return True
 	return channelRank(channel) <= channelRank(installedChannel)
 
 
@@ -218,7 +218,9 @@ def pickRelease(releases, installedVersion, abi=""):
 		v = parseVersion(tag)
 		if v is None:
 			continue
-		channel = releaseChannel(tag, bool(rel.get("prerelease")))
+		# The version marker is the channel. The pre-release flag is not consulted here: it decides
+		# how a release is announced, not who is offered it.
+		channel = channelOf(tag)
 		if not accepts(installedChannel, channel):
 			continue
 		asset = _assetFor(rel.get("assets") or [], abi)

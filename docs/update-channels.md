@@ -58,25 +58,33 @@ The update path is decided by the version: the workflow signs with the key of th
 one channel cannot install over a build on another, and a stable install cannot be offered a dev build
 even by mistake. The patch host base is `https://ttbot.cinovasoft.com/nvidiator-updates`.
 
-GitHub exposes one boolean - pre-release yes or no - and there are four channels, so the flag is a
-fallback rather than the source. **The version wins when the two disagree**, because it is what the
-app reads and what the signing key belongs to; a release whose flag contradicts its version is
-corrected, not announced around.
+GitHub exposes one boolean - pre-release yes or no - and there are four channels, so the flag is not
+where a build's channel comes from. **The version marker decides the channel**, because that is what
+the app reads and what the signing key belongs to.
 
-A release published as a **pre-release on GitHub** is treated as the `rc` channel when its tag
-carries no channel marker of its own. That is how a build can sit on the stable version
-line as a candidate without being offered to stable installs: tag it `v0.2.1+build.6`, publish it
-with the pre-release flag, and only installs that follow pre-releases see it. When the tag does
-carry a marker, the tag wins.
+The flag has two jobs, and neither of them is a gate on who receives a build:
 
-An install on a channel accepts a release from that channel or any quieter one:
+- it decides how a release is worded when it is announced; and
+- it supplies a channel for a release whose tag carries no marker of its own, which is what lets a
+  candidate be announced as a release candidate rather than as a full release.
+
+It must not gate receipt. Every release here is published as a pre-release unless stated otherwise,
+so if the flag decided who was offered a build, nothing would ever reach a stable install and the
+stable channel would be a channel nobody could receive.
+
+An install on a channel accepts a release from that channel or any quieter one, and never one above
+it:
 
 | This install | Is offered |
 | --- | --- |
-| stable `0.2.1` | every channel, pre-release included (proposed change, see below) |
+| stable `0.2.1` | stable |
 | pre-release `0.3.0-rc.1` | pre-release, stable |
 | beta `0.3.0-beta.2` | beta, pre-release, stable |
 | dev `0.3.0-dev.5` | dev, beta, pre-release, stable |
+
+So a stable install takes a stable-line build published with the pre-release flag - it is a stable
+build that GitHub is showing as a pre-release - and it refuses a dev build however that build is
+flagged.
 
 ### Ordering
 
@@ -125,19 +133,17 @@ its `versionName` still moves forward, for the same reason.
 
 ### What happens to the releases that already exist
 
-`v0.2.1`, `v0.2.1+build.2`, `v0.2.1+build.3` and `v0.2.1+build.4` carry no channel marker, and
-all four were published with the GitHub pre-release flag. Under the rule above that makes them
-pre-release builds of `0.2.1`, not stable ones: an install of `0.2.1+build.4` is offered nothing
-newer among them, and a stable install is not offered them at all. That is the rule working as
-written rather than a mistake in the history; the four releases stay exactly as they are, because
-tags are never rewritten and the flag is now part of what the app reads. `v0.2.1+build.6` is the
-first release published on purpose under it: no channel marker, flagged pre-release, offered only
-to installs that follow pre-releases.
+`v0.2.1`, `v0.2.1+build.2`, `v0.2.1+build.3` and `v0.2.1+build.4` carry no channel marker, and all
+four were published with the GitHub pre-release flag. Their marker is what counts, so they are
+stable builds of `0.2.1`: a stable install is offered them, and nothing among them is newer than
+`0.2.1+build.4`. The releases stay exactly as they are - tags are never rewritten - and the flag on
+them now says only that GitHub shows them as pre-releases. `v0.2.1+build.6` is the first release
+published with the flag on purpose, and it is a stable build for the same reason.
 
 The first release that carries a marker starts the marker scheme. Anything published from `dev`
-after this document lands should be tagged with the marker it belongs to, or, when it is a
-candidate on the version line it is built from, tagged `v<versionName>` and published with the
-pre-release flag, which says the same thing the other way.
+after this document lands should be tagged with the marker it belongs to; a candidate that must not
+reach a stable install carries its marker in the version - `rc`, `beta` or `dev` - because that is
+what keeps it away from them.
 
 ## What the app does
 

@@ -409,10 +409,11 @@ Menu, Help, **Check for updates...**, or the button on the main screen. The scre
 installed version and the channel this install follows. The channel comes from the version string,
 not from a setting: a version with a channel marker follows that channel and the quieter ones, and a
 version with no marker counts as stable. This build's version is `0.2.1+build.9`, which has no
-marker, so the line says **stable**. What that means in practice: an install with no marker follows
-the newest release of any kind, pre-release included, so a build 8 or build 9 install is offered the
-next build however it is flagged. Builds 7 and earlier followed only stable releases and
-were offered nothing at all while every release was a pre-release, which is why this one had to be
+marker, so the line says **stable**. What that means in practice: a stable install takes the stable
+builds, which are the ones with no marker in their version, and it refuses a beta or dev build
+however that build is flagged on GitHub. Builds before this one were offered nothing at all while
+every release was flagged as a pre-release, because that flag was being read as a gate on who
+receives a build rather than as a label, and that is fixed here. That is why this one had to be
 installed by hand.
 
 **Check for updates** reports either the newest build on your channel or a version with **Download

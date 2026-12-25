@@ -21,6 +21,12 @@ follow pre-releases, so it decides who can update, and that is his decision ever
 published as a normal release on the reasoning that it would then reach the people on build 7. It
 did, and it was still wrong: it changed the channel without his word.
 
+Where the gate is enforced today: a release that is flagged pre-release and sits on the stable
+version line gets no manifest or patch in `/stable/`, so a stable install is offered nothing until
+it is promoted (see "Build and publish update patches" in `.github/workflows/android.yml`). The
+app-side rule, a stable install refusing a flagged release on receipt, is the next release's first
+change.
+
 ### The version number is confirmed with him before every publish
 
 He said it plainly on 25 December 2026: "ask me before publishing and confirm the version number

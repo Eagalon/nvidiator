@@ -146,9 +146,13 @@ def run_flag(version, flag):
 		capture_output=True, text=True)
 	return proc.returncode, (proc.stdout + proc.stderr).strip()
 
+# The flag decides who is offered the build, so a build on the stable line may be published as a
+# pre-release and is then held back from stable installs until it is promoted. He settled that on
+# 25 December 2026: "the flag IS a gate". What stays refused is the other direction, a build whose
+# version names a channel going out as a full release.
 code, out = run_flag("0.2.1+build.10", "true")
-check("a stable version published as a pre-release is refused", code, 1)
-check("and the failure says to put the channel in the version", "Put the channel in the version" in out, True)
+check("a stable-line build may be published as a pre-release", code, 0)
+check("and the gate says it is kept off the stable update path", "kept off the stable update path" in out, True)
 code, out = run_flag("0.2.1-rc.3", "true")
 check("an rc version published as a pre-release passes", code, 0)
 code, out = run_flag("0.2.1-rc.3", "false")

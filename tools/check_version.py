@@ -64,20 +64,20 @@ def checkWalkthrough(path, version, label=None):
 
 
 def checkPrerelease(version, flag):
-	"""The version's channel marker and the GitHub flag have to say the same thing.
+	"""The flag may hold a build back, but it may not present one as what it is not.
 
-	The flag has two values and there are four channels, so it cannot name one; the marker can. A
-	release that is not stable therefore has to carry its channel in the version (-rc.N, -beta.N,
-	-dev.N), and a release whose version says stable has to be published as a full release. When the
-	two disagree the app would follow the version while the announcement and the update path followed
-	the flag, which is the drift this check exists to stop."""
+	The flag has two values and there are four channels, so it cannot name one; the marker can. What
+	the flag does is decide who is offered the build: he settled on 25 December 2026 that it is a gate
+	rather than a label, so a build on the stable version line may be published as a pre-release, and
+	it is then kept off the stable update path until it is promoted. The publish job keeps its
+	manifest out of /stable/ for exactly that case, and the app-side rule is the next release's work.
+	What is still refused is the other direction: a version whose marker names a channel cannot go out
+	as a full release, because the app would follow the marker while the page said otherwise."""
 	want = flag.strip().lower() == "true"
 	channel = channelOf(version)
 	if want and channel == "stable":
-		fail("%s has no channel marker, so it is a stable version, but it would be published as a "
-			"pre-release. Put the channel in the version - 0.2.1-rc.1 for a release candidate, "
-			"-beta.N or -dev.N for the others - so the app, the announcement and the update path all "
-			"say the same channel." % version)
+		sys.stderr.write("note: %s carries no channel marker, so it is a stable-line build published "
+			"as a pre-release. It is kept off the stable update path until it is promoted.\n" % version)
 	if not want and channel != "stable":
 		fail("%s is on the %s channel by its version, but it would be published as a full release. "
 			"A build that is not stable is published as a pre-release; fix the flag rather than the "

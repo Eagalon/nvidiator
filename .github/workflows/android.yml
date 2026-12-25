@@ -540,25 +540,36 @@ jobs:
       # case this release is, in the run record, rather than letting it pass quietly.
       - name: Say plainly when the build being published is debug-signed
         if: inputs.allow_debug_signed
+        env:
+          SIGNED: ${{ needs.build.outputs.signed }}
         run: |
-          if ls apks/*DEBUG-SIGNED* >/dev/null 2>&1; then
-            echo "::warning::Publishing a debug-signed APK because allow_debug_signed was ticked. Installers must uninstall this build before a signed build can replace it."
+          if [ "$SIGNED" = "true" ]; then
+            echo "allow_debug_signed was ticked, but this channel has a keystore, so its APKs are release-signed; nothing to warn about."
           else
-            echo "allow_debug_signed was ticked, but these APKs are release-signed; nothing to warn about."
+            echo "::warning::Publishing a debug-signed APK because allow_debug_signed was ticked. Installers must uninstall this build before a signed build can replace it."
           fi
 
+      # This used to look for a file named DEBUG-SIGNED in the artifact, and that was wrong the
+      # moment a signed run started building the debug variant too, for the emulator: the collect
+      # step names the debug variant DEBUG-SIGNED, so every signed run looked debug-signed to this
+      # gate, and the first one to reach it was refused. The build job already records whether this
+      # channel has a keystore, which is the fact the name was standing in for, so the gate reads
+      # that instead. Which APKs are actually published is still decided by their signatures, below.
       - name: Refuse to publish a debug-signed build unless it was allowed
         if: inputs.allow_debug_signed != true
+        env:
+          SIGNED: ${{ needs.build.outputs.signed }}
         run: |
-          if ls apks/*DEBUG-SIGNED* >/dev/null 2>&1; then
-            echo "::error::These APKs are debug-signed, because no ANDROID_KEYSTORE_BASE64 secret is set. Add the keystore secrets before publishing, or dispatch again with allow_debug_signed ticked if you accept that installers must uninstall before moving to a signed build."
+          if [ "$SIGNED" != "true" ]; then
+            echo "::error::This build was made without a keystore for its channel, so its APKs are debug-signed. Add the keystore secrets before publishing, or dispatch again with allow_debug_signed ticked if you accept that installers must uninstall before moving to a signed build."
             exit 1
           fi
+          echo "This channel has a keystore, so its APKs are release-signed; the check below keeps only the ones it signed."
 
-      # The gate above reads a file name, which is a label rather than evidence: a signed run now
-      # builds a debug variant as well, and the two sit in the same artifact. This one reads the
-      # signature out of each APK and keeps only the ones this channel's own keystore signed, so
-      # what reaches the release is decided by the artifact and not by the order of the steps.
+      # The gate above now reads the build job's keystore fact, which is still one step away from
+      # the artifact. This one reads the signature out of each APK and keeps only the ones this
+      # channel's own keystore signed, so what reaches the release is decided by the artifact and
+      # not by the order of the steps.
       - name: Keep only the APKs this channel's key signed
         env:
           CHANNEL: ${{ steps.channel.outputs.channel }}

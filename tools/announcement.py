@@ -89,10 +89,16 @@ def dateLabel(date):
 
 
 def labelOf(version):
-	"""0.2.1+build.10 reads as the label the app announces; the changelog's note names a patch."""
+	"""How the build is named when the changelog entry carries no name of its own.
+
+	0.2.1+build.10 is "0.2.1 build 10"; a candidate keeps its channel, "0.2.2 rc 1", because the
+	channel is the thing a person needs to hear and the build number is metadata."""
 	core = re.match(r"^(\d+\.\d+\.\d+)", version).group(1)
-	m = re.search(r"\+build\.(\d+)", version)
-	return core + (" build " + m.group(1) if m else "")
+	m = re.match(r"^\d+\.\d+\.\d+-([0-9A-Za-z.-]+)(?:\+|$)", version)
+	if m:
+		return core + " " + " ".join(part for part in m.group(1).split(".") if part)
+	b = re.search(r"\+build\.(\d+)", version)
+	return core + (" build " + b.group(1) if b else "")
 
 
 def entryOf(version, changelog=CHANGELOG):

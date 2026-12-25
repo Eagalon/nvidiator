@@ -64,11 +64,15 @@ r = analyse({"manifest.ini": MANIFEST,
              "globalPlugins/demo.py": "import sys\nif sys.platform == 'win32':\n    import windowsOnlyThing\n" + PLUGIN.split("\n", 1)[1]})
 check("platform-guarded import is not fatal", r["support"], "partial")
 
-# 7. synthesizer, braille and vision drivers: their driver loads, but Android has no such
-# output device, so the add-on is kept and marked partial.
-for folder in ("synthDrivers", "brailleDisplayDrivers", "visionProviders"):
+# 7. braille and vision drivers: their driver loads, but Android has no such output device, so
+# the add-on is kept and marked partial. A synthesizer add-on is not one of these any more: it is
+# listed in Preferences > Speech and runs, which is what the checker says and what this now checks.
+for folder in ("brailleDisplayDrivers", "visionProviders"):
     r = analyse({"manifest.ini": MANIFEST, "globalPlugins/demo.py": PLUGIN, folder + "/driver.py": "import brailleDisplayDrivers\n"})
     check("driver add-on kept as partial: " + folder, r["support"], "partial")
+r = analyse({"manifest.ini": MANIFEST, "globalPlugins/demo.py": PLUGIN,
+             "synthDrivers/driver.py": "import synthDriverHandler\n"})
+check("a synthesizer add-on runs fully", r["support"], "full")
 
 # 8. nothing that runs: no global plugin
 r = analyse({"manifest.ini": MANIFEST, "readme.txt": "hello"})
@@ -112,6 +116,20 @@ check("still noted as partial for the app modules", "app modules" in r["reason"]
 # 13. the Java side gets JSON and never an exception
 out = json.loads(addonAnalysis.analyseJson(os.path.join(HERE, "no-such-file.nvda-addon")))
 check("missing file reported as unsupported", out["support"], "unsupported")
+
+# 14. the standard library is the phone's, not the build machine's. Chaquopy's interpreter is
+# Python 3.13 (build.gradle), and the list was built from Python 3.11, so an add-on that imports a
+# module Python has since removed was offered as "full" and then failed to load on the phone.
+REMOVED_SINCE_3_11 = ("imp", "distutils", "telnetlib", "cgi", "uu", "xdrlib", "asynchat",
+                      "asyncore", "smtpd", "aifc", "nntplib", "pipes", "sunau", "crypt")
+for mod in REMOVED_SINCE_3_11:
+	r = analyse({"manifest.ini": MANIFEST,
+	             "globalPlugins/demo.py": "import %s\n" % mod + PLUGIN.split("\n", 1)[1]})
+	check("a package importing the removed %s is not offered" % mod, r["support"], "unsupported")
+for mod in ("json", "sqlite3", "re", "tkinter", "audioop"):
+	r = analyse({"manifest.ini": MANIFEST,
+	             "globalPlugins/demo.py": "import %s\n" % mod + PLUGIN.split("\n", 1)[1]})
+	check("a package importing %s is still offered" % mod, r["support"], "full")
 
 print("%d failed" % fails)
 sys.exit(1 if fails else 0)

@@ -82,6 +82,10 @@ public class PythonConsoleActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        // The history is kept between visits to this screen, so a fresh one starts after its newest
+        // command: the position began at 0, and the first Previous (or Up) then gave the oldest
+        // command ever typed, which Enter would have run again.
+        historyPos = history.size();
         String title = UiText.get(this, "pythonConsoleTitle");
         setTitle(title);
         LinearLayout root = new LinearLayout(this);

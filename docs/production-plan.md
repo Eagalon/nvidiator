@@ -583,6 +583,8 @@ Before the service is enabled there is no screen reader. `MainActivity` must spe
 **Done when:** Espresso `AccessibilityChecks` runs on every activity in CI with no "no label", "small touch target" or "missing state" errors.
 **Size:** L.
 
+**The console's history, 25 December 2026.** The Python console keeps its command history between visits, and the position in that history began at 0 for every new screen, so the first Previous (or Up) after opening the console gave the oldest command ever typed rather than the last one - and Enter would have run it. The position now starts at the end of the history. `tests/test_console.py` holds it; the screen itself needs a device to try.
+
 ### 5.3 Accessibility by construction in the form renderer
 `WxFormActivity` (1,532 lines) draws add-on dialogs as real Android widgets. Add a conformance test that walks the rendered tree and asserts every widget type maps to a labelled, focusable, stated node, and fails when a new widget type is added without a mapping. Add-ons are third-party code; their accessibility should not depend on the add-on author.
 

@@ -34,7 +34,7 @@ android {
         // "+build.2" is semver build metadata: it identifies the build without changing version
         // precedence, so 0.2.1+build.2 still orders as 0.2.1. The number the check compares is
         // everything before the first "+" or "-".
-        versionName = "0.2.1+build.10"
+        versionName = "0.2.1+build.11"
         ndk {
             // Python 3.11 is the last Python Chaquopy builds for 32-bit phones.
             // Python 3.13 (PEP 701 f-strings, newer bundled libraries) dropped 32-bit ABIs.

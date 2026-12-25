@@ -5,8 +5,7 @@ gestures and keyboard commands to a phone, along with NVDA's add-on support and 
 It is not made or endorsed by NV Access.
 
 This page is for someone who has just installed it and has never opened it. It goes screen by
-screen: what you land on, what is there, and what to do next. Everything here describes
-**0.2.1 build 9 patch 2**, the pre-release on the Releases page.
+screen: what you land on, what is there, and what to do next. Everything here describes **0.2.1 build 11**, the pre-release on the Releases page.
 
 Keep your current screen reader installed. Nvidiator is a pre-release and is not yet meant to be
 your only reader.

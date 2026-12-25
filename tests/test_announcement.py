@@ -87,6 +87,12 @@ checkTrue("the link is the release's own", "https://x.invalid/stable" in stable_
 checkTrue("what changed is in it", "A thing changed" in stable_text)
 checkTrue("the version and the date are in it", "Version 0.3.0, published 25 December 2026" in stable_text)
 
+# Each channel has its own signing key, so changing channel is an uninstall and a fresh install.
+# Saying otherwise in an announcement would send people to a screen that cannot do it.
+for name, text in (("stable", stable_text), ("rc", rc_text), ("dev", dev_text)):
+	checkTrue("the %s announcement says moving channel is a fresh install" % name, "fresh install" in text)
+	checkTrue("and does not suggest the app can switch channel for you", "switch" not in text.lower())
+
 # --- the block the bot reads ---------------------------------------------------------------------
 
 body = announcement.body("Notes for a release.\n", rc_text)

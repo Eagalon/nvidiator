@@ -9,3 +9,5 @@ Version {{label}}, published {{date}}
 {{url}}
 
 {{update_line}}
+
+{{switch_line}}

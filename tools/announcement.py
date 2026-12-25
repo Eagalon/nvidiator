@@ -77,6 +77,13 @@ CHANNELS = {
 	},
 }
 
+#: Every announcement ends with this, because it is a fact about the keys rather than about one
+#: build: each channel has its own APK signing key, so Android treats them as different apps and
+#: will not replace one with another. Moving channel is a fresh install, not an update, and nothing
+#: in an announcement may suggest that the app can do it for you.
+SWITCH_LINE = ("Moving to another channel is a fresh install, not an update: each channel has its own "
+	"signing key, so Android will not replace one channel's app with another's.")
+
 MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September",
 	"October", "November", "December"]
 
@@ -203,6 +210,7 @@ def render(tag, url, prerelease=None, notes=None, changelog=CHANGELOG, template=
 		"{{date}}": dateLabel(entry["date"]),
 		"{{url}}": url,
 		"{{update_line}}": CHANNELS[channel]["update"],
+		"{{switch_line}}": SWITCH_LINE,
 	}.items():
 		text = text.replace(key, value)
 	return channel, text.strip() + "\n"

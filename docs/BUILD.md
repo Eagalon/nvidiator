@@ -70,44 +70,66 @@ the version, and the release is flagged pre-release unless the tag names the sta
 
 ## Signing a release
 
-Every build so far is debug-signed with a key Android's build tools make fresh on the machine that
-builds it. That is why every release note says to expect an uninstall first, and it is why an update
-by patch cannot work yet: a patch rebuilds the APK this phone has installed, and that APK has to be
-replaced by a build signed with the same key.
+Each channel has its own APK signing key. A key is an app's identity to Android: a build signed with
+another channel's key cannot install over it, so a dev build cannot land on a stable install and a
+stable build cannot overwrite a dev one. The cost is the same fact seen from the other side, and it
+is real: **moving between channels is an uninstall and a fresh install**, never an in-app update.
 
-Signing properly is four steps, and the first two are the owner's:
+Until the four keys exist, every build is debug-signed with a key Android's build tools make fresh on
+the machine that builds it. That is why an update by patch cannot work yet: a patch rebuilds the APK
+the phone has installed, and that APK has to be replaced by a build signed with the same key.
 
-1. Make one key per channel, once, on a machine he controls (`-alias nvidiator-stable`,
-   `-alias nvidiator-rc`, and so on):
+### Making the four keys
 
-   ```
-   keytool -genkeypair -keystore nvidiator-release.jks -alias nvidiator -keyalg RSA -keysize 4096 -validity 10000
-   ```
+One command, no prompts, no passwords typed anywhere:
 
-2. Keep two copies of `nvidiator-release.jks` and its passwords somewhere he controls. It is the
-   app's identity: lose it and no future build can ever update an installed app, and anyone who has
-   it can sign a build that installs over this one.
+```
+python3 tools/make_keystores.py --out ~/nvidiator-keys
+```
 
-3. Add the secrets. Whether this is one key for every channel or one per channel is his decision and
-   is still open (per-channel keys make each channel its own app, so changing channel would mean
-   uninstall and reinstall); the workflow reads whichever is there. For one key for every channel,
-   use the four unsuffixed names. For a key per channel, add the channel's name to each of the four -
-   `_STABLE`, `_RC`, `_BETA`, `_DEV` - and the workflow signs with the key of the channel in the
-   version. The per-channel names are:
-   `ANDROID_KEYSTORE_BASE64_STABLE` (`base64 -w0 nvidiator-stable.jks`),
-   `ANDROID_KEYSTORE_PASSWORD_STABLE`, `ANDROID_KEY_ALIAS_STABLE`, `ANDROID_KEY_PASSWORD_STABLE`,
-   and the same four for `_RC`, `_BETA` and `_DEV`, each from its own key. A channel with its own key
-   never falls back to another channel's, because that would let one channel's build install over
-   another's; the unsuffixed `ANDROID_KEYSTORE_BASE64` and its companions are used only while a
-   channel has none of its own, and are what a single-key repository had before the split.
+It writes `nvidiator-stable.jks`, `nvidiator-rc.jks`, `nvidiator-beta.jks` and `nvidiator-dev.jks`,
+each a PKCS#12 keystore with its own alias (`nvidiator-stable` and so on), its own 32-character
+password, and a 4096-bit RSA key valid for 10000 days. Beside them it writes `secrets.env`, which
+holds the sixteen values the repository secrets take, and `BACKUP.txt`, which says what to keep. It
+prints no password and no base64 blob, and it checks that no two channels share an alias, a password
+or a certificate.
 
-4. Nothing else. `build.gradle` reads `NVDA_KEYSTORE_FILE` and the three passwords, the workflow
-   writes the keystore from the secret, and the publish job stops refusing a debug-signed APK. The
-   next build is release-signed.
+It refuses to run a second time. A new key would be a new identity, and every install on that channel
+would have to be uninstalled; if that is really what you want, delete the directory first and accept
+that cost.
+
+### What has to be backed up, and where
+
+The four `.jks` files and `secrets.env`, offline, in a password manager or vault, with a second copy
+somewhere else. They are each channel's identity. Lose a keystore or its password and no future build
+can ever update that channel's installs, because Android only replaces an app with one signed by the
+same key; the recovery is a new key and everyone on that channel uninstalling and installing again.
+Anyone who has a keystore and its password can sign a build that installs over it, so they are
+secrets in the ordinary sense.
+
+### Putting them into the repository
+
+```
+python3 tools/make_keystores.py --out ~/nvidiator-keys --set-secrets --repo Eagalon/nvidiator
+```
+
+That reads `secrets.env` and sets, for each channel, `ANDROID_KEYSTORE_BASE64_<CHANNEL>`,
+`ANDROID_KEYSTORE_PASSWORD_<CHANNEL>`, `ANDROID_KEY_ALIAS_<CHANNEL>` and
+`ANDROID_KEY_PASSWORD_<CHANNEL>`, without printing any of them. It makes no new key, so it is safe to
+run again on the same directory.
+
+A channel with its own key never falls back to another channel's, because that would be the very
+install the keys exist to prevent. The unsuffixed `ANDROID_KEYSTORE_BASE64` and its companions are
+used only while a channel has none of its own; they are what a single-key repository had before the
+split.
+
+Nothing else is needed. `build.gradle` reads `NVDA_KEYSTORE_FILE` and the three values, the workflow
+writes the keystore from the secret, and the publish job stops refusing a debug-signed APK. The next
+build on that channel is release-signed.
 
 Every install made before that change has to be uninstalled once more, because Android will not
-replace an app signed by another key. After that, updates install over the previous build, and
-patches can be used.
+replace an app signed by another key. After that, updates install over the previous build within a
+channel, and patches can be used.
 
 ## Where the documentation is
 

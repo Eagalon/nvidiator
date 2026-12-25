@@ -37,20 +37,26 @@ people the patch is for. The label and `versionName` are therefore allowed to di
 and the walkthrough check compares the page a new tester reads against the label, which is the name a
 person is actually told.
 
-| Marker | Channel | Who follows it | Signing key (pending) | Update path |
+| Marker | Channel | Who follows it | Signing key | Update path |
 | --- | --- | --- | --- | --- |
 | none | stable | stable, rc, beta, dev | `ANDROID_KEYSTORE_BASE64_STABLE` | `<host>/stable/` |
 | `-rc.N`, `-alpha.N`, any other tag | rc | rc, stable | `ANDROID_KEYSTORE_BASE64_RC` | `<host>/rc/` |
 | `-beta.N` | beta | beta, rc, stable | `ANDROID_KEYSTORE_BASE64_BETA` | `<host>/beta/` |
 | `-dev.N` | dev | dev, beta, rc, stable | `ANDROID_KEYSTORE_BASE64_DEV` | `<host>/dev/` |
 
-Whether the APK signing key is one key for every channel or one per channel is the owner's decision
-and is still open; per-channel keys would make each channel its own app, so changing channel would
-mean uninstall and reinstall, while one key keeps updates in place. The update path is settled and is
-decided by the version: the workflow signs with the key of the channel in `versionName`, and the app reads
-`<host>/<its own channel>/manifest.json` and nothing else. A build on one channel cannot install over
-a build on another, and a stable install cannot be offered a dev build even by mistake. The patch host
-base is `https://ttbot.cinovasoft.com/nvidiator-updates`.
+**Each channel has its own APK signing key.** The owner asked for it on 25 December 2026, for the
+reason the keys are worth having: a key is an app's identity to Android, so a build signed with
+another channel's key cannot install over it, which keeps a dev build off a stable install and a
+stable build from overwriting a dev one. The cost is the same fact seen from the other side, and it
+is part of the decision rather than a surprise: **moving between channels is an uninstall and a fresh
+install**, never an in-app update, and the announcements say so. `tools/make_keystores.py` makes the
+four keys once, each with its own alias and password, and `docs/BUILD.md` says what has to be backed
+up and what losing one costs.
+
+The update path is decided by the version: the workflow signs with the key of the channel in
+`versionName`, and the app reads `<host>/<its own channel>/manifest.json` and nothing else. A build on
+one channel cannot install over a build on another, and a stable install cannot be offered a dev build
+even by mistake. The patch host base is `https://ttbot.cinovasoft.com/nvidiator-updates`.
 
 GitHub exposes one boolean - pre-release yes or no - and there are four channels, so the flag is a
 fallback rather than the source. **The version wins when the two disagree**, because it is what the
@@ -152,9 +158,11 @@ checksum that does not match, a signature that is not this app's - falls back to
 
 One thing blocks patches from being useful today, and it is not the patch code: every build is
 debug-signed with a key made fresh on the build machine, so no build can install over the previous
-one, and a patch has nothing to apply itself to. A release key is the owner's decision - see
-`docs/BUILD.md` for what it takes - and until there is one, an update is still uninstall, install,
-set the app up again.
+one, and a patch has nothing to apply itself to. The keys are decided - one per channel - and
+`tools/make_keystores.py` makes them; `docs/BUILD.md` says what to back up. Until the four exist as
+repository secrets, an update is still uninstall, install, set the app up again. The first build
+signed with a channel's key is the last one that needs an uninstall: after that, updates and patches
+replace it in place.
 
 ## Reporting a bug, and the ingest key
 

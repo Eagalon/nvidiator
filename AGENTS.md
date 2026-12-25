@@ -109,14 +109,18 @@ There are four channels - `stable`, `rc`, `beta`, `dev` - and a build belongs to
   `-beta.2`, `-dev.3`, and no marker means stable. It is baked into the build and read at runtime
   (`Updater.channel()` and `channelOf()`); there is no setting, and nothing may offer a way to
   choose it at check time. A build only ever sees releases from its own channel and quieter ones.
-- **Signing is not settled: the owner has not chosen yet.** One APK key for every channel, or one key
-  per channel, is his decision and it is open. Per-channel keys would make each channel its own app,
-  so changing channel would cost an uninstall and a reinstall; one key keeps the update in place.
-  Until he says which, the workflow uses `ANDROID_KEYSTORE_BASE64_<CHANNEL>` when that channel has a
-  key and the single `ANDROID_KEYSTORE_BASE64` otherwise, so either answer is a configuration change
-  and not a rewrite. What is settled and must stay: the app checks the signing certificate before it
-  offers an APK to the installer, and a build signed by a different certificate is refused with a
-  plain message rather than failing inside the installer.
+- **Each channel has its own APK signing key. This is decided; do not reopen it.** The owner asked
+  for it on 25 December 2026 for the reason the keys exist: a key is an app's identity to Android, so
+  no build of one channel can install over a build of another, and a dev build cannot land on a
+  stable install even by accident. The cost is on the record and is part of the decision: moving
+  between channels is an uninstall and a fresh install, never an in-app update, and every
+  announcement says so. `tools/make_keystores.py` makes the four keys once, with a distinct alias and
+  password each; `docs/BUILD.md` says what has to be backed up and what losing one costs. A channel
+  with its own key never falls back to another channel's, because that would be the very install the
+  keys prevent; the unsuffixed `ANDROID_KEYSTORE_BASE64` is only for a repository that has no
+  per-channel key yet. What must stay: the app checks the signing certificate before it offers an APK
+  to the installer, and a build signed by a different certificate is refused with a plain message
+  rather than failing inside the installer.
 - **One update path per channel.** Patches and the manifest live under
   `<host>/nvidiator-updates/<channel>/`, and an install reads only its own channel's path. Nothing
   falls back to another channel's manifest.

@@ -709,6 +709,5 @@ jobs:
           path: |
             about-1-top.png
             about-2-links.png
-            about-3-more.png
             about-order.txt
           if-no-files-found: warn

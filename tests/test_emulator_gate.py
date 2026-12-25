@@ -140,6 +140,9 @@ checkTrue("and prints which file it installed", 'echo "Installing $APK' in insta
 warm = open(os.path.join(ROOT, "tools", "emulator-warm-up.sh"), encoding="utf-8").read()
 checkTrue("the warm-up closes the app first", "am force-stop" in warm)
 checkTrue("and waits for the Python core", "NVDA core ready" in warm)
+# Launching the app does not start Python - the accessibility service does that, and nothing in CI
+# enables it - so the warm-up asks for the core through the debug door rather than assuming it.
+checkTrue("and asks for the core instead of assuming a launch starts it", "target core" in warm)
 
 print("")
 print("%d failed" % fails)

@@ -29,7 +29,12 @@ adb logcat -c
 # the one command that launches it says nothing. This is how a silent failure gets read as a slow
 # core, and it has now cost several runs.
 echo "Starting the app:"
-adb shell am start -W -n "$PKG/com.irondonkey.nvidiator.MainActivity" || echo "am start exited $?"
+# Through the debug door with target=core, because launching the app does not start Python:
+# NvidiatorService starts it when the reader is turned on, and no step in CI enables that service.
+# Every earlier "core ready after 0 seconds" was a line left in the log by the install check's own
+# launch, not a core this warm-up had brought up.
+adb shell am start -W -n "$PKG/com.irondonkey.nvidiator.DebugTrampoline" --es target core \
+	|| echo "am start exited $?"
 sleep 2
 echo "The app's process right after the start:"
 adb shell ps -A 2>/dev/null | grep -i nvidiator || echo "  none"

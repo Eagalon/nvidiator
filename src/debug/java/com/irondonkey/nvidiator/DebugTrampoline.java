@@ -5,6 +5,7 @@
 // given, and finishes at once. The release manifest has no such activity.
 //   --es target update   opens Check for updates
 //   --es target about    opens About, which is what a screenshot of that screen needs
+//   --es target core     starts the Python core and nothing else, then finishes
 //   anything else        opens Report a bug (or Send feedback, from --es kind)
 // Not affiliated with or endorsed by NV Access. Licensed under the GNU GPL version 2.
 package com.irondonkey.nvidiator;
@@ -23,6 +24,18 @@ public class DebugTrampoline extends Activity {
         String target = getIntent().getStringExtra("target");
         boolean update = "update".equals(target);
         boolean about = "about".equals(target);
+        if ("core".equals(target)) {
+            // Launching the app does not start Python: on a phone the accessibility service does
+            // that when the reader is turned on, and the screens that need it start it themselves.
+            // A test that needs the core has to ask for it, and this is the door to ask through.
+            Log.i(TAG, "TRAMPOLINE: starting the Python core");
+            new Thread(() -> {
+                boolean ok = NvdaPy.ensure(getApplicationContext());
+                Log.i(TAG, "TRAMPOLINE: core " + (ok ? "ready" : "did not start"));
+            }, "trampoline-core").start();
+            finish();
+            return;
+        }
         Intent i = new Intent(this,
                 update ? UpdateActivity.class : about ? AboutActivity.class : ReportActivity.class);
         if (getIntent().getExtras() != null) i.putExtras(getIntent().getExtras());

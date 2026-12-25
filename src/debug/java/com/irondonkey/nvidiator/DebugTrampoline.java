@@ -49,6 +49,10 @@ public class DebugTrampoline extends Activity {
             new Thread(() -> {
                 try {
                     NvdaPy.ensure(getApplicationContext());
+                    // installBundle needs the add-on handler to have initialised: without this it
+                    // fails with "expected str, bytes or os.PathLike object, not NoneType", which
+                    // is what the first device run hit.
+                    Addons.start(getApplicationContext());
                     java.io.File f = new java.io.File(getCacheDir(), "door-" + file);
                     try (java.io.InputStream in = getAssets().open("addonLibrary/" + file);
                          java.io.OutputStream out = new java.io.FileOutputStream(f)) {

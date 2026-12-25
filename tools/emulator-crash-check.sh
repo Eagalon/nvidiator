@@ -81,7 +81,9 @@ fi
 
 fail=0
 for want in "$WHY" "java.lang.RuntimeException" "--- stack ---" "--- last log lines ---" "at com.irondonkey.nvidiator" "Version: " "Android: "; do
-	if printf '%s' "$CRASH" | grep -qF "$want"; then
+	# -- before the pattern: these strings begin with "---", and without it grep reads them as
+	# options, matches nothing, and reports a crash file that is complete as missing its sections.
+	if printf '%s' "$CRASH" | grep -qF -- "$want"; then
 		echo "The crash file has: $want"
 	else
 		echo "::error::the crash file does not have: $want"
@@ -94,6 +96,9 @@ if [ "$fail" != "0" ]; then
 	exit 1
 fi
 echo "The crash file is $(printf '%s' "$CRASH" | wc -c) characters."
+
+echo "How the crash was taken:"
+adb logcat -d -s NvidiatorCrash AndroidRuntime | grep -iE "handler|kill|uncaught|FATAL" | head -6 | sed 's/^/  /'
 
 # The offer: the next start notices the crash and puts a notification up. Starting the core is the
 # cheapest way to start the app without opening a screen. The notification permission is granted

@@ -98,8 +98,23 @@ check("the changelog waits for an update, not a first install",
 # same order. The description is the label alone; the state comes from the widget.
 check("the settings check box describes its label, not its state",
       "cb.setContentDescription(label);" in settings, True)
-check("no state word is written into a description",
-      '", checked"' in settings or '", not checked"' in settings, False)
+
+# The rule reads every file that writes a content description, not one screen. It used to read only
+# SettingsActivity, which is why it stayed green while the screen the person actually hit - an
+# add-on's settings dialog - went on saying every state twice.
+import re
+state_words = ('", checked"', '", not checked"', '", selected"', '", unselected"')
+offenders = []
+for name in sorted(os.listdir(JAVA)):
+	if not name.endswith(".java"):
+		continue
+	text = read(name)
+	for call in re.finditer(r"setContentDescription\((?:[^;]|\)\s*;)*?\);", text):
+		for word in state_words:
+			if word in call.group(0):
+				offenders.append(name + ": " + word)
+				break
+check("no screen writes a widget's state into its description", offenders, [])
 
 print("%d failed" % fails)
 sys.exit(1 if fails else 0)

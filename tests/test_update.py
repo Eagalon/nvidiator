@@ -246,5 +246,19 @@ except u.UpdateError as e:
 	check("plain http is refused", "secure (https)" in str(e), True)
 
 server.shutdown()
+
+# --- a check that could not run does not count as one --------------------------------------------
+# The launch check used to write LAST_CHECK before it called the client, so a check that failed - the
+# usual case when GitHub rate-limits the address - silenced the next six hours. Both screens now
+# record a check only after it has answered, and only inside the guard that says it ran.
+JAVA = os.path.join(HERE, "..", "src", "main", "java", "com", "irondonkey", "nvidiator")
+for name in ("MainActivity.java", "UpdateActivity.java"):
+	with open(os.path.join(JAVA, name), encoding="utf-8") as handle:
+		text = handle.read()
+	check(name + " records a check only after asking the client",
+		text.index("Updater.check(") < text.index("Prefs.put(this, Updater.LAST_CHECK"), True)
+	check(name + " and only when the answer says it ran",
+		"UpdateAnswer.tryAgainLater" in text, True)
+
 print("%d failed" % fails)
 sys.exit(1 if fails else 0)

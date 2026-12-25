@@ -78,9 +78,15 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) {
         }
         if (System.currentTimeMillis() - last < Updater.LAUNCH_INTERVAL_MS) return;
-        Prefs.put(this, Updater.LAST_CHECK, String.valueOf(System.currentTimeMillis()));
         new Thread(() -> {
             org.json.JSONObject o = Updater.check(this);
+            // Only a check that actually ran counts as one, which is the rule the update screen
+            // already keeps (UpdateActivity). Recording it before the check meant a check that
+            // could not run - the usual case when GitHub rate-limits the address - silenced the
+            // next six hours, so the person saw nothing and nothing told them why.
+            if (!UpdateAnswer.tryAgainLater(o.optString("state", UpdateAnswer.UNREADABLE))) {
+                Prefs.put(this, Updater.LAST_CHECK, String.valueOf(System.currentTimeMillis()));
+            }
             runOnUiThread(() -> showUpdate(o));
         }).start();
     }

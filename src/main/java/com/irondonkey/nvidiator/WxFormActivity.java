@@ -995,7 +995,7 @@ public class WxFormActivity extends Activity {
                 rb.setMinHeight(Ui.dp(this, 48));
                 rb.setEnabled(enabled);
                 rb.setChecked(curSel.contains(pos));
-                rb.setContentDescription(text + (curSel.contains(pos) ? ", selected" : ""));
+                rb.setContentDescription(text);
                 rb.setOnClickListener(vRow -> {
                     Set<Integer> s = new HashSet<>();
                     s.add(pos);
@@ -1006,7 +1006,7 @@ public class WxFormActivity extends Activity {
                             boolean isThis = (c == pos);
                             ((RadioButton) child).setChecked(isThis);
                             String tRow = c < opts.size() ? opts.get(c) : "";
-                            child.setContentDescription(tRow + (isThis ? ", selected" : ""));
+                            child.setContentDescription(tRow);
                         }
                     }
                     sendValue(i, pos);
@@ -1022,9 +1022,17 @@ public class WxFormActivity extends Activity {
         return out;
     }
 
+    /** The description of a widget whose state the platform already speaks.
+     *
+     * A check box, a toggle and a list row all say whether they are checked, and a radio button says
+     * whether it is selected. Writing that into the description as well made every one of them say
+     * it twice - "say element roles, checked, check box, checked" - which is the same defect the
+     * Settings screen had. The description is the label alone, and the state comes from the widget.
+     * It also cannot go stale: an add-on that changes a value no longer leaves a description saying
+     * the opposite of what is on the screen. */
     private void announceState(View v, String label, boolean on) {
         if (label == null || label.isEmpty()) return;
-        v.setContentDescription(label + (on ? ", checked" : ", not checked"));
+        v.setContentDescription(label);
     }
 
     private void addRadio(RadioGroup group, JSONObject w, int i) {

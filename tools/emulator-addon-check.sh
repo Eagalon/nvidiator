@@ -22,6 +22,13 @@ LABEL="navigation sounds"
 # uiautomator dump fails while the screen is busy, and a failed dump leaves the previous file in
 # place: the tree then looks empty and a check reports "nothing found" for a screen that is there.
 # Three tries, and the command's own message when it still will not answer.
+dump_ui_once() {
+	adb shell rm -f /sdcard/ui-dump.xml >/dev/null 2>&1 || true
+	adb shell uiautomator dump /sdcard/ui-dump.xml >/dev/null 2>&1 || true
+	adb shell cat /sdcard/ui-dump.xml > "$1" 2>/dev/null || true
+	[ -s "$1" ]
+}
+
 dump_ui() {
 	out=""
 	i=0
@@ -78,8 +85,8 @@ adb shell am start -W -n "$PKG/$DOOR" --es target settings --es openAddonPanel "
 
 found=""
 i=0
-while [ "$i" -lt 150 ]; do
-	if dump_ui /tmp/addon-panel.xml 2>/dev/null && grep -qi "content-desc=\"[^\"]*$LABEL" /tmp/addon-panel.xml 2>/dev/null; then
+while [ "$i" -lt 90 ]; do
+	if dump_ui_once /tmp/addon-panel.xml && grep -qi "content-desc=\"[^\"]*$LABEL" /tmp/addon-panel.xml 2>/dev/null; then
 		found="yes"
 		break
 	fi
@@ -88,6 +95,8 @@ while [ "$i" -lt 150 ]; do
 done
 if [ -z "$found" ]; then
 	echo "::error::the add-on's settings panel never appeared (no node describing '$LABEL'). Nothing was tested."
+	dump_ui /tmp/addon-panel.xml || true
+	adb logcat -d -s NvidiatorTrampoline Settings | grep -iE "TRAMPOLINE|SETTINGS-BUILT|panel" | tail -8 | sed 's/^/  /' 
 	echo "  What the screen held instead:"
 	sed -n 's/.*content-desc="\([^"]*\)".*/  \1/p' /tmp/addon-panel.xml 2>/dev/null | grep -v '^  $' | head -20
 	adb logcat -d -s Settings NvidiatorTrampoline | tail -20 | sed 's/^/  /'

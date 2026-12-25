@@ -160,6 +160,7 @@ public class DecisionTests {
 		readerSwitch();
 		stopLogic();
 		flowLogic();
+		aboutLinks();
 		System.out.println(fails + " failed");
 		System.exit(fails == 0 ? 0 : 1);
 	}
@@ -1000,5 +1001,36 @@ public class DecisionTests {
 		check("a frozen core stays in it", CoreMode.leave(true, true, true), false);
 		check("nothing to leave", CoreMode.leave(false, true, false), false);
 		check("no core yet, so no change", CoreMode.leave(true, false, false), false);
+	}
+
+	static void aboutLinks() {
+		// The About screen is the one place the app points at itself, and the person reading it
+		// cannot check an address by looking at it: a mistyped handle is a stranger's channel and
+		// nothing on the way says so. These are the addresses it opens, and the rule for what it
+		// is willing to hand to another app.
+		check("the release page", AboutLinks.RELEASES, "https://github.com/Eagalon/nvidiator/releases");
+		check("the Telegram channel", AboutLinks.TELEGRAM, "https://t.me/nvidiator");
+		check("the source", AboutLinks.SOURCE, "https://github.com/Eagalon/nvidiator");
+		for (String url : AboutLinks.ALL) check("openable: " + url, AboutLinks.openable(url), true);
+		check("the host of the channel", AboutLinks.host(AboutLinks.TELEGRAM), "t.me");
+		check("the host of the release page", AboutLinks.host(AboutLinks.RELEASES), "github.com");
+
+		// Anything that is not https on a host this app means is refused rather than opened.
+		check("plain http is refused", AboutLinks.openable("http://t.me/nvidiator"), false);
+		check("another site is refused", AboutLinks.openable("https://example.com/nvidiator"), false);
+		check("a lookalike host is refused", AboutLinks.openable("https://t.me.evil.example/nvidiator"), false);
+		check("an address with no scheme is not an address", AboutLinks.openable("t.me/nvidiator"), false);
+		check("an empty address is refused", AboutLinks.openable(""), false);
+		check("a stray space is refused", AboutLinks.openable("https://t.me/nvidiator "), false);
+
+		// Userinfo is not the host: what comes before the @ is thrown away, so an address that
+		// names github.com there and someone else's site after it is refused, not trusted.
+		check("userinfo cannot disguise the host",
+				AboutLinks.host("https://github.com@evil.example/x"), "evil.example");
+		check("and such an address is refused", AboutLinks.openable("https://github.com@evil.example/x"), false);
+		check("a port is not part of the host",
+				AboutLinks.host("https://github.com:443/Eagalon/nvidiator"), "github.com");
+		check("an allowed host on its port is still allowed",
+				AboutLinks.openable("https://github.com:443/Eagalon/nvidiator"), true);
 	}
 }

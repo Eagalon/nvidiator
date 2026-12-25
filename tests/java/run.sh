@@ -41,6 +41,7 @@ java "$HERE/Compile.java" "$OUT" \
 	"$SRC/StopLogic.java" \
 	"$SRC/WebRole.java" \
 	"$SRC/ReaderSwitch.java" \
+	"$SRC/AboutLinks.java" \
 	"$HERE/com/irondonkey/nvidiator/DecisionTests.java"
 
 java -cp "$OUT" com.irondonkey.nvidiator.DecisionTests

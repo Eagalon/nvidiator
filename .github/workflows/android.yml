@@ -319,7 +319,7 @@ jobs:
       # rather than being run and ignored.
       - name: Python tests
         run: |
-          for t in test_addon_api_version test_addon_library test_addons test_braille_louis test_bridge \
+          for t in test_about test_addon_api_version test_addon_library test_addons test_braille_louis test_bridge \
                    test_changelog test_console test_displaystring test_espeak_files test_exit_codes \
                    test_announcement test_fork_pull_requests test_gestures test_patch \
                    test_health test_inbox_gate test_keystores test_menu test_notifications test_own_strings test_package_name \
@@ -689,4 +689,15 @@ jobs:
           # The install check runs first because it is what installs the app; the update check
           # starts a screen of the installed app and cannot run before that. Both run, and one
           # failing does not hide the other's result.
-          script: sh tools/emulator-install-check.sh; REPORT=$?; sh tools/emulator-update-check.sh; UPDATE=$?; [ "$UPDATE" = "0" ] && [ "$REPORT" = "0" ]
+          script: sh tools/emulator-install-check.sh; REPORT=$?; sh tools/emulator-update-check.sh; UPDATE=$?; sh tools/emulator-about-check.sh; ABOUT=$?; [ "$ABOUT" = "0" ] && [ "$UPDATE" = "0" ] && [ "$REPORT" = "0" ]
+
+      # The picture is the point of the About check: a screenshot answers "is this the screen a
+      # person gets, in this order", which no assertion in a headless test can. Uploaded on every
+      # run, and even when a check before it failed, because the picture is evidence either way.
+      - name: Keep the About screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: about-screen
+          path: about.png
+          if-no-files-found: warn

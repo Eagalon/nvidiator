@@ -137,6 +137,17 @@
     <string name="about_text">Nvidiator %1$s\nAn unofficial port of NVDA\'s sound and soul to Android.\n\nNVDA (NonVisual Desktop Access) is made by NV Access Limited and contributors. This app uses NVDA\'s Python modules, sounds, wording and translations under the GNU General Public License version 2. It is not affiliated with or endorsed by NV Access.\n\nNVDA\'s Python runs on Android through Chaquopy.\nSource: https://github.com/Eagalon/nvidiator</string>
     <string name="about_python_ok">Nvidiator\'s Python modules are running, in language %1$s.</string>
     <string name="about_python_not_started">Nvidiator\'s Python modules have not started yet.</string>
+    <string name="about_channel_switch">Each channel has its own signing key, so a build from another channel cannot install over this one. Moving to another channel means uninstalling Nvidiator and installing that build fresh.</string>
+    <string name="about_links_heading">Where to find Nvidiator</string>
+    <string name="about_open_releases">GitHub releases</string>
+    <string name="about_open_telegram">Join the Telegram channel</string>
+    <string name="about_open_source">Source code on GitHub</string>
+    <string name="about_more_heading">More</string>
+    <string name="about_link_opening">Opening %1$s.</string>
+    <string name="about_link_failed">This phone has nothing that opens this address.</string>
+    <string name="about_link_bad">The app has this address wrong, so it was not opened.</string>
+    <string name="about_link_copy">Copy the address</string>
+    <string name="about_link_copied">Address copied.</string>
 
     <!-- Tutorial and quick reference, our addition -->
     <string name="tutorial_title">Tutorial</string>

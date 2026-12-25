@@ -274,6 +274,23 @@ first patch cannot be used until releases share a signing key, because today eve
 signed with a fresh key and an update has to uninstall first.
 **Size:** M.
 
+### 0.19 An About screen that says where the app lives
+He asked for an About section with the information about the app, a button to the GitHub releases
+page, a button to join the Telegram channel, and the other useful things beside them. The screen
+already existed - version, attribution, the update channel, the update check, and the licence and
+what's new behind the NVDA menu - but it named the source as a URL inside a paragraph and gave no way
+to reach the releases or the channel at all, which for a person using a screen reader means retyping
+an address they cannot check by looking at it.
+**Done when:** the About screen has a named button for the releases page, the Telegram channel and the
+source; every address is https on a host the app means; opening one says where it is going before the
+app is left; an address that opens nothing is read out and can be copied; and the screen states what
+the channel's signing key costs.
+**Status:** done on `dev`. `tests/test_about.py` pins the three addresses and the shape of the
+screen; `tests/java` covers the host rule, including plain http, a lookalike host, and an address that
+hides another site after an `@`. Not verified on a phone: that a tap opens the browser, that the
+address is spoken first, and that the copy fallback appears when nothing answers.
+**Size:** S.
+
 ## Phase 1: make the tests a test suite
 
 Phase 0 makes the suite honest. This phase makes it capable, because speech correctness and reliability both need machinery that does not exist: a way to capture what the app says, a way to drive the Java half, and a way to run the whole thing in CI.

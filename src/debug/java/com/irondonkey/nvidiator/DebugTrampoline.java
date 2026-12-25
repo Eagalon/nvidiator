@@ -1,9 +1,10 @@
 // Nvidiator Android: debug builds only.
-// A startable door for the two screens a device test has to open by intent. Both are
+// A startable door for the screens a device test has to open by intent. All of them are
 // android:exported="false" in the app on purpose, so an installed test build needs a way in that
 // the shell can use. It exists only in the debug variant (src/debug), forwards every extra it was
 // given, and finishes at once. The release manifest has no such activity.
 //   --es target update   opens Check for updates
+//   --es target about    opens About, which is what a screenshot of that screen needs
 //   anything else        opens Report a bug (or Send feedback, from --es kind)
 // Not affiliated with or endorsed by NV Access. Licensed under the GNU GPL version 2.
 package com.irondonkey.nvidiator;
@@ -21,18 +22,21 @@ public class DebugTrampoline extends Activity {
         super.onCreate(b);
         String target = getIntent().getStringExtra("target");
         boolean update = "update".equals(target);
-        Intent i = new Intent(this, update ? UpdateActivity.class : ReportActivity.class);
+        boolean about = "about".equals(target);
+        Intent i = new Intent(this,
+                update ? UpdateActivity.class : about ? AboutActivity.class : ReportActivity.class);
         if (getIntent().getExtras() != null) i.putExtras(getIntent().getExtras());
-        if (!update) {
+        if (update) {
+            i.putExtra("autoupdate", getIntent().getBooleanExtra("autoupdate", true));
+        } else if (!about) {
             // Set them here as well as passing them through: a test that starts this door should
             // not depend on whether an extra survived a hand-off.
             String kind = getIntent().getStringExtra(ReportActivity.EXTRA_KIND);
             i.putExtra(ReportActivity.EXTRA_KIND, kind == null ? "bug" : kind);
             i.putExtra("autosend", getIntent().getBooleanExtra("autosend", true));
-        } else {
-            i.putExtra("autoupdate", getIntent().getBooleanExtra("autoupdate", true));
         }
-        Log.i(TAG, "TRAMPOLINE: starting " + (update ? "the update screen" : "the report screen"));
+        Log.i(TAG, "TRAMPOLINE: starting "
+                + (update ? "the update screen" : about ? "the About screen" : "the report screen"));
         startActivity(i);
         finish();
     }

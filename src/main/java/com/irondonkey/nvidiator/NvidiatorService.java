@@ -2252,7 +2252,7 @@ public class NvidiatorService extends AccessibilityService {
     /** Reads touch gestures from the fingers, or leaves them to Android. */
     private void followFingers(boolean follow) {
         if (Build.VERSION.SDK_INT < 33) return;
-        follow = follow && !shutdownDone && !otherReaderTouches && Prefs.splitTap(this);
+        follow = follow && !shutdownDone && !otherReaderTouches && !touchHandedOver && Prefs.splitTap(this);
         if (follow == (fingerSource != null)) return;
         try {
             if (!follow) {
@@ -2344,6 +2344,8 @@ public class NvidiatorService extends AccessibilityService {
 
     /** The screen was handed to a sleeping app when touch was last set up. */
     private boolean touchAsleep;
+    /** The app on screen, a game or a sleeping app, gets the fingers. */
+    private boolean touchHandedOver;
 
     private void applyTouchExploration() {
         try {
@@ -2353,6 +2355,8 @@ public class NvidiatorService extends AccessibilityService {
             boolean inSleep = SleepList.sleepsIn(sleepingApps, activePkg);
             touchAsleep = inSleep;
             boolean explore = !inGame && !inSleep;
+            touchHandedOver = !explore;
+            followFingers(explore);
             int flags = info.flags;
             if (Build.VERSION.SDK_INT >= 30) {
                 // On Android 11+ (API 30+), keep FLAG_REQUEST_TOUCH_EXPLORATION_MODE active and use

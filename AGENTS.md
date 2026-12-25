@@ -109,11 +109,14 @@ There are four channels - `stable`, `rc`, `beta`, `dev` - and a build belongs to
   `-beta.2`, `-dev.3`, and no marker means stable. It is baked into the build and read at runtime
   (`Updater.channel()` and `channelOf()`); there is no setting, and nothing may offer a way to
   choose it at check time. A build only ever sees releases from its own channel and quieter ones.
-- **One signing key per channel.** `ANDROID_KEYSTORE_BASE64_<CHANNEL>` and its three companions are
-  that channel's key, and the workflow signs with the key of the channel in the version. A build on
-  one channel must never install over a build on another: that is what the separate keys are for, so
-  a channel with its own key never falls back to another channel's, and the app checks the signing
-  certificate before it offers an APK to the installer.
+- **Signing is not settled: the owner has not chosen yet.** One APK key for every channel, or one key
+  per channel, is his decision and it is open. Per-channel keys would make each channel its own app,
+  so changing channel would cost an uninstall and a reinstall; one key keeps the update in place.
+  Until he says which, the workflow uses `ANDROID_KEYSTORE_BASE64_<CHANNEL>` when that channel has a
+  key and the single `ANDROID_KEYSTORE_BASE64` otherwise, so either answer is a configuration change
+  and not a rewrite. What is settled and must stay: the app checks the signing certificate before it
+  offers an APK to the installer, and a build signed by a different certificate is refused with a
+  plain message rather than failing inside the installer.
 - **One update path per channel.** Patches and the manifest live under
   `<host>/nvidiator-updates/<channel>/`, and an install reads only its own channel's path. Nothing
   falls back to another channel's manifest.

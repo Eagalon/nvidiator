@@ -88,7 +88,12 @@ Signing properly is four steps, and the first two are the owner's:
    app's identity: lose it and no future build can ever update an installed app, and anyone who has
    it can sign a build that installs over this one.
 
-3. Add four secrets **per channel**, with the channel's name on the end:
+3. Add the secrets. Whether this is one key for every channel or one per channel is his decision and
+   is still open (per-channel keys make each channel its own app, so changing channel would mean
+   uninstall and reinstall); the workflow reads whichever is there. For one key for every channel,
+   use the four unsuffixed names. For a key per channel, add the channel's name to each of the four -
+   `_STABLE`, `_RC`, `_BETA`, `_DEV` - and the workflow signs with the key of the channel in the
+   version. The per-channel names are:
    `ANDROID_KEYSTORE_BASE64_STABLE` (`base64 -w0 nvidiator-stable.jks`),
    `ANDROID_KEYSTORE_PASSWORD_STABLE`, `ANDROID_KEY_ALIAS_STABLE`, `ANDROID_KEY_PASSWORD_STABLE`,
    and the same four for `_RC`, `_BETA` and `_DEV`, each from its own key. A channel with its own key

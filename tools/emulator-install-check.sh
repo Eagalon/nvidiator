@@ -27,7 +27,7 @@ echo "The downloaded artifact holds:"
 find apks -type f | sort
 
 # The APK for this emulator: its own ABI, else the universal build, else whatever is there.
-# The screens this check drives are reached through DebugTrampoline, which exists only in a debug
+# The screens this check drives are reached through a debug-only door, which exists only in a debug
 # build, so this deliberately installs the debug variant. A run with a keystore builds both, and
 # the release APK in the same artifact is what gets published - this one is what gets driven. Say
 # which file was taken, so "the emulator passed" cannot later be read as "the release build was

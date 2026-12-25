@@ -28,6 +28,13 @@ on:
   # fails in the eSpeak step. Add main back to this list when dev is merged into main.
   push:
     branches: [dev]
+    # A commit that only writes documentation builds nothing worth an emulator: the APK would be
+    # the same one, and every run of that job installs the app and registers the CI device at the
+    # tracker. Code, tests and the workflow itself still build. Publishing is a dispatch, which
+    # this does not touch.
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
   pull_request:
   # Manual dispatch stays available on every branch, because the release path runs it from dev.
   workflow_dispatch:
@@ -699,5 +706,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: about-screen
-          path: about.png
+          path: |
+            about-1-top.png
+            about-2-links.png
+            about-3-more.png
+            about-order.txt
           if-no-files-found: warn

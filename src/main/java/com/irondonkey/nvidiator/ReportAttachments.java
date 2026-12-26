@@ -117,24 +117,95 @@ final class ReportAttachments {
     static String forUpload(String text) {
         String body = text == null ? "" : text;
         if (body.trim().isEmpty()) return "";
-        byte[] bytes;
-        try {
-            bytes = body.getBytes("UTF-8");
-        } catch (Exception e) {
-            return "";
-        }
-        if (bytes.length <= UPLOAD_MAX) return body;
+        return capped(body, 0);
+    }
+
+    /**
+     * The text inside the limit, saying what was cut when something was.
+     *
+     * @param reserve bytes to leave free for a header that has to survive the cut
+     */
+    private static String capped(String text, int reserve) {
+        byte[] bytes = utf8(text);
+        int room = Math.max(0, UPLOAD_MAX - reserve);
+        if (bytes.length <= room) return text;
         // The header is part of the file, so it is paid for out of the same budget.
         String note = "Nvidiator: this file was cut to fit the tracker's limit. Showing the last "
-                + "%d of " + body.length() + " characters.\n\n";
-        int reserve = note.length() + 12;
-        int room = Math.max(0, UPLOAD_MAX - reserve);
+                + "%d of " + text.length() + " characters.\n\n";
+        int keep = Math.max(0, room - (note.length() + 12));
         // Cut on a character boundary, from the end: the end of a log is where the fault is.
-        int from = bytes.length - room;
+        int from = bytes.length - keep;
         while (from < bytes.length && (bytes[from] & 0xC0) == 0x80) from++;
         String tail = new String(bytes, from, bytes.length - from,
                 java.nio.charset.StandardCharsets.UTF_8);
         return String.format(java.util.Locale.ROOT, note, tail.length()) + tail;
+    }
+
+    /**
+     * The line a file carries when the person trimmed it in the preview before sending.
+     *
+     * <p>Whoever reads the report should not mistake an edited log for the whole one: the counts say
+     * how much of what they were shown they kept, and the cap note below it still says what the
+     * tracker's limit cut, so both kinds of trimming are stated in the file itself.
+     */
+    static String editNote(int kept, int shown) {
+        return "Nvidiator: the person trimmed this file before sending it: " + kept
+                + " of the " + shown + " characters they were shown.\n\n";
+    }
+
+    /**
+     * The text a file uploads as once the person has edited it: their text, byte for byte, behind
+     * the line that says they trimmed it. {@code edited} of null means they left it alone, and then
+     * this is exactly {@link #forUpload(String)}.
+     */
+    static String forUpload(String shown, String edited) {
+        if (edited == null) return forUpload(shown);
+        if (edited.trim().isEmpty()) return "";
+        // The cap keeps the end of a log, and the edit line belongs at the front: so the cap is
+        // applied to their text with the room for that line held back, and the line is put on
+        // afterwards. Otherwise a big edited file would lose the one line that says a person
+        // trimmed it, which is the line a reader needs most.
+        String note = editNote(edited.length(), shown == null ? 0 : shown.length());
+        return note + capped(edited, utf8(note).length);
+    }
+
+    /** Whether an edited file will also be cut by the tracker's limit. */
+    static boolean cutAfterEdit(String shown, String edited) {
+        if (edited == null) return false;
+        int reserve = utf8(editNote(edited.length(), shown == null ? 0 : shown.length())).length;
+        return utf8(edited).length > Math.max(0, UPLOAD_MAX - reserve);
+    }
+
+    /** Whether {@link #forUpload} would cut this text rather than send it whole. */
+    static boolean cut(String text) {
+        return utf8(text).length > UPLOAD_MAX;
+    }
+
+    /**
+     * The sha256 of exactly these characters as UTF-8, which is what the uploader sends.
+     *
+     * <p>Two links in the chain can change the bytes: Java's UTF-8 encoding on the way out, and the
+     * door's own storage. The client hashes what it puts on the wire and refuses an answer whose
+     * hash differs; this is the hash of the text handed to it, so the screen can compare the two and
+     * say when the text changed in between instead of trusting that it did not.
+     */
+    static String sha256(String text) {
+        try {
+            byte[] d = java.security.MessageDigest.getInstance("SHA-256").digest(utf8(text));
+            StringBuilder hex = new StringBuilder(64);
+            for (byte b : d) hex.append(String.format(java.util.Locale.ROOT, "%02x", b));
+            return hex.toString();
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private static byte[] utf8(String text) {
+        try {
+            return (text == null ? "" : text).getBytes("UTF-8");
+        } catch (Exception e) {
+            return new byte[0];
+        }
     }
 
     /** How much of one attachment to keep, from the end. */

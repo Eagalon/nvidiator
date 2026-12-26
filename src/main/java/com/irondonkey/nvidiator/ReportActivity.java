@@ -40,6 +40,9 @@ public class ReportActivity extends Activity {
     private android.widget.CheckBox attachSpeech, attachAppLog, attachCrash;
     private TextView status;
     private Button send;
+    /** What the person trimmed out of each ticked file in the preview, by file name. Empty means
+     *  they never opened it, and then every file goes exactly as it would have without the editor. */
+    private final ReportEdits edits = ReportEdits.empty();
     /** The idempotency key of the report in the box, so pressing Send again after a failure is a
      *  retry of the same report rather than a second ticket. */
     private String pendingKey = "";
@@ -192,7 +195,7 @@ public class ReportActivity extends Activity {
             // The inline text above is the report; these are the whole logs, which ride along
             // once the tracker has somewhere to put them. Nothing is invented for the endpoint:
             // while it is not wired the answer says so and the trimmed text is what arrived.
-            ReportUploads.use(new TrackerSink(this));
+            ReportUploads.use(new TrackerSink(this, edits));
             String upload = ReportUploads.send(refOf(answer),
                     attachments(withSpeech, withAppLog, withCrash));
             runOnUiThread(() -> done(answer, upload));
@@ -310,9 +313,12 @@ public class ReportActivity extends Activity {
     /** The tracker's attachment door: one file per request, after the report holds a reference. */
     private static final class TrackerSink implements ReportUploads.Sink {
         private final Context ctx;
+        /** What the person trimmed in the preview, if they opened it at all. */
+        private final ReportEdits edits;
 
-        TrackerSink(Context c) {
+        TrackerSink(Context c, ReportEdits e) {
             ctx = c.getApplicationContext();
+            edits = e == null ? ReportEdits.empty() : e;
         }
 
         /**
@@ -327,22 +333,40 @@ public class ReportActivity extends Activity {
         @Override
         public String send(String ref, java.util.List<ReportUploads.Attachment> files) {
             String token = DeviceToken.ensure(ctx);
-            if (token == null || token.isEmpty()) {
-                return ctx.getString(R.string.report_upload_failed, names(files));
-            }
+            // What each file will upload as: the person's edited text where they trimmed it, the
+            // file as it was where they did not, and nothing at all where they trimmed it away.
+            ReportEdits.Plan plan = edits.plan(files);
             java.util.List<String> failed = new java.util.ArrayList<>();
             java.util.List<String> cut = new java.util.ArrayList<>();
-            for (ReportUploads.Attachment f : files) {
-                String raw = f.text();
-                // The same text the preview showed, capped and saying what was cut. An empty file is
-                // not sent: the crash log is empty unless something crashed, and a 400 for an empty
-                // body would read like a failure of the report itself.
-                String text = uploadText(f);
+            if (token == null || token.isEmpty()) {
+                java.util.List<String> names = new java.util.ArrayList<>();
+                for (ReportEdits.Item it : plan.send) names.add(it.name);
+                String sentence = ctx.getString(R.string.report_upload_failed, join(names));
+                return plan.emptied.isEmpty() ? sentence
+                        : sentence + "\n" + emptiedNote(plan.emptied);
+            }
+            for (ReportEdits.Item it : plan.send) {
+                String text = it.text;
                 if (text.isEmpty()) continue;
-                if (text.length() != raw.length()) cut.add(f.name);
+                // The hash of the exact characters handed over. The client hashes what it puts on
+                // the wire and refuses an answer whose stored hash differs; this is the same check
+                // one link earlier, so a text that changed between here and the socket is caught
+                // instead of believed.
+                String digest = ReportAttachments.sha256(text);
                 String answer = PyNet.call("nvidiator.reportClient", "uploadJson",
-                        BuildConfig.INGEST_ENDPOINT, ref, f.name, text, token);
-                if (!uploadError(answer).isEmpty()) failed.add(f.name);
+                        BuildConfig.INGEST_ENDPOINT, ref, it.name, text, token);
+                String error = uploadError(answer);
+                String sent = sentDigest(answer);
+                if (error.isEmpty() && !sent.isEmpty() && !sent.equals(digest)) {
+                    error = "the text changed on the way out";
+                    Log.i(TAG, "UPLOAD-MISMATCH " + it.name + " java=" + digest + " python=" + sent);
+                }
+                Log.i(TAG, "UPLOAD-PROOF " + it.name + " bytes=" + utf8Length(text)
+                        + " trimmed=" + it.trimmed + " cut=" + it.cut
+                        + " sha256=" + digest + " answered=" + sent
+                        + (error.isEmpty() ? "" : " error=" + error));
+                if (!error.isEmpty()) failed.add(it.name);
+                if (it.cut) cut.add(it.name);
             }
             StringBuilder note = new StringBuilder();
             if (!failed.isEmpty()) {
@@ -352,13 +376,33 @@ public class ReportActivity extends Activity {
                 if (note.length() > 0) note.append('\n');
                 note.append(ctx.getString(R.string.report_upload_cut, join(cut)));
             }
+            if (!plan.emptied.isEmpty()) {
+                if (note.length() > 0) note.append('\n');
+                note.append(emptiedNote(plan.emptied));
+            }
             return note.toString();
         }
 
-        private static String names(java.util.List<ReportUploads.Attachment> files) {
-            java.util.List<String> all = new java.util.ArrayList<>();
-            for (ReportUploads.Attachment f : files) all.add(f.name);
-            return join(all);
+        /** "You trimmed speech-history.txt to nothing, so it was not attached." */
+        private String emptiedNote(java.util.List<String> names) {
+            return ctx.getString(R.string.report_upload_emptied, join(names));
+        }
+
+        private static int utf8Length(String text) {
+            try {
+                return (text == null ? "" : text).getBytes("UTF-8").length;
+            } catch (Exception e) {
+                return 0;
+            }
+        }
+
+        /** The sha256 the client reports for the bytes it sent, or "" when it said nothing. */
+        private static String sentDigest(String answer) {
+            try {
+                return new JSONObject(answer == null ? "{}" : answer).optString("sha256", "");
+            } catch (Exception e) {
+                return "";
+            }
         }
 
         private static String join(java.util.List<String> names) {
@@ -386,10 +430,13 @@ public class ReportActivity extends Activity {
     }
 
     /**
-     * Shows exactly what will be attached, as it will be sent: the same text the uploader would
-     * put in each file, and the same text the report body carries inline. A preview that summarised
-     * would be worse than none, because the person is deciding whether to send someone else's
-     * words.
+     * Shows exactly what will be attached, as it will be sent, in an editor the person can trim.
+     *
+     * <p>His words: "let the user trim those messages in an edit window". So each ticked file opens
+     * with its own text in it, the text can be cut down to nothing, and what they leave is what
+     * uploads. A box they never touch sends its file as it is, because looking at the preview is not
+     * something the report requires. The report body is shown below the files and is not editable
+     * here: it is what they typed above, and it is trimmed to the door's limit as it always was.
      */
     private void showAttachPreview() {
         final boolean speech = attachSpeech.isChecked();
@@ -397,54 +444,87 @@ public class ReportActivity extends Activity {
         final boolean crash = attachCrash.isChecked();
         status.setText(getString(R.string.report_preview_working));
         new Thread(() -> {
-            StringBuilder out = new StringBuilder();
-            java.util.List<ReportUploads.Attachment> files =
-                    attachments(speech, appLog, crash);
+            java.util.List<ReportUploads.Attachment> files = attachments(speech, appLog, crash);
+            final java.util.List<String> names = new java.util.ArrayList<>();
+            final java.util.List<String> shown = new java.util.ArrayList<>();
             for (ReportUploads.Attachment f : files) {
-                String text = uploadText(f);
-                out.append("=== ").append(f.name).append(" ===\n");
-                if (text.isEmpty()) {
-                    out.append(getString(R.string.report_preview_empty)).append('\n');
-                } else {
-                    out.append(text);
-                    if (!text.endsWith("\n")) out.append('\n');
-                }
-                out.append('\n');
+                names.add(f.name);
+                // The same text the uploader would send untouched, from the same function, so the
+                // editor and the uploader cannot disagree about what the file holds.
+                shown.add(ReportAttachments.forUpload(f.text()));
             }
-            // The body goes too, trimmed: the report is not only its files.
-            out.append("=== ").append(getString(R.string.report_preview_body)).append(" ===\n");
-            out.append(ReportAttachments.compose(body.getText().toString().trim(),
+            final String bodyText = ReportAttachments.compose(body.getText().toString().trim(),
                     speech ? speechHistoryText() : "",
                     appLog ? appLogText() : "",
-                    crash ? crashText() : ""));
-            final String text = out.toString();
-            runOnUiThread(() -> {
-                status.setText("");
-                android.widget.ScrollView scroll = new android.widget.ScrollView(this);
-                TextView view = new TextView(this);
-                view.setText(text);
-                view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 13);
-                view.setTextIsSelectable(true);
-                int pad = Ui.dp(this, 16);
-                view.setPadding(pad, pad, pad, pad);
-                scroll.addView(view);
-                new AlertDialog.Builder(this)
-                        .setTitle(getString(R.string.report_preview_title))
-                        .setView(scroll)
-                        .setPositiveButton(android.R.string.ok, null)
-                        .show();
-            });
+                    crash ? crashText() : "");
+            runOnUiThread(() -> showEditor(names, shown, bodyText));
         }, "report-preview").start();
     }
 
-    /** What one attachment will actually contain when it is uploaded: capped, and saying what was
-     *  cut when something was. "" when there is nothing to send. */
-    private static String uploadText(ReportUploads.Attachment f) {
-        try {
-            return ReportAttachments.forUpload(f.text());
-        } catch (Throwable t) {
-            return "";
+    /** The editor itself: one box per ticked file, then the report body, read-only. */
+    private void showEditor(java.util.List<String> names, java.util.List<String> shown,
+                            String bodyText) {
+        int pad = Ui.dp(this, 16);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(pad, pad, pad, pad);
+        Ui.text(this, col, getString(R.string.report_preview_note));
+
+        final java.util.List<EditText> boxes = new java.util.ArrayList<>();
+        final java.util.List<String> boxNames = new java.util.ArrayList<>();
+        final java.util.List<String> boxWas = new java.util.ArrayList<>();
+        for (int i = 0; i < names.size(); i++) {
+            String name = names.get(i);
+            boolean touched = edits.touched(name);
+            String text = touched ? edits.text(name) : shown.get(i);
+            Ui.heading(this, col, name, 18);
+            if (text.isEmpty()) {
+                // An empty log has nothing to trim, and an empty editor would look like a file that
+                // is about to be sent with nothing in it.
+                Ui.text(this, col, getString(R.string.report_preview_empty));
+                continue;
+            }
+            EditText e = new EditText(this);
+            e.setText(text);
+            e.setTextColor(Ui.FG);
+            e.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+            e.setMinLines(6);
+            // No content description on the box itself: it would replace the text a reader speaks,
+            // and the text is the whole reason the person is here. The heading above it names the
+            // file, so the reader says which file this is and then reads what is in it.
+            col.addView(e);
+            boxes.add(e);
+            boxNames.add(name);
+            boxWas.add(text);
         }
+
+        Ui.heading(this, col, getString(R.string.report_preview_body), 18);
+        TextView bodyView = new TextView(this);
+        bodyView.setText(bodyText);
+        bodyView.setTextIsSelectable(true);
+        bodyView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        col.addView(bodyView);
+
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        scroll.addView(col);
+        new AlertDialog.Builder(this)
+                .setTitle(getString(R.string.report_preview_title))
+                .setView(scroll)
+                .setPositiveButton(getString(R.string.report_preview_use), (d, w) -> {
+                    int changed = 0;
+                    for (int i = 0; i < boxes.size(); i++) {
+                        String left = boxes.get(i).getText().toString();
+                        if (left.equals(boxWas.get(i))) continue;
+                        edits.put(boxNames.get(i), left);
+                        changed++;
+                    }
+                    status.setText(changed == 0
+                            ? getString(R.string.report_preview_unchanged)
+                            : getString(R.string.report_preview_kept));
+                })
+                .setNegativeButton(getString(R.string.report_cancel), null)
+                .show();
     }
 
     /** The ticked files, with the whole log behind each one rather than the trimmed copy that

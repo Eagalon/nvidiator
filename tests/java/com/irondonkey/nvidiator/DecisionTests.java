@@ -64,6 +64,76 @@ public class DecisionTests {
 		check("and keeps the end, not the start", cut.trim().endsWith("0123456789"), true);
 	}
 
+	private static void reportTrim() {
+		// --- the person trims a report's files in the preview before it goes ------------------------
+		// His words: "let the user trim those messages in an edit window". Four rules follow, and
+		// each one is checked here on plain Java: the edited text is what uploads, byte for byte;
+		// the file says in its own header that a person trimmed it, and by how much; a file trimmed
+		// to nothing is not uploaded at all; and a file nobody touched behaves exactly as before.
+		String shown = "Nvidiator speech history\nAll 3 lines kept.\n\nTelegram: are you free later\n"
+				+ "Sam: the code is 4417\nNvidiator: battery low\n";
+		String kept = "Nvidiator speech history\nAll 3 lines kept.\n\nNvidiator: battery low\n";
+
+		ReportEdits edits = ReportEdits.empty().put("speech-history.txt", kept);
+		java.util.List<ReportUploads.Attachment> files = java.util.Arrays.asList(
+				new ReportUploads.Attachment("speech-history.txt", "text/plain", () -> shown),
+				new ReportUploads.Attachment("app-log.txt", "text/plain", () -> "line one\nline two\n"));
+		ReportEdits.Plan plan = edits.plan(files);
+
+		check("a trimmed file still goes", plan.send.size(), 2);
+		check("and nothing was trimmed away", plan.emptied.size(), 0);
+		String speech = plan.send.get(0).text;
+		check("the trimmed file carries the person's text and nothing else",
+				speech.endsWith(kept), true);
+		check("byte for byte, the text after the header is theirs", speech,
+				ReportAttachments.editNote(kept.length(), shown.length()) + kept);
+		check("the file says a person trimmed it", speech.startsWith("Nvidiator: the person trimmed this file"), true);
+		check("and says how much of what they were shown they kept",
+				speech.contains(kept.length() + " of the " + shown.length() + " characters they were shown"), true);
+		check("the trimmed file is marked as trimmed", plan.send.get(0).trimmed, true);
+		check("the untouched file is not", plan.send.get(1).trimmed, false);
+		check("an untouched file is exactly what it was before the preview was editable",
+				plan.send.get(1).text, ReportAttachments.forUpload("line one\nline two\n"));
+
+		// The hash the screen checks is of the exact characters handed to the uploader.
+		check("the hash is of the uploaded text, not of the log on disk",
+				ReportAttachments.sha256(speech).equals(ReportAttachments.sha256(shown)), false);
+		check("and the same text always hashes the same",
+				ReportAttachments.sha256(speech), ReportAttachments.sha256(new String(speech)));
+		check("an empty text has the empty-string hash",
+				ReportAttachments.sha256(""),
+				"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+
+		// Trimmed to nothing: not uploaded, and named so the screen can say it was not attached.
+		ReportEdits wiped = ReportEdits.empty().put("speech-history.txt", "  \n ");
+		ReportEdits.Plan none = wiped.plan(files);
+		check("a file trimmed to nothing is not uploaded", none.send.size(), 1);
+		check("and it is named", none.emptied, java.util.Arrays.asList("speech-history.txt"));
+		check("the one they left alone still goes", none.send.get(0).name, "app-log.txt");
+
+		// A file that was empty to begin with is still not uploaded, and is not called trimmed away.
+		ReportEdits untouched = ReportEdits.empty();
+		java.util.List<ReportUploads.Attachment> emptyCrash = java.util.Arrays.asList(
+				new ReportUploads.Attachment("crash-log.txt", "text/plain", () -> ""));
+		ReportEdits.Plan nothing = untouched.plan(emptyCrash);
+		check("an empty crash log is not sent", nothing.send.size(), 0);
+		check("and is not called trimmed away", nothing.emptied.size(), 0);
+
+		// The cap still applies after an edit, and says so, on top of the edit line.
+		StringBuilder huge = new StringBuilder();
+		while (huge.length() < ReportAttachments.UPLOAD_MAX * 2) huge.append("0123456789");
+		String bigEdited = ReportAttachments.forUpload("shown", huge.toString());
+		check("an edited file still fits the tracker's limit",
+				bigEdited.getBytes(java.nio.charset.StandardCharsets.UTF_8).length
+						<= ReportAttachments.UPLOAD_MAX, true);
+		check("and says both things: the person trimmed it, and the limit cut it too",
+				bigEdited.startsWith("Nvidiator: the person trimmed this file")
+						&& bigEdited.contains("this file was cut to fit the tracker's limit"), true);
+		check("and the screen would say it was cut",
+				ReportAttachments.cutAfterEdit("shown", huge.toString()), true);
+		check("a small edit is not called cut", ReportAttachments.cutAfterEdit(shown, kept), false);
+	}
+
 	private static int countLines(String s) {
 		int n = 0;
 		for (int i = 0; i < s.length(); i++) if (s.charAt(i) == '\n') n++;
@@ -237,6 +307,7 @@ public class DecisionTests {
 		aboutLinks();
 		launchGate();
 		reportFiles();
+		reportTrim();
 		System.out.println(fails + " failed");
 		System.exit(fails == 0 ? 0 : 1);
 	}

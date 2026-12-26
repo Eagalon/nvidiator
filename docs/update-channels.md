@@ -253,6 +253,14 @@ fails to upload cannot lose the report: the trimmed text is already in the body.
   with an app's name was read from that app rather than typed into Nvidiator.
 - **The person can see exactly what will be sent** before sending it: "Preview what will be
   attached" shows the same text the uploader will put in each file, not a summary of it.
+- **And they can trim it.** Each ticked file opens in an editor of its own, and what they leave is
+  what uploads, byte for byte. A file they trim carries a first line saying a person trimmed it and
+  how much of what they were shown they kept, so nobody reads an edited log as the whole one; a file
+  trimmed to nothing is not uploaded at all and the screen says it was not attached; and a file they
+  never open goes exactly as it would have, because looking is not required. The hash of the exact
+  text handed to the uploader is taken before the call and compared with the hash the client reports
+  for the bytes it put on the wire, so text that changed on the way out is caught rather than
+  assumed not to.
 - **Nothing is trimmed without saying so.** The inline body is trimmed to the door's 8,000-character
   limit and says how much it kept. An uploaded file is capped at 1,000,000 bytes; a log longer than
   that is cut to its most recent part and the file's first line says what was cut and out of how

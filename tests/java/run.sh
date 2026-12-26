@@ -46,6 +46,7 @@ java "$HERE/Compile.java" "$OUT" \
 	"$SRC/SpinnerChoice.java" \
 	"$SRC/LaunchGate.java" \
 	"$SRC/ReportAttachments.java" \
+	"$SRC/ReportEdits.java" \
 	"$SRC/ReportUploads.java" \
 	"$HERE/com/irondonkey/nvidiator/DecisionTests.java"
 

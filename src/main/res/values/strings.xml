@@ -725,11 +725,16 @@
     <string name="report_attach_applog">App log: what the app was doing</string>
     <string name="report_attach_crash">Crash log: the last crash, if there was one</string>
     <string name="report_attach_note">All of it is ticked to begin with. Untick anything you would rather not send. A long log is trimmed to its most recent part, and the report says how much was kept.</string>
-    <string name="report_preview">Preview what will be attached</string>
+    <string name="report_preview">Preview and trim what will be attached</string>
     <string name="report_preview_title">Exactly what will be sent</string>
     <string name="report_preview_working">Gathering the attachments to show you.</string>
     <string name="report_preview_empty">Nothing to send: this log is empty.</string>
     <string name="report_preview_body">the report itself, as the ticket receives it</string>
     <string name="report_upload_failed">The report went. These did not arrive: %1$s.</string>
     <string name="report_upload_cut">These went with only their most recent part, because they were bigger than the tracker takes: %1$s.</string>
+    <string name="report_upload_emptied">You trimmed %1$s to nothing, so it was not attached.</string>
+    <string name="report_preview_note">You can delete anything you would rather not send. What is in these boxes is what goes; a file you leave alone goes as it is.</string>
+    <string name="report_preview_use">Use these</string>
+    <string name="report_preview_kept">Kept your edits. Nothing has been sent yet.</string>
+    <string name="report_preview_unchanged">Nothing changed. Nothing has been sent yet.</string>
 </resources>

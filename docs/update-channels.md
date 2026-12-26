@@ -257,11 +257,14 @@ fails to upload cannot lose the report: the trimmed text is already in the body.
   limit and says how much it kept. An uploaded file is capped at 1,000,000 bytes; a log longer than
   that is cut to its most recent part and the file's first line says what was cut and out of how
   much. An empty log is not uploaded at all rather than sent as an empty body.
-- **The cap is measured, not assumed.** Against the deployed door, a 1,000,000-byte request reaches
-  it and answers for itself; 1,200,000 bytes comes back as a 502 from the proxy in front of it,
-  before the door sees it. The 5 MB the door documents is therefore not reachable through the proxy
-  as it stands, which is why the app stays at 1 MB and says what it left out. Measured on 26
-  December 2026 from the build machine; the bot side should measure it from its own.
+- **The cap is measured, not assumed.** Probing the deployed door on 26 December 2026 found a 502
+  from the proxy above about a megabyte, and the cause was not size: the client sends
+  "Expect: 100-continue" once a body passes 1 MB, and the door answered HTTP/1.0 and read only
+  Content-Length, so the two deadlocked. The door now reads the body to the end in any encoding and
+  answers 413 above 5 MB in all three styles, proved with a real token. The app still caps a file at
+  1,000,000 bytes for this build - well above what a 200-line speech log, an app log or a crash file
+  needs - and nothing should ride on a limit that has not yet carried a real upload from a phone.
+  Lifting it once one has is one number in ReportAttachments.
 
 **The key is a public identifier, and it is treated as one.** It is in every APK, so anyone can
 extract it; its rate limits at the door are the defence, not its secrecy. A relay on the server

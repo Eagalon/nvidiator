@@ -25,11 +25,17 @@ final class ReportAttachments {
      *  and stated rather than everything the app has ever spoken. */
     static final int SPEECH_LINES = 200;
 
-    /** The most bytes one uploaded file may be. Measured against the deployed door, not the
-     *  contract: a 1,000,000-byte request reaches it and answers for itself, while 1,200,000 comes
-     *  back as a 502 from the proxy in front of it. A file that the door would answer 413 for is one
-     *  thing; a file the proxy kills is a check box that appears to work and sends nothing, so the
-     *  app stays well under the point where it breaks and says what it cut. */
+    /** The most bytes one uploaded file may be.
+     *
+     *  <p>Probing the deployed door on 26 December 2026 found a 502 from the proxy above about a
+     *  megabyte. The cause was not size: the client sends "Expect: 100-continue" once a body passes
+     *  1 MB, and the door answered HTTP/1.0 and read only Content-Length, so the two deadlocked and
+     *  the proxy reported a broken pipe. The door now reads the body to the end in any encoding and
+     *  answers 413 above 5 MB in all three styles, proved with a real token.
+     *
+     *  <p>The app stays at 1,000,000 bytes for this build: well above what 200 lines of speech, an
+     *  app log or a crash file needs, and nothing should ride on a limit that has not yet carried a
+     *  real upload from a phone. Lifting it once one has is this number and nothing else. */
     static final int UPLOAD_MAX = 1000000;
 
     private ReportAttachments() {

@@ -7,7 +7,9 @@
 
 Run by the publish job after the release exists. It takes the newest release and the one before it,
 downloads their APKs for each ABI, builds a patch from the older to the newer with
-tools/make_patch.py, and uploads each patch and the manifest to the patch host.
+tools/make_patch.py, and attaches each patch and the manifest to the release as assets, with the
+workflow's own token. The tracker bot copies them from the release to the patch host, so the url in
+each manifest entry is the host's path while the record of what exists is the release.
 
 Three rules it keeps, because a wrong patch is worse than a big download:
   - a patch is only published when it is meaningfully smaller than the APK (tools/make_patch.py
@@ -25,13 +27,19 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import urllib.error
+import urllib.parse
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import make_patch  # noqa: E402
 
 MANIFEST = "manifest.json"
+#: The manifest asset is named for its channel, because one release is one channel and the bot
+#: reads the release, not a directory.
+def manifestAssetName(channel):
+    return "manifest-%s.json" % channel
 API = "https://api.github.com"
 ABIS = ("arm64-v8a", "x86_64", "universal")
 
@@ -75,8 +83,13 @@ def _slug(text):
 
 
 def _releasePairs(releases):
-    """(newer, older) release pairs, newest first, skipping drafts and releases with no APKs."""
+    """(newer, older) release pairs, newest first, skipping drafts and releases with no APKs.
+
+    The order is by creation time, not by the order the API returns: it returned build 9 above
+    build 11 here, and pairing on that order built a 54 MB patch from a debug-signed APK instead of
+    the 1 MB one from the release-signed build beside it."""
     usable = [r for r in releases if not r.get("draft") and r.get("assets")]
+    usable.sort(key=lambda r: str(r.get("created_at") or ""), reverse=True)
     return list(zip(usable, usable[1:]))
 
 
@@ -92,10 +105,17 @@ def _apksOf(release):
     return found
 
 
-def _put(url, path, token):
+def _uploadAsset(release, name, path, token):
+    """Attaches one file to a release. The workflow's own token can do this: contents: write is all
+    an asset upload needs, so no second credential exists anywhere in this path."""
+    url = str(release.get("upload_url") or "")
+    if not url:
+        raise RuntimeError("release %s has no upload_url" % release.get("tag_name"))
+    url = url.split("{", 1)[0] + "?name=" + urllib.parse.quote(name, safe="")
     with open(path, "rb") as f:
         body = f.read()
-    req = urllib.request.Request(url, data=body, method="PUT", headers={
+    req = urllib.request.Request(url, data=body, method="POST", headers={
+        "Accept": "application/vnd.github+json",
         "Authorization": "Bearer " + token,
         "Content-Type": "application/octet-stream",
         "User-Agent": "nvidiator-release",
@@ -104,31 +124,43 @@ def _put(url, path, token):
         return json.loads(r.read().decode("utf-8") or "{}")
 
 
-def _existingManifest(base, token):
-    try:
-        with urllib.request.urlopen(base.rstrip("/") + "/" + MANIFEST, timeout=30) as r:
-            data = json.loads(r.read().decode("utf-8"))
-        if isinstance(data, dict) and data.get("format") == 1:
-            return data
-    except urllib.error.HTTPError as e:
-        if e.code != 404:
-            print("::warning::the patch host answered %d for the manifest; starting a new one" % e.code)
-    except Exception as e:
-        print("::warning::could not read the existing manifest (%s); starting a new one" % e)
+def _existingManifest(releases, newer, token):
+    """The entries published before this release, carried forward from the newest release that has a
+    manifest asset. The host is not read: the releases are the record, and the bot copies what it
+    finds there to the host."""
+    for release in releases:
+        if release.get("id") == newer.get("id"):
+            continue
+        for asset in release.get("assets") or []:
+            if not str(asset.get("name") or "").startswith("manifest-"):
+                continue
+            path = os.path.join(tempfile.gettempdir(), "previous-" + MANIFEST)
+            try:
+                _download(asset["browser_download_url"], path, token)
+                with open(path, encoding="utf-8") as f:
+                    data = json.load(f)
+                os.remove(path)
+                if isinstance(data, dict) and data.get("format") == 1:
+                    print("::notice::carrying forward %d entries from %s"
+                          % (len(data.get("patches") or []), release.get("tag_name")))
+                    return data
+            except Exception as e:
+                print("::warning::could not read the manifest on %s (%s)" % (release.get("tag_name"), e))
     return {"format": 1, "patches": []}
 
 
-def publish(repo, gh_token, patch_token, workdir, upload, channel, pairs=1):
-    """One channel at a time: its patches and its manifest live under its own path on the host, so a
-    stable install can only ever read stable patches. Nothing here writes to another channel."""
+def publish(repo, gh_token, workdir, url_base, channel, pairs=1):
+    """One channel at a time. The patches and the manifest are attached to the release itself, with
+    the workflow's own token; the url inside each entry is the host's path, because that is what the
+    app downloads, and the bot mirrors what the release holds to that path."""
     os.makedirs(workdir, exist_ok=True)
-    root = upload.rstrip("/") + "/" + channel
+    root = url_base.rstrip("/") + "/" + channel
     releases = _api("/repos/%s/releases?per_page=20" % repo, gh_token)
     chosen = _releasePairs(releases)[:pairs]
     if not chosen:
         return {"published": [], "reason": "there is no earlier release to patch from"}
 
-    manifest = _existingManifest(root, patch_token)
+    manifest = _existingManifest(releases, chosen[0][0], gh_token)
     entries = [e for e in manifest.get("patches") or [] if isinstance(e, dict)]
     published = []
     for newer, older in chosen:
@@ -154,7 +186,7 @@ def publish(repo, gh_token, patch_token, workdir, upload, channel, pairs=1):
                 os.remove(old_path)
                 os.remove(new_path)
                 continue
-            answer = _put(root + "/upload/" + name, patch_path, patch_token)
+            answer = _uploadAsset(newer, name, patch_path, gh_token)
             entries.append({
                 "name": name,
                 "url": root + "/" + name,
@@ -162,7 +194,8 @@ def publish(repo, gh_token, patch_token, workdir, upload, channel, pairs=1):
                 "base": older["tag_name"].lstrip("v"),
                 "result": newer["tag_name"].lstrip("v"),
                 "size": report["bytes"],
-                "sha256": answer.get("sha256") or make_patch._sha256(patch_path).hex(),
+                "sha256": str((answer.get("digest") or "").split(":")[-1])
+                          or make_patch._sha256(patch_path).hex(),
                 "resultSha256": report["resultSha256"],
                 "resultSize": report["newBytes"],
                 "baseBytes": report["oldBytes"],
@@ -180,22 +213,23 @@ def publish(repo, gh_token, patch_token, workdir, upload, channel, pairs=1):
     with open(manifest_path, "w", encoding="utf-8") as f:
         json.dump(manifest, f, indent=1, sort_keys=True)
         f.write("\n")
-    _put(root + "/upload/" + MANIFEST, manifest_path, patch_token)
-    return {"published": published, "manifestEntries": len(entries)}
+    _uploadAsset(chosen[0][0], manifestAssetName(channel), manifest_path, gh_token)
+    return {"published": published, "manifestEntries": len(entries),
+            "manifest": manifest, "manifestBytes": os.path.getsize(manifest_path)}
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Publish update patches for the newest release.")
     ap.add_argument("--repo", required=True, help="owner/name on GitHub")
     ap.add_argument("--gh-token", required=True, help="GitHub token, to list releases and fetch APKs")
-    ap.add_argument("--patch-token", required=True, help="the patch host's upload token")
     ap.add_argument("--workdir", required=True)
-    ap.add_argument("--upload", default="https://ttbot.cinovasoft.com/nvidiator-updates")
+    ap.add_argument("--url-base", default="https://ttbot.cinovasoft.com/nvidiator-updates",
+                    help="where the app reads the patches: the url in each manifest entry is built from it")
     ap.add_argument("--channel", required=True, help="stable, rc, beta or dev: the path this release belongs to")
     ap.add_argument("--pairs", type=int, default=1, help="how many release pairs to patch (newest first)")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
-    result = publish(args.repo, args.gh_token, args.patch_token, args.workdir, args.upload,
+    result = publish(args.repo, args.gh_token, args.workdir, args.url_base,
                      args.channel, args.pairs)
     if args.json:
         print(json.dumps(result))

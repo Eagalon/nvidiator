@@ -1,0 +1,738 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  NVDA Android: the app's own text.
+  NVDA's menus and screens take NVDA's own wording from NVDA's source and translations (UiText.java,
+  bridge.uiStrings()). The strings below are our additions: gesture and key hints, notes about the
+  Android side of a setting, the tutorial and the quick reference. Input help descriptions use NVDA's
+  own script descriptions (globalCommands.py) where the command does the same thing on Android.
+  Unofficial. Not affiliated with or endorsed by NV Access. GNU GPL version 2.
+-->
+<resources>
+    <string name="app_name">Nvidiator</string>
+    <string name="app_version_label">الإصدار 0.2.1 بناء 11</string>
+    <string name="service_label">Nvidiator (نسخة أندرويد)</string>
+    <string name="service_summary">قارئ شاشة غير رسمي، بأصوات NVDA وصياغته وبوّابة لغة Python فيه</string>
+    <string name="service_description">Nvidiator قارئ شاشة غير رسمي ينقل إلى أندرويد أصوات NVDA وصياغته وترجماته وبوّابة لغة Python فيه. وهو ليس من صنع NV Access ولا تتبنّاه.\n\nقبل تشغيله: اختصار إمكانية الوصول (الضغط المستمر على مفتاحَي الصوت) يظل يعمل ما دام Nvidiator قيد التشغيل، فيمكنك دائما إعادة تشغيل TalkBack. وإذا لم يبدأ النطق خلال 15 ثانية، يُطفئ Nvidiator نفسه.\n\nيستطيع Nvidiator قراءة كل ما على الشاشة وتنفيذ الإجراءات عنك، مثل أي قارئ شاشة.</string>
+    <string name="settings_label">إعدادات Nvidiator</string>
+
+    <!-- Opening screen -->
+    <string name="main_intro">نقل غير رسمي لروح NVDA وأصواته إلى أندرويد: أصوات NVDA ونغمات صفيره، وصياغة NVDA في ترجماته الرسمية، وإيماءات NVDA وأوامر لوحة مفاتيحه، وبوّابة لغة Python فيه. ليس من صنع NV Access ولا تتبنّاه.</string>
+    <string name="status_on">Nvidiator قيد التشغيل.</string>
+    <string name="status_off">Nvidiator متوقف. شغّله من إعدادات إمكانية الوصول، ضمن التطبيقات المثبّتة أو التطبيقات المنزّلة.</string>
+    <string name="safety_heading">قبل تشغيله</string>
+    <string name="safety_text">هذا التطبيق مستقر إلى حد ما وجاهز للاستخدام اليومي. وقد تبقى بعض التطبيقات لا تُقرأ قراءة جيدة.\n\n• طريقك للعودة: اضغط مستمرا على مفتاحَي الصوت لمدة 3 ثوانٍ لاستخدام اختصار إمكانية الوصول. لا يستحوذ Nvidiator على مفتاحَي الصوت أبدا، لذا يعمل الاختصار دائما. اضبط الاختصار على TalkBack أولا من إعدادات إمكانية الوصول.\n• إذا لم يبدأ النطق خلال 15 ثانية من تشغيل Nvidiator، يشغّل صوت الخطأ الخاص به ثم يُطفئ نفسه.\n• للخروج، افتح قائمة Nvidiator (اسحب لأسفل ثم لليمين، أو انقر بثلاثة أصابع) واختر خروج، أو اضغط Nvidiator+Q مرتين على لوحة المفاتيح.\n• أوقف TalkBack أثناء تشغيل Nvidiator. قارئا شاشة في الوقت نفسه يتنازعان على كل لمسة.</string>
+    <string name="open_a11y_settings">فتح إعدادات إمكانية الوصول</string>
+    <string name="switch_from_talkback">التبديل من TalkBack إلى Nvidiator</string>
+    <string name="switching">جارٍ التبديل إلى Nvidiator…</string>
+    <string name="talkback_heading">التبديل مع TalkBack</string>
+    <string name="talkback_switch_setup">للتبديل بين TalkBack وNvidiator في خطوة واحدة، امنح Nvidiator هذا الإذن مرة واحدة من حاسوب:\nadb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS\nمن دونه، يُطفئ أمر الخروج Nvidiator، وتشغّل TalkBack باختصار إمكانية الوصول (الضغط المستمر على مفتاحَي الصوت).</string>
+    <string name="talkback_switch_ready">إذن التبديل ممنوح. في قائمة Nvidiator، اختر خروج ثم الخروج إلى TalkBack ليُطفأ Nvidiator ويُشغّل TalkBack في خطوة واحدة.</string>
+
+    <!-- Spoken by the screen reader -->
+    <string name="start_hint">Nvidiator قيد التشغيل. لفتح قائمة Nvidiator، اسحب لأسفل ثم لليمين، أو انقر بثلاثة أصابع. وللعودة إلى TalkBack، اختر خروج من تلك القائمة، أو اضغط مستمرا على مفتاحَي الصوت.</string>
+    <string name="talkback_also_on">TalkBack قيد التشغيل أيضا. أوقف أحدهما.</string>
+    <string name="press_again_to_exit">اضغط مرة أخرى للخروج من Nvidiator.</string>
+    <string name="exiting_hint">جارٍ الخروج من Nvidiator. لتشغيل TalkBack، اضغط مستمرا على مفتاحَي الصوت.</string>
+    <string name="no_children">لا يتفرع من هذا الكائن كائنات أخرى</string>
+    <string name="no_next_fmt">لا يوجد %1$s تالٍ</string>
+    <string name="no_previous_fmt">لا يوجد %1$s سابق</string>
+    <!-- Single-letter navigation names what it could not find. Most kinds are named by NVDA\'s own
+         role ("no next button"), but a form field is not one of NVDA\'s roles, and falling through
+         to the role name for it said "no next unknown". -->
+    <string name="qn_form_field">حقل استماري</string>
+    <string name="ring_rate">السرعة</string>
+    <string name="ring_pitch">الحِدَّة</string>
+    <string name="ring_volume">مستوى الصوت</string>
+    <string name="not_running">Nvidiator غير قيد التشغيل.</string>
+
+    <!-- Input help: what each command does. NVDA\'s descriptions where the command matches. -->
+    <string name="cmd_next">يتحرك للكائن التالي وفقا للترتيب الشجري للكائنات. وفي النمط النصي، ينتقل إلى الحرف التالي.</string>
+    <string name="cmd_previous">يتحرك للكائن السابق وفقا للترتيب الشجري للكائنات. وفي النمط النصي، ينتقل إلى الحرف السابق.</string>
+    <string name="cmd_up">تحريك مؤشر Nvidiator إلى الكائن الأعلى في العرض الشجري. وفي النمط النصي، الانتقال إلى السطر السابق.</string>
+    <string name="cmd_down">تحريك مؤشر Nvidiator إلى أول كائن يتفرع منه. وفي النمط النصي، الانتقال إلى السطر التالي.</string>
+    <!-- Object navigation: the same moves as next, previous, up and down, but always in the object
+         hierarchy, which is what NVDA\'s numpad and NVDA+shift+arrow keys do whatever the touch mode
+         is. These four commands existed in the service but were not in the list Input gestures
+         walks, so no touch gesture could be given to them. -->
+    <string name="cmd_obj_next">يتحرك للكائن التالي وفقا للترتيب الشجري للكائنات</string>
+    <string name="cmd_obj_previous">يتحرك للكائن السابق وفقا للترتيب الشجري للكائنات</string>
+    <string name="cmd_obj_parent">تحريك مؤشر Nvidiator إلى الكائن الأعلى في العرض الشجري</string>
+    <string name="cmd_obj_child">تحريك مؤشر Nvidiator إلى أول كائن يتفرع منه</string>
+    <string name="cmd_next_word">استعراض الكلمة التالية</string>
+    <string name="cmd_previous_word">استعراض الكلمة السابقة</string>
+    <string name="cmd_menu">إظهار قائمة Nvidiator</string>
+    <string name="cmd_touch_mode">التحرك بين مختلف أنماط اللمس المتاحة: نمط الكائنات والنمط النصي</string>
+    <string name="cmd_stop">إيقاف النطق</string>
+    <string name="cmd_say_all">يقرأ من مؤشر Nvidiator حتى نهاية الشاشة</string>
+    <string name="cmd_report_focus">قراءة الكائن حيث مؤشّر النظام</string>
+    <string name="cmd_current">الإعلان عن الموضع الحالي لمؤشر Nvidiator</string>
+    <string name="cmd_title">الإعلان عن عنوان التطبيق الحالي أو النافذة المرئية</string>
+    <string name="cmd_read_window">يقرأ كافّة عناصر التحكُّم الموجودة في النافذة النَشِطة</string>
+    <string name="cmd_activate">تنفيذ الإجراء الافتراضي عند مؤشر Nvidiator (على المثال: الضغط عليه إذا كان زرًّا).</string>
+    <string name="cmd_speech_mode">التبديل بين أنماط النُطق.</string>
+    <string name="cmd_symbol_level">التنقل بين مستويات نطق الرموز لتحديد كمية الرموز أو علامات الترقيم التي سيتم نطقها</string>
+    <string name="cmd_typed_chars">التبديل بين تفعيل وتعطيل نُطق الأحرف المكتوبة</string>
+    <string name="cmd_typed_words">التبديل بين تفعيل وتعطيل نُطق الكلمات المكتوبة</string>
+    <string name="cmd_time">بالضغط عليه مرة واحدة، يُعْلِمُك بالوقت. ومرتين، يُعْلِمُك بالتاريخ</string>
+    <string name="cmd_battery">الإعلان عن حالة البطارية</string>
+    <string name="cmd_input_help">التبديل بين تفعيل وتعطيل المساعدة التفاعلية. في وضع التشغيل ستخبرك بوظيفة أي مُدخَل، مثلا: عند الضغط على مفتاح على لوحة المفاتيح؛ سيخبرك بالأمر المرتبط به إن وُجِد.</string>
+    <string name="cmd_pass_through">التبديل بين نمط التصفح والنمط التفاعلي. في النمط التفاعلي تذهب مفاتيح الحروف مباشرة إلى التطبيق بدل الحركة بالأحرف المنفردة.</string>
+    <string name="cmd_quit">الخروج من Nvidiator! اضغط مرتين للخروج من Nvidiator.</string>
+    <string name="cmd_console">تفعيل سطر أوامر لغة Python المُضمَّن في Nvidiator، يُفيد أساسا في تطويره</string>
+    <string name="cmd_speech_viewer">فتح عارض النطق في Nvidiator، وهو نافذة تعرض كل النص الذي ينطقه Nvidiator حاليا</string>
+    <string name="cmd_settings">إظهار إعدادات Nvidiator</string>
+    <string name="cmd_back">الخلف</string>
+    <string name="cmd_home">الصفحة الرئيسية</string>
+    <string name="cmd_recents">التطبيقات الأخيرة</string>
+    <string name="cmd_notifications">الإشعارات</string>
+    <string name="cmd_ring_next">الانتقال للإعداد التالي لآلة النطق</string>
+    <string name="cmd_ring_previous">الانتقال للإعداد السابق لآلة النطق</string>
+    <string name="cmd_ring_up">زيادة الإعداد الحالي لآلة النطق العاملة</string>
+    <string name="cmd_ring_down">تقليل إعداد آلة النطق العاملة</string>
+    <string name="cmd_read_clipboard">الإعلان عن النص الموجود في الحافظة</string>
+    <string name="cmd_sleep_mode">الانتقال بين تشغيل وتعطيل وضع الصمت للتطبيق الحالي</string>
+    <string name="cmd_spell">تهجئة الكائن الحالي الواقع عليه مؤشر Nvidiator</string>
+
+    <!-- The NVDA menu: our gesture and key hints under NVDA\'s menu items -->
+    <string name="menu_title">Nvidiator</string>
+    <string name="menu_intro">يُفتح بـ: اسحب لأسفل ثم لليمين، أو انقر بثلاثة أصابع، أو انقر نقرتين بإصبعين، أو Nvidiator+N.</string>
+    <string name="hint_settings">Nvidiator+Ctrl+G</string>
+    <string name="hint_save_config">يحفظ Nvidiator كل إعداد فور تغييره.</string>
+    <string name="hint_reset_config">يُبقي على آلة النطق التي اخترتها.</string>
+    <string name="hint_speech_viewer">اسحب لأعلى ثم لليمين، أو Nvidiator+F1</string>
+    <string name="hint_python_console">انقر نقرتين بأربعة أصابع، أو Nvidiator+Ctrl+Z</string>
+    <string name="hint_tutorial">تعلّم الإيماءات وتدرّب مع المساعدة التفاعلية</string>
+    <string name="hint_quick_ref">كل إيماءة وكل مفتاح في صفحة واحدة</string>
+    <string name="hint_exit_menu">أو اضغط Nvidiator+Q مرتين</string>
+    <string name="hint_exit">يُطفئ Nvidiator. اضغط مستمرا على مفتاحَي الصوت لتشغيل TalkBack.</string>
+    <string name="hint_exit_talkback">يُطفئ Nvidiator ويشغّل TalkBack في خطوة واحدة.</string>
+    <string name="hint_exit_talkback_no_perm">يحتاج إذن adb الذي يُمنح مرة واحدة، كما هو موضح في إعدادات Nvidiator. من دونه يُطفأ Nvidiator، وتضغط مستمرا على مفتاحَي الصوت لتشغيل TalkBack.</string>
+    <string name="hint_restart">يعيد تشغيل النطق.</string>
+    <string name="exit_to_talkback">الخروج إلى TalkBack</string>
+    <string name="config_saved">حُفِظَت التعديلات بنجاح</string>
+    <string name="config_reset">تم استرجاع الإعدادات الافتراضية</string>
+
+    <!-- Settings: notes about the Android side, our addition -->
+    <string name="user_default_language">افتراضي المستخدم</string>
+    <string name="note_language">يغيّر صياغة Nvidiator ورسائله فورا. أما النطق فيستخدم لغة آلة النطق المختارة.</string>
+    <string name="phone_default_engine">آلة النطق الافتراضية في الهاتف</string>
+    <string name="note_keyboard">للوحة مفاتيح بلوتوث أو USB. ويعمل Numpad 0 أيضا مفتاحا لـNvidiator عند تفعيل Insert.</string>
+    <string name="report_containers">الإعلان عن القوائم وغيرها من الحاويات عند الانتقال إليها والخروج منها</string>
+    <string name="single_letter_nav">الحركة بالأحرف المنفردة</string>
+    <string name="note_quick_nav">بلوحة المفاتيح: H عنوان، K رابط، B زر، E مربع تحرير، X مربع تحديد وغيرها. أضف Shift للرجوع. وتتعطّل أثناء الكتابة في مربع تحرير وفي النمط التفاعلي (Nvidiator+مسافة).</string>
+    <string name="note_touch_typing">مفعّل: ارفع إصبعك لتكتب المفتاح الذي تحته. معطّل: اعثر على المفتاح ثم انقر نقرتين.</string>
+
+    <!-- Speech viewer and Python console -->
+    <string name="speech_viewer_note">كل ما ينطقه Nvidiator، والأحدث في الأسفل.</string>
+    <string name="clear">محو</string>
+    <string name="console_input_hint">شيفرة Python. ألصق عدة أسطر لتشغيلها كسكربت واحد.</string>
+    <string name="console_run">تشغيل</string>
+    <string name="console_complete">إكمال (Tab)</string>
+    <string name="console_previous">الأمر السابق</string>
+    <string name="console_clear_output">محو المخرجات</string>
+    <string name="console_loading">جارٍ تشغيل Python الخاص بـNvidiator…</string>
+    <string name="console_failed">تعذّر تشغيل Python:</string>
+
+    <!-- About -->
+    <string name="about_text">Nvidiator %1$s\nنقل غير رسمي لروح NVDA وأصواته إلى أندرويد.\n\nNVDA (NonVisual Desktop Access) من صنع NV Access Limited والمساهمين معها. ويستخدم هذا التطبيق وحدات Python الخاصة بـNVDA وأصواته وصياغته وترجماته بموجب رخصة GNU General Public License الإصدار الثاني. وهو غير تابع لـNV Access ولا تتبنّاه.\n\nيعمل Python الخاص بـNVDA على أندرويد عبر Chaquopy.\nالمصدر: https://github.com/Eagalon/nvidiator</string>
+    <string name="about_python_ok">وحدات Python الخاصة بـNvidiator تعمل، باللغة %1$s.</string>
+    <string name="about_python_not_started">وحدات Python الخاصة بـNvidiator لم تبدأ بعد.</string>
+    <string name="about_channel_switch">لكل قناة مفتاح توقيع خاص بها، فبناء من قناة أخرى لا يمكن تثبيته فوق هذا البناء. والانتقال إلى قناة أخرى يعني إزالة Nvidiator ثم تثبيت ذلك البناء من جديد.</string>
+    <string name="about_links_heading">أين تجد Nvidiator</string>
+    <string name="about_open_releases">إصدارات GitHub</string>
+    <string name="about_open_telegram">الانضمام إلى قناة تيليجرام</string>
+    <string name="about_open_source">الشيفرة المصدرية على GitHub</string>
+    <string name="about_more_heading">المزيد</string>
+    <string name="about_link_opening">جارٍ فتح %1$s.</string>
+    <string name="about_link_failed">لا يوجد في هذا الهاتف تطبيق يفتح هذا العنوان.</string>
+    <string name="about_link_bad">عنوان هذا الرابط خاطئ في التطبيق، لذلك لم يُفتح.</string>
+    <string name="about_link_copy">نسخ العنوان</string>
+    <string name="about_link_copied">نُسخ العنوان.</string>
+
+    <!-- Tutorial and quick reference, our addition -->
+    <string name="tutorial_title">درس تعليمي</string>
+    <string name="tutorial_intro">جولة قصيرة في إيماءات Nvidiator. وهي تتبع أوامر اللمس في Nvidiator، مع إيماءات TalkBack لأزرار أندرويد.</string>
+    <string name="tutorial_step">الخطوة %1$d</string>
+    <string-array name="tutorial_steps">
+        <item>استكشاف: حرّك إصبعا واحدا على الشاشة لتسمع ما تحته. وانقر نقرتين في أي مكان لتنشيط آخر عنصر سمعته.</item>
+        <item>تنقّل: اسحب لليمين للكائن التالي ولليسار للكائن السابق. واسحب لأعلى للانتقال إلى الكائن الأعلى الذي يتفرع منه، ولأسفل للانتقال إلى أول كائن يتفرع منه.</item>
+        <item>النص: انقر نقرتين بثلاثة أصابع للتبديل بين نمط الكائنات والنمط النصي. في النمط النصي، اسحب لليمين أو لليسار للأحرف، ولأعلى أو لأسفل للأسطر، واسحب بثلاثة أصابع لليمين أو لليسار للكلمات.</item>
+        <item>قراءة: اسحب لأسفل ثم لأعلى، أو اسحب لأسفل بثلاثة أصابع، ليُقرأ من هنا حتى نهاية الشاشة. وانقر بإصبعين لإيقاف النطق.</item>
+        <item>قائمة Nvidiator: اسحب لأسفل ثم لليمين، أو انقر بثلاثة أصابع، أو انقر نقرتين بإصبعين. وفيها تفضيلات وأدوات ومساعدة وخروج.</item>
+        <item>أزرار أندرويد: اسحب لأسفل ثم لليسار للخلف، ولأعلى ثم لليسار للصفحة الرئيسية، ولليسار ثم لأعلى للتطبيقات الأخيرة، ولليمين ثم لأسفل للإشعارات.</item>
+        <item>المساعدة التفاعلية: انقر بأربعة أصابع لتفعيلها. عندئذ تُخبرك كل إيماءة بوظيفتها بدل تنفيذها. وانقر بأربعة أصابع مرة أخرى لتعطيلها.</item>
+        <item>لوحة المفاتيح: مفتاح Nvidiator هو Insert أو Caps Lock. وNvidiator+N يفتح القائمة، وNvidiator+السهم لأسفل يقرأ الكل، وNvidiator+T يقرأ العنوان، وNvidiator+1 يفعّل المساعدة التفاعلية.</item>
+        <item>الخروج: اختر خروج من قائمة Nvidiator، أو اضغط Nvidiator+Q مرتين. ويعمل اختصار إمكانية الوصول (الضغط المستمر على مفتاحَي الصوت) دائما.</item>
+    </string-array>
+    <string name="practice_heading">تدرّب</string>
+    <string name="practice_text">فعّل المساعدة التفاعلية، ثم جرّب أي إيماءة لتسمع وظيفتها. وانقر بأربعة أصابع لتعطيل المساعدة التفاعلية مرة أخرى.</string>
+    <string name="practice_start">تفعيل المساعدة التفاعلية</string>
+
+    <string name="ref_touch_heading">إيماءات اللمس</string>
+    <string-array name="ref_touch">
+        <item>تحريك إصبع واحد: الاستكشاف باللمس</item>
+        <item>نقرتان: تنشيط</item>
+        <item>السحب لليمين أو لليسار: الكائن التالي أو السابق (في النمط النصي: الحرف)</item>
+        <item>السحب لأعلى: الكائن الأعلى الذي يتفرع منه (في النمط النصي: السطر السابق)</item>
+        <item>السحب لأسفل: أول كائن يتفرع منه (في النمط النصي: السطر التالي)</item>
+        <item>السحب بثلاثة أصابع لليمين أو لليسار: الكلمة التالية أو السابقة</item>
+        <item>السحب بثلاثة أصابع لأعلى: التمرير رجوعا نحو أعلى الصفحة</item>
+        <item>السحب لأسفل ثم لأعلى: القراءة المتصلة، من هنا حتى النهاية</item>
+        <item>نقرة بإصبعين: إيقاف النطق</item>
+        <item>السحب لأسفل ثم لليمين، أو نقرة بثلاثة أصابع، أو نقرتان بإصبعين: قائمة Nvidiator</item>
+        <item>نقرتان بثلاثة أصابع: التبديل بين نمط الكائنات والنمط النصي</item>
+        <item>السحب لليسار ثم لليمين: الإعلان عن الكائن الحالي</item>
+        <item>السحب لليمين ثم لليسار: الإعلان عن مؤشر النظام</item>
+        <item>السحب لليسار ثم لأسفل: الإعلان عن العنوان</item>
+        <item>السحب لليمين ثم لأعلى: الوقت (مرتين سريعا: التاريخ)</item>
+        <item>السحب لأعلى ثم لليمين: عارض النطق</item>
+        <item>السحب لأسفل ثم لليسار: الخلف</item>
+        <item>السحب لأعلى ثم لليسار: الصفحة الرئيسية</item>
+        <item>السحب لليسار ثم لأعلى: التطبيقات الأخيرة</item>
+        <item>السحب لليمين ثم لأسفل: الإشعارات</item>
+        <item>ثلاث نقرات بثلاثة أصابع: نمط النُطق</item>
+        <item>ثلاث نقرات بإصبعين: مستوى الرموز وعلامات الترقيم</item>
+        <item>نقرة بأربعة أصابع: المساعدة التفاعلية</item>
+        <item>نقرتان بأربعة أصابع: سطر أوامر Python</item>
+        <item>الضغط المستمر على مفتاحَي الصوت: اختصار إمكانية الوصول، ويعمل دائما</item>
+    </string-array>
+
+    <string name="ref_keys_heading">لوحة المفاتيح (مفتاح Nvidiator: Insert أو Caps Lock)</string>
+    <string-array name="ref_keys">
+        <item>Nvidiator+N: قائمة Nvidiator</item>
+        <item>Nvidiator+Q مرتين: الخروج من Nvidiator</item>
+        <item>Nvidiator+السهم لأسفل أو Nvidiator+A: القراءة المتصلة</item>
+        <item>Nvidiator+السهم لأعلى أو Nvidiator+L: الإعلان عن الكائن الحالي</item>
+        <item>Nvidiator+Tab: الإعلان عن مؤشر النظام</item>
+        <item>Nvidiator+T: الإعلان عن العنوان</item>
+        <item>Nvidiator+B: قراءة النافذة النشطة</item>
+        <item>Nvidiator+Enter: تنشيط</item>
+        <item>Nvidiator+مسافة: التبديل بين نمط التصفح والنمط التفاعلي</item>
+        <item>Nvidiator+S: نمط النُطق</item>
+        <item>Nvidiator+P: مستوى الرموز وعلامات الترقيم</item>
+        <item>Nvidiator+1: المساعدة التفاعلية</item>
+        <item>Nvidiator+2: نُطق الأحرف المكتوبة</item>
+        <item>Nvidiator+3: نُطق الكلمات المكتوبة</item>
+        <item>Nvidiator+C: الإعلان عن نص الحافظة</item>
+        <item>تهجئة الكائن الحالي ليس لها مفتاح خاص بها: امنح التهجئة مفتاحا أو إيماءة في تخصيص اختصارات Nvidiator</item>
+        <item>Nvidiator+Shift+S: وضع الصمت للتطبيق الحالي</item>
+        <item>Nvidiator+F12: الوقت (مرتين سريعا: التاريخ)</item>
+        <item>Nvidiator+F1: عارض النطق</item>
+        <item>Nvidiator+Shift+B: حالة البطارية</item>
+        <item>Nvidiator+Shift+الأسهم: أوامر مؤشر الحركة حول الكائن (التالي، السابق، الأعلى، أول كائن يتفرع منه)</item>
+        <item>Nvidiator+Numpad 4 و6 و8 و2 و5: أوامر مؤشر الحركة حول الكائن والكائن الحالي</item>
+        <item>Nvidiator+Numpad نجمة: تنشيط</item>
+        <item>Nvidiator+Ctrl+الأسهم: دائرة إعدادات النطق (السرعة، الحِدَّة، مستوى الصوت)</item>
+        <item>Nvidiator+Ctrl+G: إعدادات Nvidiator</item>
+        <item>Nvidiator+Ctrl+Z: بوّابة لغة Python</item>
+        <item>Control: إيقاف النطق</item>
+    </string-array>
+
+    <string name="ref_quicknav_heading">الحركة بالأحرف المنفردة (Shift للرجوع)</string>
+    <string-array name="ref_quicknav">
+        <item>H: عنوان</item>
+        <item>K: رابط</item>
+        <item>B: زر</item>
+        <item>E: مربع تحرير</item>
+        <item>F: حقل استماري</item>
+        <item>X: مربع تحديد أو زر تبديل</item>
+        <item>C: صندوق خيارات</item>
+        <item>R: زر اختيار</item>
+        <item>L: قائمة</item>
+        <item>I: عنصر قائمة</item>
+        <item>G: رسومي</item>
+        <item>D: علامة إرشادية</item>
+        <item>T: جدول</item>
+    </string-array>
+
+    <!-- v0.2 commands -->
+    <string name="cmd_clear_edit">في مربع التحرير، يمحو نصه. وفي غير ذلك، يُعلن عن الكائن الحالي الواقع عليه مؤشر Nvidiator</string>
+    <string name="cmd_paste">في مربع التحرير، يلصق محتوى الحافظة. وفي غير ذلك، ينتقل إلى مؤشر النظام</string>
+    <string name="cmd_copy">نسخ النص المحدد</string>
+    <string name="cmd_cut">قص النص المحدد</string>
+    <string name="cmd_select_all">تحديد كل النص في مربع التحرير</string>
+    <string name="cmd_scroll_forward">تمرير القائمة للأمام</string>
+    <string name="cmd_scroll_backward">تمرير القائمة للخلف</string>
+    <string name="cmd_auto_scroll">التبديل بين تفعيل وتعطيل التمرير الآلي للقوائم</string>
+    <string name="cmd_tap_interrupt">التبديل بين تفعيل وتعطيل توقُّف النطق عند لمس الإصبع للشاشة، وعند النقر المزدوج</string>
+    <string name="cmd_input_gestures">إظهار مربّع حوار تخصيص اختصارات Nvidiator</string>
+    <string name="cmd_addon_store">فتح مستودع الإضافات</string>
+    <string name="cmd_say_cap">التبديل بين تفعيل وتعطيل نُطق كلمة CAP قبل الحروف الكبيرة</string>
+    <string name="cmd_quick_settings">فتح الإعدادات السريعة</string>
+    <string name="cmd_node_actions">قائمة الإجراءات للعنصر الذي عليه التركيز</string>
+    <string name="cmd_focus_nav_bar">نقل التركيز إلى شريط التنقل</string>
+    <string name="cmd_focus_status_bar">نقل التركيز إلى شريط الحالة</string>
+    <string name="cmd_none">لا أمر</string>
+    <!-- v0.2 messages -->
+    <string name="screen_locked">الشاشة مقفلة</string>
+    <string name="screen_unlocked">غير مقفل</string>
+    <string name="screen_off">الشاشة مطفأة</string>
+    <string name="auto_scroll_on">تفعيل التمرير الآلي</string>
+    <string name="auto_scroll_off">تعطيل التمرير الآلي</string>
+    <string name="tap_interrupt_on">تفعيل توقُّف النطق عند اللمس</string>
+    <string name="tap_interrupt_off">تعطيل توقُّف النطق عند اللمس</string>
+    <string name="say_cap_on">تفعيل نُطق كلمة CAP قبل الحروف الكبيرة</string>
+    <string name="say_cap_off">تعطيل نُطق كلمة CAP قبل الحروف الكبيرة</string>
+    <string name="cleared">مُحي</string>
+    <string name="pasted">أُلصق</string>
+    <string name="copied">نُسخ</string>
+    <string name="cut_done">قُصّ</string>
+    <string name="selected_all">حُدد الكل</string>
+    <string name="nothing_to_paste">الحافظة فارغة</string>
+    <string name="cannot_scroll">تعذّر التمرير</string>
+    <string name="addon_turned_off">تم تعطيل الإضافة %1$s. %2$s</string>
+    <string name="addon_not_supported">الإضافات المكتوبة لـWindows قد تعمل جزئيا فقط. الأجزاء التي تحتاج Windows، مثل وحدات التطبيقات وآلات النطق ومشغلات برايل، لا تفعل شيئا على أندرويد. أما الإضافات العامة والسكربتات والأحداث والنطق والأصوات فتعمل.</string>
+    <string name="addon_none">لا توجد إضافات مثبّتة</string>
+    <string name="addons_reloaded">أُعيد تحميل الإضافات</string>
+    <string name="gesture_unassigned">غير مخصص</string>
+    <string name="gest_cmd_unbound">غير مرتبط</string>
+    <string name="gest_cmd_none">لا شيء يشغّل هذا الأمر.</string>
+    <string name="gest_cmd_reset">إعادة تعيين هذا الأمر</string>
+    <string name="gest_cmd_add_touch">إضافة إيماءة لمس</string>
+    <string name="gest_cmd_add_key">إضافة مفتاح</string>
+    <string name="gest_cmd_remove">إزالة %1$s</string>
+    <string name="gest_cmd_conflict_title">مستخدم بالفعل</string>
+    <string name="gest_cmd_conflict">%1$s يشغّل بالفعل %2$s. أتريد إعطاءه لـ%3$s بدلا منه؟</string>
+    <string name="gest_cmd_assign">أعطِه</string>
+    <string name="gest_group_navigation">التنقُّل</string>
+    <string name="gest_group_reading">القراءة</string>
+    <string name="gest_group_speech">النُطق</string>
+    <string name="gest_group_editing">التحرير</string>
+    <string name="gest_group_system">النظام</string>
+    <string name="gest_group_menus">القوائم والإعدادات</string>
+    <string name="gest_group_addons">الإضافات</string>
+    <string name="gesture_pick_command">اختر أمرا لـ%1$s</string>
+    <string name="gesture_menu_required">تحتاج قائمة Nvidiator إلى إيماءة واحدة على الأقل، ليبقى الوصول إلى خروج متاحا</string>
+    <string name="gesture_addon_section">إيماءات الإضافات</string>
+    <string name="gesture_addon_assign_hint">انقر أمرا من أوامر الإضافة لتخصص له إيماءة لمس.</string>
+    <string name="gesture_restart_hint">الإيماءات التي تستخدمها الإضافات تعمل قبل إيماءات Nvidiator نفسها.</string>
+    <string name="welcome_android">على أندرويد، اسحب لأسفل ثم لليمين، أو انقر بثلاثة أصابع، أو انقر نقرتين بإصبعين لفتح قائمة Nvidiator. واضغط مستمرا على مفتاحَي الصوت لإعادة اختصار إمكانية الوصول إلى TalkBack.</string>
+    <string name="settings_lock_announce">الإعلان عند قفل الشاشة وفتحها</string>
+    <string name="settings_auto_scroll">التمرير الآلي: السحب بعد آخر عنصر ظاهر يمرّر القائمة</string>
+    <string name="settings_tap_interrupt">توقُّف النطق عند لمس الإصبع للشاشة، وعند النقر المزدوج والنقر المزدوج مع الاستمرار</string>
+    <string name="settings_clipboard_sounds">تشغيل أصوات عند النسخ واللصق</string>
+    <string name="settings_connection_sounds">تشغيل أصوات عند اتصال جهاز أو انفصاله</string>
+    <string name="settings_categories_hint">اختر فئة</string>
+    <string name="welcome_touch_hint">على شاشة اللمس، اسحب لأسفل ثم لليمين، أو انقر بثلاثة أصابع، لفتح قائمة Nvidiator. واضغط مستمرا على مفتاحَي الصوت لاستخدام اختصار إمكانية الوصول.</string>
+    <string name="hint_input_gestures">تغيير وظيفة كل إيماءة لمس</string>
+    <string name="hint_addon_store">تثبيت Nvidiator-add-on-KEEP من ملف</string>
+    <string name="addon_browse_online">استعراض الإضافات على الإنترنت (فهرس NV Access)</string>
+    <string name="addon_bundled">إضافات داخل التطبيق، تعمل بلا إنترنت</string>
+    <string name="addon_help">مساعدة</string>
+    <string name="addon_partial">بعض الأجزاء لا تفعل شيئا على أندرويد: %1$s</string>
+    <string name="online_title">الإضافات على الإنترنت</string>
+    <string name="online_intro">هذه قائمة مستودع الإضافات لدى NV Access، ولا تُعرض فيها إلا الإضافات التي تعمل وحداتها على أندرويد. أما الإضافات التي تحتاج مكونات Windows أو مشغلات برايل أو آلات نطق فهي مستبعدة. ولا تثبّت إلا إضافات من أشخاص تثق بهم.</string>
+    <string name="online_loading">جارٍ تحميل قائمة الإضافات</string>
+    <string name="online_search_hint">البحث في الإضافات</string>
+    <string name="online_search">بحث</string>
+    <string name="online_show_beta">تضمين الإضافات التجريبية وقيد التطوير</string>
+    <string name="online_hide_beta">الإضافات المستقرة فقط</string>
+    <string name="online_refresh">تنشيط القائمة</string>
+    <string name="online_results">الإضافات المتوفرة</string>
+    <string name="online_more">عرض المزيد</string>
+    <string name="online_install">تثبيت</string>
+    <string name="online_count">عدد الإضافات التي عُثر عليها: %1$d</string>
+    <string name="online_none">لم يُعثر على أي إضافة</string>
+    <string name="online_channel">قناة %1$s</string>
+    <string name="online_downloading">جارٍ تنزيل %1$s</string>
+    <string name="online_old_copy">لا يوجد إنترنت. تُعرض القائمة المحفوظة سابقا.</string>
+    <string name="online_failed_start">تعذّر تحميل قائمة الإضافات.</string>
+    <string name="online_failed_download">فشل التنزيل.</string>
+    <string name="online_download_site">التنزيل من الموقع الرسمي</string>
+    <string name="online_opening_site">جارٍ فتح صفحة التنزيل الرسمية لـ%1$s. نزّل ملف الإضافة وافتحه بـNVDA.</string>
+    <string name="online_works">يعمل على أندرويد</string>
+    <string name="online_works_partial">يعمل جزئيا على أندرويد: بعض الأجزاء لا تفعل شيئا</string>
+    <string name="online_unsupported">لم يُثبّت. هذا الإصدار لا يعمل على أندرويد: %1$s</string>
+    <string name="menu_addons">الإضافات</string>
+    <string name="hint_addons_menu">تشغيل الإضافات المثبّتة وتخصيص إيماءات لمس لها</string>
+    <string name="addons_title">الإضافات</string>
+    <string name="addons_intro">كل إضافة مثبّتة موجودة هنا. انقر أمرا لتشغيله فورا، أو خصص له إيماءة لمس لتشغيله بحركة سحب، وهذا مفيد للإضافات التي صُنعت لمفاتيح الاختصار.</string>
+    <string name="addons_none">لا توجد إضافات مثبّتة. احصل على بعضها من قائمة Nvidiator، أدوات، مستودع الإضافات.</string>
+    <string name="addons_not_running">لم تعمل بعد. فعّلها من مستودع الإضافات، ثم عُد إلى هنا.</string>
+    <string name="addons_no_scripts">ليس لهذه الإضافة أوامر خاصة بها. وهي تعمل في الخلفية.</string>
+    <string name="addons_run">تشغيل</string>
+    <string name="addons_assign">تخصيص إيماءة لمس</string>
+    <string name="addons_remove">إزالة الإيماءة المخصصة</string>
+    <string name="addons_run_failed">تعذّر تشغيل الأمر.</string>
+    <string name="addons_touch_gesture">إيماءة اللمس: %1$s</string>
+    <string name="addons_touch_gesture_set">إيماءة اللمس: %1$s (خصصتها أنت)</string>
+    <string name="addons_kb_gesture">مفتاح الاختصار: %1$s - خصص إيماءة لمس لاستخدامه هنا</string>
+    <string name="addons_no_gesture">لا إيماءة بعد - شغّله من هنا، أو خصص إيماءة</string>
+    <string name="addons_pick">اختر إيماءة لـ: %1$s</string>
+    <string name="addons_assign_note">تعمل الإضافة أولا عند استخدام هذه الإيماءة، فلا يعمل أمر الإيماءة الأصلي. ولا تُعرض الإيماءات التي تفتح قائمة Nvidiator، لتبقى القائمة متاحة دائما.</string>
+    <string name="addons_assigned">خُصصت الإيماءة: %1$s يشغّل هذا الأمر الآن.</string>
+    <string name="addons_unassigned">أُزيلت الإيماءة. شغّل الأمر من هذه القائمة بدلا منها.</string>
+    <string name="addons_gesture_free">غير مستخدمة</string>
+    <string name="addons_turn_on">تفعيل</string>
+    <string name="addons_turning_on">جارٍ التفعيل…</string>
+    <string name="gesture_pick_addon">أمر الإضافة: %1$s (%2$s)</string>
+    <string name="wx_ok">موافق</string>
+    <string name="wx_help">مساعدة</string>
+    <string name="wx_percent_of">بالمئة من $n</string>
+    <string name="game_add">إضافة لعبة...</string>
+    <string name="cmd_top">الانتقال إلى أعلى الصفحة</string>
+    <string name="advancedHeading">متقدم</string>
+    <string name="exploreTouch">الاستكشاف باللمس (التنقل باللمس)</string>
+    <string name="exploreTouchNote">عند التعطيل، يبقى تحريك الإصبع على الشاشة صامتا؛ وتبقى النقرات والإيماءات تعمل.</string>
+    <string name="audioDucking">خفض الأصوات الأخرى أثناء النطق</string>
+    <string name="audioDuckingNote">أثناء نطق Nvidiator تخفت الموسيقى والوسائط الأخرى، ثم تعود عند انتهاء النطق.</string>
+    <string name="soundVolumeLabel">مستوى أصوات البرنامج</string>
+    <string name="mouseHeading">الفأرة</string>
+    <string name="mouseFollowLabel">نطق الكائن الواقع تحت مؤشر الفأرة</string>
+    <string name="mouseFollowNote">يُستخدم عند توصيل فأرة. ويتابع القارئ أيضا مؤشرا يعمل بالبلوتوث عند تفعيل الاستكشاف باللمس.</string>
+    <string name="mouseSpeedLabel">سرعة المؤشر</string>
+    <string name="cmd_bottom">الانتقال إلى أسفل الصفحة</string>
+    <string name="game_pick_title">اختر تطبيقا لوضع الألعاب</string>
+    <string name="game_added_settings">أُضيف. يصمت Nvidiator في هذا التطبيق، ثم ينطق مرة أخرى عند ظهور مربع تحرير.</string>
+    <string name="wx_cancel">إلغاء</string>
+    <string name="wx_apply">تطبيق</string>
+    <string name="wx_close">إغلاق</string>
+    <string name="wx_yes">نعم</string>
+    <string name="wx_no">لا</string>
+    <string name="hint_overlay_needed">لم تُفتح الشاشة فوق التطبيق الآخر. اسمح لـNvidiator بالعرض فوق التطبيقات الأخرى، ثم حاول مرة أخرى.</string>
+    <string name="notif_channel">Nvidiator</string>
+    <string name="notif_title">قارئ شاشة Nvidiator</string>
+    <string name="notif_text">انقر لفتح قائمة Nvidiator</string>
+    <string name="perm_title">أذونات الإضافات</string>
+    <string name="perm_message">تستطيع الإضافات استخدام الميكروفون (الإدخال الصوتي) وصوت البلوتوث والإشعارات. اسمح بها لتعمل الإضافات التي تحتاجها.</string>
+    <string name="perm_allow">سماح</string>
+    <string name="perm_later">ليس الآن</string>
+    <string name="addon_word">إضافة</string>
+    <string name="addon_settings_failed">تعذّر فتح هذه الإعدادات. حاول مرة أخرى، أو عطّل الإضافة ثم فعّلها.</string>
+    <string name="menu_settings_items">إعدادات الإضافات</string>
+    <string name="online_updates">البحث عن تحديثات الإضافات</string>
+    <string name="online_updates_checking">جارٍ البحث عن تحديثات الإضافات</string>
+    <string name="online_updates_none">كل الإضافات المثبّتة محدّثة</string>
+    <string name="online_updates_found">توجد تحديثات. انقر أحدها لتثبيته.</string>
+    <string name="online_update_tap">تثبيت هذا التحديث</string>
+    <string name="online_updating">جارٍ تثبيت التحديث</string>
+    <string name="online_update_done">حُدّث. وسيبدأ بعد إعادة تشغيل Nvidiator.</string>
+    <string name="online_update_failed">تعذّر التحديث: %s</string>
+    <string name="menu_health_scan">فحص المشكلات</string>
+    <string name="hint_health_scan">يفحص قارئ الشاشة بحثا عن المشكلات ويُصلح ما يستطيع إصلاحه بأمان</string>
+    <string name="health_scan_running">جارٍ فحص المشكلات</string>
+    <string name="health_none">اكتمل الفحص. لم تُعثر على مشكلات.</string>
+    <string name="health_done">اكتمل الفحص. عدد المشكلات التي عُثر عليها: %1$d، والمُصلحة: %2$d.</string>
+    <string name="health_left">عدد المشكلات التي تعذّر إصلاحها: %d.</string>
+    <string name="health_auto">فحص Nvidiator نفسه، وعدد المشكلات التي أصلحها: %d.</string>
+    <string name="addons_heading">الإضافات</string>
+    <string name="settings_auto_updates">تثبيت تحديثات الإضافات تلقائيا</string>
+    <string name="auto_updates_done">عدد تحديثات الإضافات المثبّتة: %1$d. وستبدأ بعد إعادة تشغيل Nvidiator.</string>
+    <string name="gaming_heading">وضع الألعاب</string>
+    <string name="gaming_mode_label">الصمت في الألعاب</string>
+    <string name="gaming_note">ما دامت لعبة من القائمة على الشاشة، يبقى Nvidiator صامتا وتذهب سحباتك إلى اللعبة. وإذا ظهر مربع تحرير، نطق Nvidiator مرة أخرى. أضف التطبيق الظاهر على الشاشة أو أزله من قائمة Nvidiator، أدوات، وضع الألعاب.</string>
+    <string name="game_quiet_on">وضع الألعاب: يصمت Nvidiator حتى يظهر مربع تحرير. وإيماءة القائمة تُعيد قائمة Nvidiator.</string>
+    <string name="game_quiet_off">عاد Nvidiator إلى النطق.</string>
+    <string name="cmd_add_game">يضيف التطبيق الظاهر على الشاشة إلى وضع الألعاب أو يزيله منه.</string>
+    <string name="game_added">أُضيف هذا التطبيق إلى وضع الألعاب. يصمت Nvidiator فيه، ثم ينطق مرة أخرى عند ظهور مربع تحرير.</string>
+    <string name="game_removed">أُزيل هذا التطبيق من وضع الألعاب.</string>
+    <string name="game_none_here">افتح اللعبة أولا، ثم اختر هذا مرة أخرى من قائمة Nvidiator.</string>
+    <string name="game_remove_row">إزالة %1$s</string>
+    <string name="menu_overlay_fallback">لم تُفتح القائمة فوق هذا التطبيق، لذا تُعرض هنا. وفي هواتف Xiaomi، يفتح السماح بعرض النوافذ المنبثقة أثناء العمل في الخلفية، من الإعدادات، التطبيقات، Nvidiator، أذونات أخرى، القائمة الكاملة في كل مرة.</string>
+    <string name="ovl_settings">إعدادات Nvidiator</string>
+    <string name="ovl_gestures">تخصيص الاختصارات</string>
+    <string name="ovl_store">مستودع الإضافات</string>
+    <string name="ovl_viewer">عارض النطق</string>
+    <string name="ovl_console">بوّابة لغة Python</string>
+    <string name="ovl_time">الوقت</string>
+    <string name="ovl_battery">البطارية</string>
+    <string name="ovl_exit">الخروج من Nvidiator</string>
+    <string name="ovl_close">إغلاق القائمة</string>
+    <string name="screenshot_unavailable">لا يسمح إصدار أندرويد هذا لقارئ الشاشة بأخذ لقطات للشاشة. ويتوفر نص الشاشة بدلا منها.</string>
+    <string name="nav_wrap_label">التفاف التنقل</string>
+    <string name="nav_wrap_note">عند نهاية القائمة أو الصفحة، ينتقل إلى العنصر الأول مرة أخرى (وقبل الأول، إلى الأخير).</string>
+    <string name="stream_label">استخدام مستوى صوت إمكانية الوصول</string>
+    <string name="stream_note">محدد (الافتراضي): ينطق Nvidiator ويشغّل صوته على مستوى صوت إمكانية الوصول في أندرويد، منفصلا عن التطبيقات الأخرى. غير محدد: مستوى صوت الوسائط. اضغط بإصبع على الشاشة واضغط مفتاحَي الصوت لتغيير هذا المستوى في أي مكان؛ والضغط على مفتاحَي الصوت وحدهما يُعلن عن المستوى.</string>
+    <string name="core_mode_notice">النمط الأساسي. Python غير متاح بعد، لذا يستمر التنقل والأصوات في العمل ويعود القارئ الكامل بعد فتح الشاشة في المرة القادمة.</string>
+    <string name="python_ready">Nvidiator جاهز. عادت كل الإضافات.</string>
+    <string name="volume_percent_fmt">مستوى الصوت %d بالمئة</string>
+    <string name="volume_percent">الإعلان عن مستوى الصوت مفعّل</string>
+    <string name="cmd_history_previous">يقرأ العبارة التي قيلت قبل آخر عبارة سمعتها</string>
+    <string name="cmd_history_next">يقرأ العبارة الأحدث التالية في سجل النطق</string>
+    <string name="history_empty">لم يُنطق شيء بعد</string>
+    <string name="history_oldest">هذه أقدم عبارة</string>
+    <string name="history_newest">هذه أحدث عبارة</string>
+    <string name="cmd_copy_last">نسخ آخر عبارة نطقها Nvidiator إلى الحافظة</string>
+    <string name="copied_last">نُسخت. آخر عبارة في الحافظة.</string>
+    <string name="permissions_title">أذونات الإضافات</string>
+    <string name="permissions_intro">بعض الإضافات تحتاج أذونات الهاتف لتؤدي عملها: إضافة الطقس تقرأ موقعك، وقارئ رموز QR يفتح الكاميرا، وإضافة صوتية تستخدم الميكروفون. ولم يُطلب أي إذن عند التثبيت. انقر إذنا لمنحه أو سحبه.</string>
+    <string name="permission_granted">ممنوح</string>
+    <string name="permission_not_granted">غير ممنوح</string>
+    <string name="permissions_denied">من دونه تستمر الإضافة التي تحتاجه في العمل، وتتعطّل فقط ميزاتها المتعلقة به.</string>
+    <string name="permissions_note">امنح الإضافات أذوناتها من هنا. والإضافة التي تطلب إذنا تعمل من دونه؛ وتتعطّل فقط الميزة التي تحتاجه.</string>
+    <string name="perm_why_loc">تستخدمه إضافة طقس أو خرائط لتسمية منطقتك.</string>
+    <string name="perm_why_camera">تستخدمه إضافة قراءة رموز QR أو نصوص لتطلّ على العالم.</string>
+    <string name="perm_why_contacts">تقرأ به إضافة أسماء المتصلين أو الرسائل الأسماء.</string>
+    <string name="perm_why_calendar">تقرأ به إضافة تذكيرات مواعيدك.</string>
+    <string name="perm_why_mic">تستمع به إضافات التحكم الصوتي.</string>
+    <string name="perm_why_notif">تحتاجه الإضافات التي تنطق الإشعارات.</string>
+    <string name="accessFineLocation">الموقع (دقيق)</string>
+    <string name="accessCoarseLocation">الموقع (تقريبي)</string>
+    <string name="accessBackgroundLocation">الموقع (في الخلفية)</string>
+    <string name="accessCamera">الكاميرا</string>
+    <string name="accessContacts">جهات الاتصال</string>
+    <string name="accessCalendar">التقويم</string>
+    <string name="accessMicrophone">الميكروفون</string>
+    <string name="accessNotifications">الإشعارات</string>
+    <string name="addon_permissions_warning">\n\nتطلب هذه الإضافة أذونات الهاتف:\n%s\nامنحها لاحقا من الإعدادات &gt; أذونات الإضافات.</string>
+    <string name="install_addon_label">تثبيت Nvidiator-add-on-KEEP</string>
+    <string name="addon_install_new">أتريد تثبيت الإضافة %1$s، الإصدار %2$s؟</string>
+    <string name="addon_install_update">%1$s مثبّتة بالفعل (الإصدار %3$s). أتريد تحديثها إلى الإصدار %2$s؟</string>
+    <string name="addon_install_same">%1$s الإصدار %2$s مثبّتة بالفعل. أتريد تثبيتها مرة أخرى؟</string>
+    <string name="addon_install_done">تم. %1$s مثبّتة. وستبدأ بعد إعادة تحميل الإضافات.</string>
+    <string name="addon_install_fail">تعذّر تثبيت الإضافة. %1$s</string>
+    <string name="addon_install_notaddon">هذا الملف ليس Nvidiator-add-on-KEEP. ولا يحتوي على ملف تعريف (manifest).</string>
+    <string name="addon_install_cantread">تعذّرت قراءة الملف. حاول نسخه إلى هاتفك أولا.</string>
+    <string name="addon_install_wait">جارٍ قراءة الإضافة...</string>
+    <string name="addon_open_confirm">أتريد تثبيت %1$s (الإصدار %2$s)؟</string>
+    <string name="addon_open_done">ثُبّتت الإضافة. وستبدأ بعد إعادة تحميل الإضافات.</string>
+    <string name="addon_open_failed">تعذّرت قراءة حزمة الإضافة هذه.</string>
+    <string name="addon_open_invalid">هذا الملف ليس Nvidiator-add-on-KEEP صالحا.</string>
+    <string name="changelog_title">Nvidiator %1$s - مستجدّات البرنامج</string>
+    <string name="changelog_text">ما الجديد في Nvidiator 0.2.1 ما قبل الإصدار:\n- تُنطق الأدوار والحالات الآن بتسميات NVDA المترجمة، بدل أسماء مثل \"checkbox\" و\"editabletext\".\n- آلة النطق التي تتوقف بعد أن تبدأ تُعاد تشغيلها، وإن لم تعد ينطق Nvidiator ذلك بـeSpeak بدل أن يصمت.\n- الإضافات الموجودة في مجلد NVDA على بطاقة SD تطلب التأكيد قبل تثبيتها، مثل الإضافات التي تُفتح من ملف.\n- لم تعد سكربتات الإضافات تعمل على الخيط الرئيسي، فلا يمكن لسكربت يدور بلا نهاية أن يجمّد القارئ.\n\n7.4:\n- أُزيل تنبيه الوصول إلى كل الملفات المنطوق عند بدء التشغيل. لا يُنطق شيء ولا تُفتح أي شاشة إعدادات عند تشغيل قارئ الشاشة. وأصبح الوصول إلى كل الملفات زرًّا اختياريا في الإعدادات، الإضافات، ولا يُحتاج إليه إلا لمجلد NVDA في مدير الملفات.\n- عند بدء التشغيل يقول Nvidiator \"أهلا بكم في Nvidiator\"، مثل ترحيب NVDA.\n- تقول الواجهة الآن Nvidiator بدل NVDA: قائمة Nvidiator، والخروج من Nvidiator، وإعدادات Nvidiator، ومحاورتا الترحيب والخروج، والرسائل المنطوقة والترجمات. وتعمل الإضافات والإيماءات وصيغة إضافات NVDA كما كانت.\n- إصلاح فشل تحميل Weather Plus: صارت ثوابت أصوات رسائل Windows التي يستخدمها متاحة، ولم يعد صوت يتعذّر تشغيله يوقف إضافة.\n- جديد في المساعدة، كما في NVDA: مستجدّات البرنامج ومحاورة الترحيب.\n- ملاحظة شاشة الأذونات ورسائل مجلد NVDA أصبحت بالإنجليزية.\n\n7.3:\n- قائمة NVDA تطابق NVDA على Windows: تفضيلات وأدوات ومساعدة بترتيب NVDA، ثم العناصر التي تضيفها الإضافات، مع الحفاظ على القوائم الفرعية.\n- تظهر إعدادات الإضافات كفئات فقط في الإعدادات. وجديد في أدوات: عرض السجلّ.\n- أُزيلت آلة نطق Wine DLL وWindows Games Runner.</string>
+    <string name="wx_dialog_announce">%1$s، محاوَرة</string>
+    <string name="stream_on">مستوى صوت إمكانية الوصول مفعّل. ينطق Nvidiator على مستوى صوته الخاص.</string>
+    <string name="stream_off">مستوى صوت الوسائط. يتبع Nvidiator مستوى صوت الموسيقى.</string>
+    <string name="wd_frozen_notice">Nvidiator لا يستجيب. جارٍ إعادة تشغيل Nvidiator.</string>
+    <string name="wd_restarting">Nvidiator متوقف. جارٍ إعادة تشغيله الآن.</string>
+    <string name="wd_recovered">أُعيد تشغيل Nvidiator وهو يستجيب.</string>
+    <string name="wd_core_mode">تعذّرت إعادة تشغيل Nvidiator. النمط الأساسي: ينطق Nvidiator بـe-Speak والإضافات معطّلة. افتح قائمة Nvidiator واختر الاستعادة.</string>
+    <string name="wd_still_frozen">لا يزال جوهر Nvidiator لا يستجيب. يُرجى إعادة محاولة التشغيل بعد قليل.</string>
+    <string name="tts_lost">توقف صوت النطق وتعذّرت إعادة تشغيله. وينطق Nvidiator الآن بـe-Speak. افتح قائمة Nvidiator، الإعدادات، النُطق، لاختيار صوت آخر.</string>
+    <string name="actions_title">الإجراءات</string>
+    <string name="actions_none_focused">لا عنصر عليه مؤشر</string>
+    <string name="actions_none_available">لا تتوفّر أية إجراءات لهذا العنصر</string>
+    <string name="actions_open_failed">تعذّر فتح قائمة الإجراءات</string>
+    <string name="actions_default">الافتراضي</string>
+    <string name="actions_action">إجراء</string>
+    <string name="addonstore_install_chosen">تثبيت المختار</string>
+    <string name="addonstore_install_all">تثبيت الكل</string>
+    <string name="addonstore_remove">إزالة</string>
+    <string name="addonstore_remove_with_settings">إزالة مع حذف إعداداتها</string>
+    <string name="slider_hint">شريط سَحْب. اسحب للاختيار، وارفع للتثبيت.</string>
+    <string name="slider_now_fmt">شريط سَحْب. اسحب للاختيار، وارفع للتثبيت. الآن %1$s</string>
+    <string name="slider_percent_fmt">%1$d بالمئة</string>
+    <string name="slider_set_fmt">ثُبّت على %1$s</string>
+    <string name="slider_at_top">في الأعلى بالفعل</string>
+    <string name="slider_at_bottom">في الأسفل بالفعل</string>
+    <string name="slider_cancelled">أُلغي</string>
+    <string name="slider_cannot_drag">لا يمكن تثبيت هذا الشريط بالسحب. اسحب لأعلى أو لأسفل بدلا من ذلك.</string>
+    <string name="slider_rejected">لم يقبل الشريط القيمة</string>
+    <string name="core_start_failed_fmt">تعذّر على Nvidiator تشغيل جزء Python الخاص به. السبب: %1$s</string>
+    <string name="core_start_unknown">مجهول</string>
+    <string name="addonstore_removing_fmt">جارٍ إزالة %1$s</string>
+    <string name="addonstore_no_help_fmt">لا يتوفر مستند مساعدة لـ%1$s</string>
+    <string name="addonstore_help_failed_fmt">تعذّر فتح المساعدة الخاصة بـ%1$s</string>
+    <string name="addonstore_inside_title">إضافات داخل التطبيق</string>
+    <string name="dict_empty">قاموس النطق فارغ.</string>
+    <string name="dict_removed">أُزيل.</string>
+    <string name="dict_add_title">إضافة كلمة إلى قاموس النطق</string>
+    <string name="dict_remove_title">انقر كلمة لإزالتها</string>
+    <string name="voice_problem_fmt">حدثت مشكلة في الصوت المختار: %1$s. ويُستخدم صوت الهاتف لهذه العبارة. ويبقى الصوت المختار محددا.</string>
+    <string name="wx_dialog_failed">تعذّر عرض هذه المحاوَرة</string>
+    <string name="wx_no_options">لا توجد خيارات متاحة</string>
+    <string name="speech_back">عاد النطق.</string>
+    <string name="addons_paused">أوامر الإضافات موقوفة مؤقتا لأن إضافة تستغرق وقتا طويلا في الرد. ويستمر Nvidiator في العمل بأوامره الخاصة.</string>
+    <string name="addons_resumed">عادت أوامر الإضافات إلى العمل.</string>
+    <string name="voice_fell_back">توقف الصوت الذي اخترته، لذا يستخدم Nvidiator صوت الهاتف الآن. واختيارك محفوظ وسيُجرّب مرة أخرى عند تشغيل Nvidiator في المرة القادمة.</string>
+    <string name="recovery_title">الاستعادة</string>
+    <string name="recovery_intro">يعمل Nvidiator في النمط الأساسي: التنقل ونطق e-Speak يعملان، والإضافات معطّلة. فإن كان أحد الإضافات قد أوقف Nvidiator، فأزلها من هنا، ثم اختر إعادة تشغيل Nvidiator الآن للعودة إلى القارئ الكامل. ولا يُحذف شيء حتى تؤكد.</string>
+    <string name="recovery_menu_hint">إزالة إضافة أوقفت Nvidiator، ثم إعادة تشغيله</string>
+    <string name="recovery_pick_addon">الإضافات المثبّتة. انقر إضافة لإزالتها.</string>
+    <string name="recovery_no_addons">لا توجد إضافات مثبّتة.</string>
+    <string name="recovery_remove_hint">انقر لإزالة هذه الإضافة</string>
+    <string name="recovery_remove_title">حذف الإضافة</string>
+    <string name="recovery_remove_message">أتريد إزالة %1$s؟ ستُحذف من Nvidiator. ويمكنك تثبيتها مرة أخرى من المستودع لاحقا.</string>
+    <string name="recovery_remove_ok">إزالة</string>
+    <string name="recovery_removed">أُزيلت %1$s. اختر الآن إعادة تشغيل Nvidiator الآن.</string>
+    <string name="recovery_remove_failed">تعذّرت إزالة الإضافة.</string>
+    <string name="recovery_reboot">إعادة تشغيل Nvidiator الآن</string>
+    <string name="recovery_cannot_reboot">Nvidiator غير قيد التشغيل، فلا يستطيع إعادة تشغيل نفسه. أزل الإضافة التي سبّبت المشكلة، ثم شغّل Nvidiator مرة أخرى من الإعدادات، إمكانية الوصول.</string>
+    <string name="panel_skipped">تجمّدت إعدادات %1$s في المرة الماضية، لذا تُتخطى. انقر مرة أخرى للمحاولة.</string>
+    <string name="panel_too_slow">استغرقت إعدادات %1$s وقتا طويلا، لذا تُخطّيت.</string>
+    <string name="panel_failed">تعذّر فتح إعدادات %1$s. وتُتخطى الآن.</string>
+    <string name="online_suggested">مقترحة</string>
+    <string name="online_all">كل الإضافات</string>
+    <string name="cmd_date">نطق تاريخ اليوم</string>
+    <string name="cmd_faster">زيادة سرعة النطق</string>
+    <string name="cmd_slower">خفض سرعة النطق</string>
+    <string name="speed_now">السرعة %1$d</string>
+    <string name="set_usage_hints">الإعلان عن تلميحات الاستخدام (معطّل افتراضيا)</string>
+    <string name="set_speak_before_reader">نطق هذه الشاشة قبل تشغيل القارئ</string>
+    <string name="startup_speak_status">لا يقرأ Nvidiator الشاشة بعد.</string>
+    <string name="startup_speak_action">شغّله من إعدادات أندرويد، إمكانية الوصول. وبعد بدء القراءة، يشرح زر الدرس التعليمي في هذه الشاشة الإيماءات.</string>
+    <string name="set_rate_boost">نطق أسرع (زيادة معدّل السرعة)</string>
+    <string name="set_capitals_heading">الحروف الكبيرة</string>
+    <string name="set_say_cap">نُطق كلمة \"CAP\" قبل الحروف الكبيرة</string>
+    <string name="set_beep_caps">إصدار صفير عند الحروف الكبيرة</string>
+    <string name="set_cap_pitch">حِدَّة أعلى للحروف الكبيرة، بالنسبة المئوية</string>
+    <string name="set_interrupt_typed">إيقاف النطق عند كتابة حرف</string>
+    <string name="set_lock_announce">الإعلان عند قفل الشاشة أو فتحها</string>
+    <string name="set_power_announce">الإعلان عند توصيل الشاحن أو فصله</string>
+    <string name="battery_low">البطارية منخفضة</string>
+    <string name="set_speak_command_keys">نطق مفاتيح الأوامر، مثل Control وحرف</string>
+    <string name="set_formatting_heading">تنسيق المستند</string>
+    <string name="set_report_headings">نطق العناوين</string>
+    <string name="set_report_links">نطق الروابط</string>
+    <string name="set_report_tooltips">نطق الرسائل الإرشادية</string>
+    <string name="set_formatting_note">تغيّر هذه ما يُنطق عند الانتقال إلى عنوان أو رابط أو عنصر له رسالة إرشادية.</string>
+    <string name="set_auto_scroll">تمرير القوائم تلقائيا عند نهاية الشاشة</string>
+    <string name="set_split_tap">النقر المنقسم: أبقِ إصبعا على عنصر وانقر بإصبع آخر. وإذا لم تعمل إيماءات اللمس كما ينبغي، فأوقف هذا الخيار لتتركها لأندرويد.</string>
+    <string name="set_tap_interrupt">توقُّف النطق عند لمس الإصبع للشاشة، وبالنقر المزدوج</string>
+    <string name="set_sound_follows">أصوات Nvidiator تتبع مستوى صوت النطق</string>
+    <string name="menu_submenu">قائمة فرعية</string>
+    <string name="menu_checked">محدد</string>
+    <string name="menu_not_checked">غير محدد</string>
+    <string name="log_refresh">تنشيط</string>
+    <string name="log_copy">نسخ السجلّ</string>
+    <string name="log_copied">نُسخ السجلّ للحافظة</string>
+    <string name="log_empty">السجلّ فارغ.</string>
+    <string name="welcome_spoken">أهلا بكم في Nvidiator</string>
+    <string name="nvda_folder_ready">مجلد NVDA جاهز في مدير الملفات. ضع ملفات الإضافات في مجلد addons داخله.</string>
+    <string name="files_access_off">الوصول إلى كل الملفات لمجلد NVDA: معطّل. انقر نقرتين للسماح به</string>
+    <string name="files_access_on">الوصول إلى كل الملفات لمجلد NVDA: مفعّل</string>
+    <string name="health_fixed_heading">تم إصلاحه</string>
+    <string name="health_needs_heading">يحتاج إليك</string>
+    <string name="health_fix_it">إصلاحه</string>
+    <string name="health_python_down">لم يستجب جزء الإضافات في Nvidiator، لذا لم تُفحص الإضافات.</string>
+    <string name="health_python_down_detail">أعد تشغيل Nvidiator من قائمة Nvidiator، خروج، إعادة تشغيل.</string>
+    <string name="health_tts_restarted">لم يكن النطق جاهزا؛ فأُعيد تشغيله وهو يعمل الآن.</string>
+    <string name="health_tts_dead">النطق لا يعمل: لم يستجب أي صوت لتحويل النص إلى كلام.</string>
+    <string name="health_tts_dead_detail">ثبّت آلة نطق أو شغّلها (مثل Speech Services by Google) من إعدادات تحويل النص إلى كلام في الهاتف.</string>
+    <string name="health_tts_none">لا توجد آلة نطق مثبّتة على هذا الهاتف.</string>
+    <string name="health_tts_none_detail">ثبّت واحدة، مثل Speech Services by Google.</string>
+    <string name="health_storage_cleared">كان الهاتف شبه ممتلئ؛ فمُحيت الملفات المؤقتة لـNvidiator (%1$d ميغابايت).</string>
+    <string name="health_storage_full">الهاتف شبه ممتلئ (%1$d ميغابايت متاحة). وقد لا تُحفظ الإعدادات والإضافات.</string>
+    <string name="health_storage_full_detail">احذف بعض الملفات أو التطبيقات التي لا تحتاجها.</string>
+    <string name="health_battery">تحسين البطارية مفعّل لـNvidiator، وقد يوقفه الهاتف في الخلفية.</string>
+    <string name="health_battery_detail">اسمح لـNvidiator بالعمل بلا قيود البطارية. وأنت وحدك من يمكنه تغيير ذلك.</string>
+    <string name="health_notifications">الإشعارات معطّلة لـNvidiator.</string>
+    <string name="health_notifications_detail">فعّلها لتصل إليك رسائل الإضافات والتحديثات.</string>
+    <string name="health_action_tts">فتح إعدادات تحويل النص إلى كلام</string>
+    <string name="health_action_storage">فتح إعدادات التخزين</string>
+    <string name="health_action_battery">تعطيل تحسين البطارية</string>
+    <string name="health_action_notifications">فتح إعدادات الإشعارات</string>
+    <string name="health_action_missing">شاشة الإعدادات تلك غير متاحة على هذا الهاتف.</string>
+    <string name="online_filter_channel">قناة النشر</string>
+    <string name="online_filter_category">الفئة</string>
+    <string name="online_filter_sort">الترتيب حسب</string>
+    <string name="online_channel_button">قناة النشر: %1$s</string>
+    <string name="online_category_button">الفئة: %1$s</string>
+    <string name="online_sort_button">الترتيب حسب: %1$s</string>
+    <string name="online_channel_stable">مستقرة</string>
+    <string name="online_channel_beta">الإصدارات التجريبية</string>
+    <string name="online_channel_dev">قيد التطوير</string>
+    <string name="online_channel_all">الكل</string>
+    <string name="online_sort_name">الاسم</string>
+    <string name="online_sort_newest">الأحدث أولا</string>
+    <string name="online_sort_oldest">الأقدم أولا</string>
+    <string name="online_sort_publisher">الناشر</string>
+    <string name="online_all_categories">كل الفئات</string>
+    <string name="online_include_incompatible">تضمين الإضافات غير المتوافقة</string>
+    <string name="online_published">نُشرت في %1$s</string>
+    <string name="online_incompatible">غير متوافقة: صُنعت لـNVDA %1$s أو أحدث، وآخر اختبار لها مع %2$s. وقد تعمل مع ذلك.</string>
+    <string name="braille_ime_label">لوحة مفاتيح برايل Nvidiator</string>
+    <string name="braille_ime_hint">لوحة مفاتيح برايل. النقاط 1 و2 و3 على اليسار، و4 و5 و6 على اليمين. والمسافة والحذف والإدخال في العمود الأخير.</string>
+    <string name="braille_key_space">مسافة</string>
+    <string name="braille_key_delete">حذف</string>
+    <string name="braille_key_enter">إدخال</string>
+    <string name="braille_no_translation">الترجمة إلى برايل غير متاحة.</string>
+    <string name="braille_heading">لوحة مفاتيح برايل</string>
+    <string name="braille_settings_note">لوحة مفاتيح برايل على الشاشة: النقاط 1 و2 و3 على اليسار، و4 و5 و6 على اليمين، مع المسافة والحذف والإدخال في العمود الأخير. وضغطة عدة أصابع معا خلية واحدة، وتُكتب الكلمة عند الضغط على المسافة. وهي تكتب برايل الحاسوب، فما تضغطه هو ما تحصل عليه، ولا تحتاج إلى سطر برايل.</string>
+    <string name="braille_enable">شغّل لوحة مفاتيح برايل من إعدادات لوحة المفاتيح في الهاتف</string>
+    <string name="braille_switch">اختر لوحة المفاتيح التي تكتب بها</string>
+    <string name="braille_settings_missing">شاشة الإعدادات تلك غير متاحة على هذا الهاتف.</string>
+    <string name="braille_contracted">إدخال برايل المختصر</string>
+    <string name="braille_contracted_note">عند التعطيل تكتب اللوحة برايل الحاسوب: الخلية هي الحرف نفسه. وعند التفعيل تُترجم خلايا الكلمة بمكتبة برايل، فيمكن لخلايا قليلة أن تمثّل كلمة كاملة. ويحتاج الإدخال المختصر إلى مكتبة برايل ويشغّلها في المرة الأولى.</string>
+    <!-- Reporting a bug, sending feedback, and updates. -->
+    <string name="report_bug_title">الإبلاغ عن خطأ</string>
+    <string name="feedback_title">إرسال ملاحظات</string>
+    <string name="report_intro_bug">صِف ما حدث من خطأ. وسيُسجّل في متتبّع التطبيق، وستحصل على رقم مرجعي تذكره إن تابعته.</string>
+    <string name="report_intro_feedback">قُل رأيك في التطبيق. وسيُسجّل في متتبّع التطبيق، وستحصل على رقم مرجعي تذكره إن تابعته.</string>
+    <string name="report_context_bug">يرسل تقرير الخطأ أيضا إصدار التطبيق ورقم البناء وإصدار أندرويد وطراز الهاتف والشاشة التي كنت عليها. ولا شيء غير ذلك، ولا شيء مما كتبته في أي مكان آخر.</string>
+    <string name="report_context_feedback">لا ترسل الملاحظات إلا كلامك. لا إصدار ولا جهاز ولا شيء عن الشاشة التي كنت عليها.</string>
+    <string name="report_subject">الموضوع</string>
+    <string name="report_details">التفاصيل</string>
+    <string name="report_name">اسمك (اختياري)</string>
+    <string name="report_send">إرسال التقرير</string>
+    <string name="report_cancel">إلغاء</string>
+    <string name="report_sending">جارٍ إرسال التقرير...</string>
+    <string name="report_need_subject">اكتب موضوعا من أربعة أحرف على الأقل.</string>
+    <string name="report_need_body">اكتب المزيد قليلا: يحتاج التقرير إلى عشرة أحرف على الأقل.</string>
+    <string name="report_filed_title">سُجّل التقرير</string>
+    <string name="report_filed_message">سُجّل بالمرجع %1$s. اذكر ذلك المرجع إن تابعته.</string>
+    <string name="report_see_mine">عرض تقاريري</string>
+    <string name="reports_title">تقاريري</string>
+    <string name="reports_intro">كل تقرير سجّله هذا الهاتف، والأحدث أولا. افتح تقريرا لتقرأ ردوده وحالته.</string>
+    <string name="reports_loading">جارٍ قراءة تقاريرك...</string>
+    <string name="reports_check_again">التحقق مرة أخرى</string>
+    <string name="reports_not_registered">لم يسجّل هذا الهاتف في المتتبّع بعد، فلا يستطيع سرد تقاريره. تحقق من اتصالك بالإنترنت وحاول مرة أخرى.</string>
+    <string name="ticket_title">تقرير</string>
+    <string name="ticket_loading">جارٍ قراءة التقرير...</string>
+    <string name="ticket_no_ref">تحتاج هذه الشاشة إلى رقم مرجعي للتقرير، وقد فُتحت بلا مرجع.</string>
+    <string name="ticket_missing">%1$s ليس في قائمة هذا الهاتف. وربما سُجّل من هاتف آخر.</string>
+    <string name="ticket_what_you_sent">ما أرسلته</string>
+    <string name="ticket_replies">الردود</string>
+    <string name="ticket_no_replies">لا ردود بعد. وسيظهر رد المطوّر هنا.</string>
+    <string name="ticket_reply_heading">إضافة رد</string>
+    <string name="ticket_reply_intro">يذهب الرد هنا إلى المطوّرين بشأن هذا التقرير. ويمكنك الرد ما دام التقرير مفتوحا.</string>
+    <string name="ticket_reply_label">ردّك</string>
+    <string name="ticket_send_reply">إرسال الرد</string>
+    <string name="ticket_replying">جارٍ إرسال ردّك...</string>
+    <string name="ticket_reply_empty">اكتب ردا أولا.</string>
+    <string name="ticket_reply_filed">ردّك مضاف إلى %1$s.</string>
+    <string name="ticket_file_new">تسجيل تقرير جديد بهذا النص</string>
+    <string name="report_failed_title">لم يُسجّل التقرير</string>
+    <string name="report_failed_message">تعذّر تسجيل التقرير. حاول مرة أخرى بعد دقيقة.</string>
+    <string name="update_title">البحث عن التحديثات</string>
+    <string name="update_installed">المثبّت: Nvidiator %1$s</string>
+    <string name="update_channel_line">قناة التحديث: %1$s</string>
+    <string name="update_channel_note">تأتي القناة من الإصدار المثبّت، لا من إعداد، ولكل قناة مفتاح توقيع خاص بها ومسار تحديث خاص بها. فالبناء المستقر لا تُعرض عليه إلا البنيات المستقرة، ومرشح الإصدار تُعرض عليه المستقرة أيضا، والبناء التجريبي تُعرض عليه التجريبية ومرشحات الإصدار والمستقرة، وبناء التطوير يرى كل القنوات.</string>
+    <string name="update_channel_stable">مستقرة</string>
+    <string name="update_channel_beta">الإصدارات التجريبية</string>
+    <string name="update_channel_dev">قيد التطوير</string>
+    <string name="update_channel_rc">مرشح الإصدار</string>
+    <string name="update_other_channel">هذا التحديث موقّع لقناة أخرى، فلا يمكن تثبيته فوق هذا البناء. لكل قناة مفتاحها الخاص: البناء المستقر لا يقبل إلا التحديثات المستقرة، وهكذا.</string>
+    <string name="update_check">البحث عن التحديثات</string>
+    <string name="update_checking">جارٍ البحث...</string>
+    <string name="update_starting">جارٍ تشغيل Python الخاص بـNvidiator، ثم البحث عن التحديثات...</string>
+    <string name="update_could_not_check">لم يجرِ البحث عن التحديثات بعد، لأن Python الخاص بـNvidiator ما زال يبدأ. حاول مرة أخرى بعد قليل.</string>
+    <string name="update_none">Nvidiator %1$s هو أحدث بناء في هذه القناة.</string>
+    <string name="update_available">الإصدار %1$s متاح.</string>
+    <string name="update_install">تنزيل وتثبيت</string>
+    <string name="update_skip">تخطّي هذا الإصدار</string>
+    <string name="update_skipped">تُخطّي %1$s. ولن يُعرض مرة أخرى؛ وسيُعرض إصدار لاحق.</string>
+    <string name="update_downloading">جارٍ تنزيل التحديث...</string>
+    <string name="update_downloaded">نُزّل. وجارٍ فتح مثبّت أندرويد.</string>
+    <string name="update_download_failed">تعذّر تنزيل التحديث. حاول مرة أخرى لاحقا.</string>
+    <string name="update_install_permission_title">السماح لـNvidiator بتثبيت التطبيقات</string>
+    <string name="update_install_permission_message">لا يثبّت أندرويد تحديثا من تطبيق إلا بعد أن تسمح لذلك التطبيق بتثبيت تطبيقات غير معروفة. وسيُفتح إعداد Nvidiator؛ عُد واختر تنزيل وتثبيت مرة أخرى.</string>
+    <string name="update_install_permission_button">فتح الإعداد</string>
+    <string name="update_install_opened">مثبّت أندرويد مفتوح. اتبعه لإكمال التحديث.</string>
+    <string name="update_install_failed">لا يوجد في هذا الهاتف مثبّت حزم يقبل التحديث.</string>
+    <string name="update_debug_signed">هذا البناء موقّع توقيعا تشخيصيا، لذا قد لا يُثبّت فوق البناء الموقّع الموجود لديك. وإن رفضه أندرويد، فإن إزالة Nvidiator أولا ستُفقدك إعداداتك.</string>
+    <string name="menu_report_bug">الإبلاغ عن خطأ...</string>
+    <string name="menu_send_feedback">إرسال ملاحظات...</string>
+    <string name="menu_check_updates">البحث عن التحديثات...</string>
+    <string name="update_available_button">يتوفر تحديث: الإصدار %1$s</string>
+    <string name="crash_notif_title">أُغلق Nvidiator على غير المتوقع</string>
+    <string name="crash_notif_text">اضغط لإرسال التفاصيل. لا يُرسل شيء ما لم تضغط إرسال.</string>
+    <string name="crash_report_subject">تقرير عن توقف مفاجئ</string>
+    <string name="report_attach_heading">أرفق بهذا التقرير</string>
+    <string name="report_attach_speech">سجل الكلام: آخر ٢٠٠ سطر مما نُطق، ووقت كل منها</string>
+    <string name="report_attach_applog">سجل التطبيق: ما كان التطبيق يفعله</string>
+    <string name="report_attach_crash">سجل التوقف: آخر توقف مفاجئ، إن وُجد</string>
+    <string name="report_attach_note">كلها محدَّدة في البداية. أزِل التحديد عن أي شيء تفضّل ألا ترسله. والسجل الطويل يُقتصر على أحدث جزء منه، ويبيّن التقرير كم بقي منه.</string>
+    <string name="report_preview">معاينة ما سيُرفق</string>
+    <string name="report_preview_title">ما سيُرسل بالضبط</string>
+    <string name="report_preview_working">جارٍ جمع المرفقات لعرضها عليك.</string>
+    <string name="report_preview_empty">لا شيء يُرسل: هذا السجل فارغ.</string>
+    <string name="report_preview_body">التقرير نفسه، كما يستقبله المتتبّع</string>
+    <string name="report_upload_failed">وصل التقرير. ولم تصل هذه: %1$s.</string>
+    <string name="report_upload_cut">ذهبت هذه بأحدث جزء منها فقط، لأنها كانت أكبر مما يقبله المتتبّع: %1$s.</string>
+    <string name="report_upload_emptied">لم يُرفق شيء منها لأنك حذفت كل ما فيها: %1$s.</string>
+    <string name="report_preview_note">يمكنك حذف أي شيء تفضّل ألا ترسله. ما في هذه المربعات هو ما سيُرسل؛ والملف الذي لا تمسّه يُرسل كما هو.</string>
+    <string name="report_preview_use">استخدم هذه</string>
+    <string name="report_preview_kept">حُفظت تعديلاتك. ولم يُرسل شيء بعد.</string>
+    <string name="report_preview_unchanged">لم يتغيّر شيء. ولم يُرسل شيء بعد.</string>
+</resources>

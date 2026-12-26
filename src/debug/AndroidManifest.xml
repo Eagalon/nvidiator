@@ -7,5 +7,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
         <activity android:name=".DebugTrampoline" android:exported="true" />
+        <!-- The device checks read the accessibility tree through this. A receiver has no window
+             and no task, so there is nothing to be top-most and nothing to be ignored. -->
+        <receiver android:name=".A11yDumpReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="com.irondonkey.nvidiator.DUMP" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

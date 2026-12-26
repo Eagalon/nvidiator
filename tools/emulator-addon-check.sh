@@ -26,7 +26,7 @@ LABEL="navigation sounds"
 a11y_dump() {   # $1 = file to write the lines to, $2 = how many seconds to wait (default 30)
 	wait_s=${2:-30}
 	adb logcat -c
-	door=$(adb shell am start -n "$PKG/$DOOR" --es target a11ydump 2>&1 | tr -d '\r' | tail -2)
+	door=$(adb shell am broadcast -a com.irondonkey.nvidiator.DUMP -p "$PKG" 2>&1 | tr -d '\r' | tail -2)
 	i=0
 	while [ "$i" -lt "$wait_s" ]; do
 		if adb logcat -d -s NvidiatorA11y | grep -q "A11Y: "; then
@@ -38,8 +38,10 @@ a11y_dump() {   # $1 = file to write the lines to, $2 = how many seconds to wait
 	adb logcat -d -s NvidiatorA11y | sed 's/^.*NvidiatorA11y: //' | tr -d '\r' > "$1"
 	if [ ! -s "$1" ]; then
 		echo "::error::the accessibility tree could not be read: the app's service logged nothing."
-		echo "  the door answered: $door"
-		adb logcat -d | grep -iE "NvidiatorA11y|NvidiatorTrampoline|accessibilit" | tail -12 | sed 's/^/  /'
+		echo "  the broadcast answered: $door"
+		echo "  the app's process: $(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')"
+		adb logcat -d | grep -iE "NvidiatorA11y|NvidiatorTrampoline|AndroidRuntime|accessibilit" \
+			| tail -20 | sed 's/^/  /'
 		return 1
 	fi
 	return 0

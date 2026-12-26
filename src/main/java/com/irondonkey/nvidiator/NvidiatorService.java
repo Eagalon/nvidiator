@@ -120,6 +120,10 @@ public class NvidiatorService extends AccessibilityService {
     /** Bumped by every new reading and by every stop, so a description that is still running on
      *  the Python thread knows its reading is over and says nothing. */
     private volatile int sayAllGen = 0;
+    /** How many items this reading has spoken, so a page that keeps loading more still ends. */
+    private int sayAllRead = 0;
+    /** True when this reading stopped at the limit rather than at the end of the page. */
+    private boolean sayAllCapped = false;
     /** How many stops are described before the first word is spoken. */
     private static final int SAY_ALL_HEAD_STOPS = 3;
 
@@ -1731,6 +1735,8 @@ public class NvidiatorService extends AccessibilityService {
         if (root == null) return;
         List<AccessibilityNodeInfo> stops = Nodes.stops(root);
         speech.cancel();
+        sayAllRead = 0;
+        sayAllCapped = false;
         int at = navigator == null ? -1 : stops.indexOf(navigator);
         // An item that has been scrolled away: read from the top of what the page shows.
         if (at < 0) at = Math.max(0, stops.indexOf(pageEdge(stops, -1)));
@@ -1741,8 +1747,17 @@ public class NvidiatorService extends AccessibilityService {
         int end = idx;
         // A page is read to its end, not on into the browser's own buttons.
         while (end < stops.size() && (end == idx || !leavesPage(stops, end - 1, end))) end++;
-        final List<AccessibilityNodeInfo> list = new ArrayList<>(stops.subList(idx, end));
-        if (list.isEmpty()) return;
+        List<AccessibilityNodeInfo> part = new ArrayList<>(stops.subList(idx, end));
+        if (part.isEmpty()) return;
+        // A page that loads more as it scrolls would otherwise be read for ever: the reading has
+        // a limit, and the last part it may speak is cut to fit (issue #21).
+        final int allowed = SayAllLimit.allow(sayAllRead, part.size());
+        if (allowed <= 0) { sayAllActive = false; return; }
+        sayAllCapped = SayAllLimit.atLimit(sayAllRead, allowed);
+        if (allowed < part.size()) part = new ArrayList<>(part.subList(0, allowed));
+        sayAllRead += allowed;
+        // The describing thread reads this part, so it is final: it is the cut list, not the page's.
+        final List<AccessibilityNodeInfo> list = part;
         sayAllList = list;
         sayAllActive = true;
         final int gen = ++sayAllGen;
@@ -1813,6 +1828,14 @@ public class NvidiatorService extends AccessibilityService {
     /** The part of the page on the screen has been read: scroll and read on, until the page ends. */
     private void sayAllNextPart(int gen) {
         if (gen != sayAllGen || !sayAllActive || sayAllList == null) return;
+        if (sayAllCapped) {
+            // It stopped with the page still loading more, so it says why: a silence where the
+            // page had more to give reads as the reader having broken, not as the end.
+            sayAllActive = false;
+            sayAllList = null;
+            speak(getString(R.string.say_all_limit), true);
+            return;
+        }
         boolean scrolls = scrollPage(sayAllList.get(sayAllList.size() - 1), 1, n -> {
             if (gen != sayAllGen || !sayAllActive) return;
             List<AccessibilityNodeInfo> stops = Nodes.stops(navRoot());

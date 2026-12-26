@@ -227,7 +227,9 @@ for line in lines:
         break
 if sp is None:
     print("::error::no node describes itself as the language spinner")
-    print("  the tree held %d lines" % len(lines))
+    print("  the tree held %d lines; here they are, so the next run knows which window it read:" % len(lines))
+    for line in lines[:40]:
+        print("    %s" % line)
     sys.exit(1)
 xy = re.search(r"at=(\d+),(\d+)", sp)
 if not xy:

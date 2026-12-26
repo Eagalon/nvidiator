@@ -722,12 +722,7 @@ jobs:
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-          NVDA_PATCH_TOKEN: ${{ secrets.NVDA_PATCH_TOKEN }}
         run: |
-          if [ -z "$NVDA_PATCH_TOKEN" ]; then
-            echo "::notice::No NVDA_PATCH_TOKEN secret, so no update patch is published for this release. The app falls back to the full APK download."
-            exit 0
-          fi
           # The pre-release flag is a gate, not a label: a build on the stable version line that is
           # published as a pre-release must not appear where stable installs look, or it reaches
           # them without his word. It goes up as a release with its APK downloadable, and it becomes
@@ -738,11 +733,15 @@ jobs:
             echo "::notice::This build is on the stable version line and published as a pre-release, so no manifest or patch goes to the stable channel: stable installs are offered nothing until he promotes it."
             exit 0
           fi
+          # The patches and the manifest are attached to the release itself, with this job's own
+          # token: contents: write is all an asset upload needs, so there is no second credential.
+          # The url inside each entry is the host's path, and the tracker bot copies what the
+          # release holds to that path.
           python3 tools/publish_patches.py --repo "$GITHUB_REPOSITORY" \
-            --gh-token "$GH_TOKEN" --patch-token "$NVDA_PATCH_TOKEN" \
+            --gh-token "$GH_TOKEN" \
             --channel "${{ steps.channel.outputs.channel }}" \
             --workdir "$RUNNER_TEMP/patches" \
-            --upload https://ttbot.cinovasoft.com/nvidiator-updates
+            --url-base https://ttbot.cinovasoft.com/nvidiator-updates
 
   # Installs the built APK on an Android emulator and files a real report through the app, so
   # "it installs" and "a report reaches the tracker" are things this workflow proves rather than

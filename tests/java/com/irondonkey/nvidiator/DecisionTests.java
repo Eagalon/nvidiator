@@ -167,6 +167,20 @@ public class DecisionTests {
 				LaunchGate.stampsRun(UpdateAnswer.ERROR), false);
 	}
 
+	private static void sayAllLimit() {
+		// New-code test: say all scrolled a page that loads more as it scrolls and had no stopping
+		// point at all (issue #21). The rule is the app's own 500, the number of lines the speech
+		// history keeps, so a reading cannot outlive the record of what it said.
+		check("a page that ends before the limit is read whole", SayAllLimit.allow(0, 12), 12);
+		check("the last part stops at the limit", SayAllLimit.allow(498, 12), 2);
+		check("nothing more is read once the limit is reached", SayAllLimit.allow(500, 12), 0);
+		check("nor after it", SayAllLimit.allow(700, 5), 0);
+		check("a part with nothing in it stays empty", SayAllLimit.allow(10, 0), 0);
+		check("a part that fills the reading is the last one", SayAllLimit.atLimit(490, 10), true);
+		check("a part short of it is not", SayAllLimit.atLimit(489, 10), false);
+		check("the limit is the number of lines the speech history keeps", SayAllLimit.MAX_STOPS, 500);
+	}
+
 	private static void check(String label, Object got, Object want) {
 		boolean ok = got == null ? want == null : got.equals(want);
 		if (!ok) fails++;
@@ -295,6 +309,7 @@ public class DecisionTests {
 		tickWord();
 		cellPosition();
 		historyTrim();
+		sayAllLimit();
 		pendingSpeech();
 		directBootVoice();
 		coreMode();

@@ -157,7 +157,9 @@ if [ -z "$found" ]; then
 	python3 - <<'PY'
 import re
 lines = open("/tmp/addon-panel.txt", encoding="utf-8").read().splitlines()
-print("  the tree held %d lines; first line: %r" % (len(lines), lines[0] if lines else ""))
+print("  the tree held %d lines; here they are:" % len(lines))
+for line in lines[:40]:
+    print("    %s" % line)
 shown = 0
 for line in lines[1:]:
     m = re.search(r'desc="([^"]*)"', line)

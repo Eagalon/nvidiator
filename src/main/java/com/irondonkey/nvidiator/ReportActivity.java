@@ -43,6 +43,10 @@ public class ReportActivity extends Activity {
     /** What the person trimmed out of each ticked file in the preview, by file name. Empty means
      *  they never opened it, and then every file goes exactly as it would have without the editor. */
     private final ReportEdits edits = ReportEdits.empty();
+    /** Debug only, for the editor's device check: trim one line off the first file and use it. */
+    private boolean autotrim;
+    /** Debug only, for the install check: file the report without anyone typing. */
+    private boolean autosend;
     /** The idempotency key of the report in the box, so pressing Send again after a failure is a
      *  retry of the same report rather than a second ticket. */
     private String pendingKey = "";
@@ -88,13 +92,21 @@ public class ReportActivity extends Activity {
         if (preSubject != null && !preSubject.trim().isEmpty()) subject.setText(preSubject);
         if (preBody != null && !preBody.trim().isEmpty()) body.setText(preBody);
 
-        if (BuildConfig.DEBUG && getIntent().getBooleanExtra("autosend", false)) {
-            // A debug build can file a report straight from an intent, with no typing, so the
-            // whole path can be exercised on a device or an emulator from a shell. Never in a
-            // release build: it would let any app on the phone file reports as the user.
+        // Both of the next two are debug builds only. They let a device check drive a path that
+        // otherwise needs a person's fingers: filing a report, and trimming one line off a file in
+        // the editor. In a release build either would let any app on the phone file reports as the
+        // user, which is why the report screen is not exported in the first place.
+        autosend = BuildConfig.DEBUG && getIntent().getBooleanExtra("autosend", false);
+        autotrim = BuildConfig.DEBUG && getIntent().getBooleanExtra("autotrim", false);
+        if (autosend || autotrim) {
             subject.setText(value(getIntent().getStringExtra("subject"), "Emulator install check"));
             body.setText(value(getIntent().getStringExtra("body"),
                     "This report was filed by an installed debug build to prove the path works."));
+        }
+        if (autotrim) {
+            // The editor is the thing under test, so the door opens it rather than sending.
+            send.post(this::showAttachPreview);
+        } else if (autosend) {
             send.post(this::sendNow);
         }
     }
@@ -506,25 +518,92 @@ public class ReportActivity extends Activity {
         bodyView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         col.addView(bodyView);
 
+        if (autotrim) {
+            trimOneLineForCheck(boxes, boxNames, boxWas);
+            if (autosend) send.post(this::sendNow);
+            return;
+        }
+
         android.widget.ScrollView scroll = new android.widget.ScrollView(this);
         scroll.addView(col);
         new AlertDialog.Builder(this)
                 .setTitle(getString(R.string.report_preview_title))
                 .setView(scroll)
-                .setPositiveButton(getString(R.string.report_preview_use), (d, w) -> {
-                    int changed = 0;
-                    for (int i = 0; i < boxes.size(); i++) {
-                        String left = boxes.get(i).getText().toString();
-                        if (left.equals(boxWas.get(i))) continue;
-                        edits.put(boxNames.get(i), left);
-                        changed++;
-                    }
-                    status.setText(changed == 0
-                            ? getString(R.string.report_preview_unchanged)
-                            : getString(R.string.report_preview_kept));
-                })
+                .setPositiveButton(getString(R.string.report_preview_use),
+                        (d, w) -> captureEdits(boxes, boxNames, boxWas))
                 .setNegativeButton(getString(R.string.report_cancel), null)
                 .show();
+    }
+
+    /** What the person left in each box, kept as their edit where it differs from what was shown. */
+    private void captureEdits(java.util.List<EditText> boxes, java.util.List<String> boxNames,
+                              java.util.List<String> boxWas) {
+        int changed = 0;
+        for (int i = 0; i < boxes.size(); i++) {
+            String left = boxes.get(i).getText().toString();
+            if (left.equals(boxWas.get(i))) continue;
+            edits.put(boxNames.get(i), left);
+            changed++;
+        }
+        status.setText(changed == 0
+                ? getString(R.string.report_preview_unchanged)
+                : getString(R.string.report_preview_kept));
+    }
+
+    /**
+     * The device check's way in: trim the last spoken line off the first file, use the result, and
+     * write what would be uploaded to the app's own directory so the check can read the bytes rather
+     * than take the app's word for them.
+     *
+     * <p>One line is enough. This is not a general test of an editor; it is proof that a trimmed
+     * file reaches the uploader trimmed, with its header saying so.
+     */
+    private void trimOneLineForCheck(java.util.List<EditText> boxes, java.util.List<String> boxNames,
+                                     java.util.List<String> boxWas) {
+        if (boxes.isEmpty()) {
+            Log.i(TAG, "EDITOR-PLAN no file to trim");
+            return;
+        }
+        EditText first = boxes.get(0);
+        String[] parts = first.getText().toString().split("\n", -1);
+        int last = parts.length - 1;
+        while (last >= 0 && parts[last].trim().isEmpty()) last--;
+        if (last < 0) {
+            Log.i(TAG, "EDITOR-PLAN the first file was empty");
+            return;
+        }
+        String removed = parts[last];
+        StringBuilder kept = new StringBuilder();
+        for (int i = 0; i < parts.length; i++) {
+            if (i == last) continue;
+            kept.append(parts[i]);
+            if (i < parts.length - 1) kept.append('\n');
+        }
+        first.setText(kept.toString());
+        Log.i(TAG, "EDITOR-REMOVED " + removed);
+        captureEdits(boxes, boxNames, boxWas);
+        new Thread(this::writeEditorPlan, "editor-plan").start();
+    }
+
+    /** The bytes that would be uploaded for the first ticked file, into files/editor-last.txt. */
+    private void writeEditorPlan() {
+        try {
+            ReportEdits.Plan plan = edits.plan(attachments(true, true, true));
+            if (plan.send.isEmpty()) {
+                Log.i(TAG, "EDITOR-PLAN nothing to send");
+                return;
+            }
+            ReportEdits.Item it = plan.send.get(0);
+            byte[] bytes = it.text.getBytes("UTF-8");
+            try (java.io.FileOutputStream f = new java.io.FileOutputStream(
+                    new java.io.File(getFilesDir(), "editor-last.txt"))) {
+                f.write(bytes);
+            }
+            Log.i(TAG, "EDITOR-PLAN name=" + it.name + " trimmed=" + it.trimmed
+                    + " bytes=" + bytes.length + " sha256=" + ReportAttachments.sha256(it.text));
+        } catch (Throwable t) {
+            Log.i(TAG, "EDITOR-PLAN failed: " + t);
+        }
     }
 
     /** The ticked files, with the whole log behind each one rather than the trimmed copy that

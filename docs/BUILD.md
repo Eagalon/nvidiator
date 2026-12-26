@@ -175,6 +175,12 @@ The scripts below use that door, and CI runs them on an emulator for every build
   what it left behind: the stack, the last log lines and the build, in the app's own files. It
   proves the crash report is written and that the next start offers to send it, which is the only
   way to know that a crash will be visible rather than lost with the process.
+- `tools/emulator-editor-check.sh` opens the report screen, opens the preview, deletes one spoken
+  line from the first file, uses the result, and reads the text the app would upload out of its own
+  directory with `run-as`. It proves a trimmed file reaches the uploader trimmed, that its header
+  says a person trimmed it, that the removed line is gone, and that the sha256 of the bytes is the
+  sha256 the app logged. With `file_report` ticked it sends as well, and compares that hash with the
+  hash the tracker answers for the file it stored.
 - `tools/emulator-settings-check.sh` opens Settings with a core that never comes up, so the
   language list is empty, and reads the saved language before and after. It proves the saved
   setting survives a visit in that state, which is the audit's worst finding: the spinner seeded

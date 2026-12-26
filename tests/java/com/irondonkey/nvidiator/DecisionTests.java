@@ -1210,6 +1210,16 @@ public class DecisionTests {
 		// --- the upload seam invents nothing -------------------------------------------------------
 		// The tracker's attachment endpoint is not built yet, so the wired sink says so rather than
 		// guessing a path, and nothing is read for a file that is not going to be sent.
+		// A sentence a person reads, not a list a program parses: the screen says which files did
+		// not arrive, and "speech-history.txt, app-log.txt and crash-log.txt" is what it says.
+		check("one name", ReportUploads.plainList(java.util.Arrays.asList("a.txt")), "a.txt");
+		check("two names", ReportUploads.plainList(java.util.Arrays.asList("a.txt", "b.txt")),
+				"a.txt and b.txt");
+		check("three names",
+				ReportUploads.plainList(java.util.Arrays.asList("a.txt", "b.txt", "c.txt")),
+				"a.txt, b.txt and c.txt");
+		check("no names", ReportUploads.plainList(new java.util.ArrayList<>()), "");
+
 		ReportUploads.use(null);
 		final boolean[] read = {false};
 		ReportUploads.Attachment a = new ReportUploads.Attachment("app-log.txt", "text/plain", () -> {

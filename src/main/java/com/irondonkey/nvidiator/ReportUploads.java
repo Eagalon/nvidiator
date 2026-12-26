@@ -42,6 +42,18 @@ final class ReportUploads {
         }
     }
 
+    /** "a.txt", "a.txt and b.txt", "a.txt, b.txt and c.txt" - a list a person reads. */
+    static String plainList(List<String> names) {
+        if (names == null || names.isEmpty()) return "";
+        if (names.size() == 1) return names.get(0);
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < names.size(); i++) {
+            if (i > 0) b.append(i == names.size() - 1 ? " and " : ", ");
+            b.append(names.get(i));
+        }
+        return b.toString();
+    }
+
     /** Somewhere to put a filed report's files. */
     interface Sink {
         /** Sends the files for the report filed as {@code ref}. Returns "" when they all went,

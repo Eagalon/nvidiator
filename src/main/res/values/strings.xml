@@ -730,4 +730,6 @@
     <string name="report_preview_working">Gathering the attachments to show you.</string>
     <string name="report_preview_empty">Nothing to send: this log is empty.</string>
     <string name="report_preview_body">the report itself, as the ticket receives it</string>
+    <string name="report_upload_failed">The report went. These did not arrive: %1$s.</string>
+    <string name="report_upload_cut">These went with only their most recent part, because they were bigger than the tracker takes: %1$s.</string>
 </resources>

@@ -315,23 +315,54 @@ public class ReportActivity extends Activity {
             ctx = c.getApplicationContext();
         }
 
+        /**
+         * Sends the ticked files and returns one plain sentence for the person, or "" when every
+         * file went whole.
+         *
+         * <p>The report is already filed by the time this runs, so nothing here can lose it. What
+         * it can do is leave the person believing a log went when it did not, which is the failure
+         * this screen is here to stop: a report that says "filed" while the log that shows the fault
+         * never arrived is a round trip nobody knows they owe.
+         */
         @Override
         public String send(String ref, java.util.List<ReportUploads.Attachment> files) {
             String token = DeviceToken.ensure(ctx);
-            if (token == null || token.isEmpty()) return "attachments: no device token";
-            StringBuilder bad = new StringBuilder();
+            if (token == null || token.isEmpty()) {
+                return ctx.getString(R.string.report_upload_failed, names(files));
+            }
+            java.util.List<String> failed = new java.util.ArrayList<>();
+            java.util.List<String> cut = new java.util.ArrayList<>();
             for (ReportUploads.Attachment f : files) {
+                String raw = f.text();
                 // The same text the preview showed, capped and saying what was cut. An empty file is
                 // not sent: the crash log is empty unless something crashed, and a 400 for an empty
                 // body would read like a failure of the report itself.
                 String text = uploadText(f);
                 if (text.isEmpty()) continue;
+                if (text.length() != raw.length()) cut.add(f.name);
                 String answer = PyNet.call("nvidiator.reportClient", "uploadJson",
                         BuildConfig.INGEST_ENDPOINT, ref, f.name, text, token);
-                String why = uploadError(answer);
-                if (!why.isEmpty()) bad.append(f.name).append(": ").append(why).append("; ");
+                if (!uploadError(answer).isEmpty()) failed.add(f.name);
             }
-            return bad.toString();
+            StringBuilder note = new StringBuilder();
+            if (!failed.isEmpty()) {
+                note.append(ctx.getString(R.string.report_upload_failed, join(failed)));
+            }
+            if (!cut.isEmpty()) {
+                if (note.length() > 0) note.append('\n');
+                note.append(ctx.getString(R.string.report_upload_cut, join(cut)));
+            }
+            return note.toString();
+        }
+
+        private static String names(java.util.List<ReportUploads.Attachment> files) {
+            java.util.List<String> all = new java.util.ArrayList<>();
+            for (ReportUploads.Attachment f : files) all.add(f.name);
+            return join(all);
+        }
+
+        private static String join(java.util.List<String> names) {
+            return ReportUploads.plainList(names);
         }
 
         /** "" when the file went, otherwise the sentence the client gave. */
@@ -441,6 +472,9 @@ public class ReportActivity extends Activity {
         String ref = o.optString("ref", "");
         if (!ref.isEmpty()) {
             String message = getString(R.string.report_filed_message, ref);
+            // What arrived and what did not, in the same breath as "filed": the person is reporting
+            // a fault, and a log that quietly stayed on the phone changes what they are reporting.
+            if (upload != null && !upload.isEmpty()) message = message + "\n\n" + upload;
             status.setText(message);
             // The marker line is what a device test reads back from the log to prove a report
             // really reached the tracker, not just that the screen said so.

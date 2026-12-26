@@ -12,6 +12,48 @@ here, or a README section that has drifted from this file, fails the build and r
 Write the entry in the commit that sets the version, before the tag.
 
 
+
+## [0.2.2-dev.1+build.1] - 2026-12-26, 0.2.2 dev.1 build 1
+
+### Added
+
+- **The update check reads the project's own server first.** Each channel has a release index on it
+  - the newest build, whether it is flagged pre-release, the APK for each phone, and the patches
+  that go with it - so the app no longer has to ask GitHub, which allows one address sixty requests
+  an hour and answers "refused" once they are gone. GitHub is the fallback for an app that cannot
+  reach the server, and if neither answers the app says it could not check instead of guessing.
+- **A crash leaves something behind.** An uncaught exception is written to a file with its stack,
+  the last log lines and what the build is, and the next start offers to send it through the report
+  screen that already exists. Nothing is sent unless you press Send.
+- **Help, About says what the build is**, not only which update path it reads: the channel it
+  belongs to, and whether the release you installed was published as a pre-release.
+
+- **A bug report can carry the logs that show the fault, and you decide what leaves.** The report
+  screen has three boxes - the speech history, the app log and the last crash - all ticked to begin
+  with and each uncheckable. Before anything is sent you can open a preview and trim it: each file
+  opens in an editor of its own, you delete whatever you would rather not send, and what you leave
+  is what uploads, with a first line saying a person trimmed it and how much. A long log is cut to
+  its most recent part and says so; a file you trim to nothing is not attached, and the screen says
+  which ones did not arrive instead of failing quietly.
+
+### Fixed
+
+- **Opening Settings can no longer reset your language or your voice.** When the language list came
+  back empty because the Python side was slow, the chooser fell back to its first row and saved it,
+  so a setting nobody touched was gone. A chooser that cannot find the saved value now shows it and
+  changes nothing.
+- **An add-on's settings dialog speaks a check box's state once**, the way the main Settings screen
+  has since the last build, and a value changed inside the dialog no longer leaves the spoken
+  description saying the opposite.
+- **The launch update check only records a check that ran.** It used to mark itself done before it
+  looked, so a check that failed - which it does when GitHub rate-limits the address - stayed quiet
+  for six hours.
+
+### Important
+
+- **This is a dev build, and moving to it from 0.2.1 build 11 is a fresh install.** Each channel has
+  its own signing key, so Android will not replace one channel's app with another's: uninstall
+  build 11 first, and expect your settings, add-ons and the NVDA folder to start fresh.
 ## [0.2.1+build.11] - 2026-12-25, 0.2.1 build 11
 
 ### Added

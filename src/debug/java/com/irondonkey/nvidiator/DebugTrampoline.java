@@ -39,26 +39,35 @@ public class DebugTrampoline extends Activity {
             Log.i(TAG, "TRAMPOLINE: the core will not start in this process, as asked");
         }
         if ("a11ydump".equals(target)) {
-            // The screen that matters is whatever is on top after this door finishes, so the dump
-            // waits for the door to go away and the previous screen to come back. The emulator's
-            // own uiautomator dump reports this app's nodes without their descriptions; the app's
-            // own service reports the same AccessibilityNodeInfo a screen reader gets.
+            // The screen that matters is the one under this door, and the tree a screen reader reads
+            // only exists while a reader is on. Two things follow, both learned from the first run
+            // of this: the door does not finish at once, because a finished activity leaves an empty
+            // process and the emulator kills it before the wait is over - the dump then logs nothing
+            // at all, which is exactly what happened; and it says plainly when the app's service is
+            // not connected, rather than leaving the check to guess at silence.
             Log.i(TAG, "TRAMPOLINE: dumping the accessibility tree in a moment");
+            moveTaskToBack(true);
             new Thread(() -> {
                 try {
                     Thread.sleep(2500);
                 } catch (InterruptedException ignored) {
                 }
                 String dump;
-                try {
-                    NvidiatorService svc = NvidiatorService.get();
-                    dump = A11yDump.capture(svc == null ? null : svc.getRootInActiveWindow(), 400);
-                } catch (Throwable t) {
-                    dump = "A11Y: the tree could not be read: " + t;
+                NvidiatorService svc = NvidiatorService.get();
+                if (svc == null) {
+                    dump = "A11Y: the app's accessibility service is not connected, so there is no "
+                            + "tree to read. A reader has to be on for a screen reader's view of the "
+                            + "screen to exist.";
+                } else {
+                    try {
+                        dump = A11yDump.capture(svc.getRootInActiveWindow(), 400);
+                    } catch (Throwable t) {
+                        dump = "A11Y: the tree could not be read: " + t;
+                    }
                 }
                 for (String line : dump.split("\n")) Log.i(A11yDump.TAG, line);
+                runOnUiThread(this::finish);
             }, "trampoline-a11y").start();
-            finish();
             return;
         }
         if ("installaddon".equals(target)) {

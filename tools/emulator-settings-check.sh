@@ -40,10 +40,10 @@ prefs_file() {
 # app's nodes with none of their descriptions, which is why the checks use this instead.
 a11y_dump() {   # $1 = file to write the lines to
 	adb logcat -c
-	adb shell am start -n "$PKG/$DOOR" --es target a11ydump >/dev/null 2>&1 || true
+	door=$(adb shell am start -n "$PKG/$DOOR" --es target a11ydump 2>&1 | tr -d '\r' | tail -2)
 	i=0
 	while [ "$i" -lt 30 ]; do
-		if adb logcat -d -s NvidiatorA11y | grep -q "A11Y: .* nodes,"; then
+		if adb logcat -d -s NvidiatorA11y | grep -q "A11Y: "; then
 			break
 		fi
 		i=$((i + 1))
@@ -52,11 +52,52 @@ a11y_dump() {   # $1 = file to write the lines to
 	adb logcat -d -s NvidiatorA11y | sed 's/^.*NvidiatorA11y: //' | tr -d '\r' > "$1"
 	if [ ! -s "$1" ]; then
 		echo "::error::the accessibility tree could not be read: the app's service logged nothing."
-		adb logcat -d | grep -i "NvidiatorA11y\|a11y" | tail -10 | sed 's/^/  /'
+		echo "  the door answered: $door"
+		adb logcat -d | grep -iE "NvidiatorA11y|NvidiatorTrampoline|accessibilit" | tail -12 | sed 's/^/  /'
 		return 1
 	fi
 	return 0
 }
+
+# The tree a screen reader reads exists only while a reader is on, and nothing in the app turns
+# itself on: a person does it in Settings, Accessibility. So the check does the same, and puts the
+# device back the way it found it afterwards. The app logs "core: accessibility service connected"
+# when it connects, which is what there is to wait for.
+SELF="$PKG/$PKG.NvidiatorService"
+reader_before=""
+reader_on() {
+	reader_before=$(adb shell settings get secure enabled_accessibility_services | tr -d '\r')
+	adb logcat -c
+	adb shell settings put secure enabled_accessibility_services "$SELF" >/dev/null 2>&1
+	adb shell settings put secure accessibility_enabled 1 >/dev/null 2>&1
+	i=0
+	while [ "$i" -lt 20 ]; do
+		if adb logcat -d | grep -q "core: accessibility service connected"; then
+			echo "Reader on: the app's accessibility service connected."
+			return 0
+		fi
+		i=$((i + 1))
+		sleep 1
+	done
+	# A service that was already on does not connect again, so the platform's own list is the
+	# second thing to believe before calling this a failure.
+	if adb shell dumpsys accessibility 2>/dev/null | grep -q "NvidiatorService"; then
+		echo "Reader on: the platform lists the app's accessibility service as enabled."
+		return 0
+	fi
+	echo "::error::the reader never came on: the app's accessibility service did not connect."
+	adb logcat -d | grep -i "accessibilit" | tail -10 | sed 's/^/  /'
+	return 1
+}
+reader_off() {
+	if [ -n "$reader_before" ] && [ "$reader_before" != "null" ]; then
+		adb shell settings put secure enabled_accessibility_services "$reader_before" >/dev/null 2>&1
+	else
+		adb shell settings delete secure enabled_accessibility_services >/dev/null 2>&1
+		adb shell settings put secure accessibility_enabled 0 >/dev/null 2>&1
+	fi
+}
+trap reader_off EXIT
 
 read_pref() {
 	f=$(prefs_file "$1") || return 1
@@ -155,6 +196,13 @@ if ! adb logcat -d -s Settings | grep -q "SETTINGS-BUILT"; then
 	exit 1
 fi
 sleep 2
+
+# The list has to stay empty for this to be the case the finding is about, and the door's noCore
+# keeps the core from starting in the process the service joins, so turning the reader on does not
+# fill it. Without a reader there is no tree, and without a tree there is nothing to choose.
+reader_on || exit 1
+built=$(adb logcat -d -s Settings | grep "SETTINGS-BUILT" | tail -1)
+echo "Settings, with the reader on: ${built:-no build line since}"
 
 a11y_dump /tmp/settings-a11y.txt || exit 1
 head -1 /tmp/settings-a11y.txt

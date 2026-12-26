@@ -8,6 +8,7 @@
 //   --es target core     starts the Python core and nothing else, then finishes
 //   --es target settings opens Settings
 //   --es target main     opens the app's main screen
+//   --es target a11ydump dumps the active window's accessibility tree into the log (tag NvidiatorA11y)
 //   --es target installaddon  installs one add-on packed in the app: --es file navSounds.nvda-addon
 //   --es target setpref  writes one preference: --es key, --es value
 //   --es target dumpprefs reads preferences back into the log: --es keys a,b,c
@@ -36,6 +37,29 @@ public class DebugTrampoline extends Activity {
         if (getIntent().getBooleanExtra("noCore", false)) {
             NvdaPy.coreOffForTest = true;
             Log.i(TAG, "TRAMPOLINE: the core will not start in this process, as asked");
+        }
+        if ("a11ydump".equals(target)) {
+            // The screen that matters is whatever is on top after this door finishes, so the dump
+            // waits for the door to go away and the previous screen to come back. The emulator's
+            // own uiautomator dump reports this app's nodes without their descriptions; the app's
+            // own service reports the same AccessibilityNodeInfo a screen reader gets.
+            Log.i(TAG, "TRAMPOLINE: dumping the accessibility tree in a moment");
+            new Thread(() -> {
+                try {
+                    Thread.sleep(2500);
+                } catch (InterruptedException ignored) {
+                }
+                String dump;
+                try {
+                    NvidiatorService svc = NvidiatorService.get();
+                    dump = A11yDump.capture(svc == null ? null : svc.getRootInActiveWindow(), 400);
+                } catch (Throwable t) {
+                    dump = "A11Y: the tree could not be read: " + t;
+                }
+                for (String line : dump.split("\n")) Log.i(A11yDump.TAG, line);
+            }, "trampoline-a11y").start();
+            finish();
+            return;
         }
         if ("installaddon".equals(target)) {
             // The add-on library is packed into the app, so a device test needs no store and no

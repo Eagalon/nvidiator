@@ -139,8 +139,19 @@ adb shell am start -n com.irondonkey.nvidiator.sidebyside/com.irondonkey.nvidiat
   --es target about     # opens Help, About
   --es target update    # opens Check for updates
   --es target core      # starts the Python core and nothing else
+  --es target a11ydump  # writes the active window's accessibility tree into the log
   (no target)           # opens Report a bug, and with --ez autosend true sends it
 ```
+
+`a11ydump` exists because the emulator's own `uiautomator dump` is not a screen reader: on this
+app's screens it reported thirteen nodes and none of their descriptions, on a screen full of buttons
+and spinners. The descriptions were there for a person and missing for the tool. So the tree is read
+from the app's own accessibility service, `getRootInActiveWindow()`, which hands over the same
+`AccessibilityNodeInfo` the platform gives a screen reader, and one line per node goes to the log
+under the tag `NvidiatorA11y`: class, text, description, checked state and where the node sits, so a
+check can both read the words and tap the thing. `src/debug/java/.../A11yDump.java` does the
+walking; the device checks read the log. A description is only right if the node carries it, and
+that is now measured on the tree a reader actually gets.
 
 Starting the app does not start Python. On a phone the accessibility service does that when the
 reader is turned on, and the screens that need it start it themselves, so a test that needs the core
@@ -150,7 +161,7 @@ The release build has none of this: `tools/check-manifests.sh` checks that the d
 screen's autosend extra are absent from the release manifest, and CI prints both manifests so the
 rule is visible rather than assumed.
 
-Four scripts use that door, and CI runs them on an emulator for every build:
+The scripts below use that door, and CI runs them on an emulator for every build:
 
 - `tools/emulator-install-check.sh` installs the debug APK, files one real report through the app,
   and prints the ticket reference it got back. It proves the app installs and that a report reaches
@@ -164,6 +175,14 @@ Four scripts use that door, and CI runs them on an emulator for every build:
   what it left behind: the stack, the last log lines and the build, in the app's own files. It
   proves the crash report is written and that the next start offers to send it, which is the only
   way to know that a crash will be visible rather than lost with the process.
+- `tools/emulator-settings-check.sh` opens Settings with a core that never comes up, so the
+  language list is empty, and reads the saved language before and after. It proves the saved
+  setting survives a visit in that state, which is the audit's worst finding: the spinner seeded
+  itself at index 0 and wrote the empty choice over the language.
+- `tools/emulator-addon-check.sh` installs a real add-on packed into the app, opens its settings
+  panel, and reads every checkable node's description from the tree. It proves a check box is
+  described by its label and that the state comes from the platform once, not twice, and that
+  pressing OK does not take the app down.
 - `tools/emulator-warm-up.sh` leaves the app closed and then running with its core up, because a
   check that drives a screen needs the app in a known state first: a screen left open swallows the
   next intent instead of opening the door.

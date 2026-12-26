@@ -8,8 +8,8 @@
 # description also never changed after an add-on set a value, so it could say the opposite.
 #
 # The add-on is the real Navigation Sound Effects bundle packed into the app (assets/addonLibrary),
-# so this needs no store and no network. uiautomator reads the same accessibility tree a screen
-# reader gets, which is the point: a description is only right if the node carries it.
+# so this needs no store and no network. The tree comes from the app's own accessibility service,
+# which is the same one a screen reader reads: a description is only right if the node carries it.
 set -e
 
 adb wait-for-device
@@ -19,34 +19,23 @@ ADDON=navSounds.nvda-addon
 PANEL="Navigation Sound Effects"
 LABEL="navigation sounds"
 
-# uiautomator dump fails while the screen is busy, and a failed dump leaves the previous file in
-# place: the tree then looks empty and a check reports "nothing found" for a screen that is there.
-# Three tries, and the command's own message when it still will not answer.
-dump_ui_once() {
-	adb shell rm -f /sdcard/ui-dump.xml >/dev/null 2>&1 || true
-	adb shell uiautomator dump /sdcard/ui-dump.xml >/dev/null 2>&1 || true
-	adb shell cat /sdcard/ui-dump.xml > "$1" 2>/dev/null || true
-	[ -s "$1" ]
-}
-
-dump_ui() {
-	out=""
+# The accessibility tree, read the way a screen reader reads it: the app's own accessibility
+# service dumps the active window's nodes into the log. The emulator's uiautomator dump reported this
+# app's nodes with none of their descriptions - thirteen nodes, zero described, on a screen full of
+# buttons and check boxes - so the checks read the tree the reader actually gets.
+a11y_dump() {   # $1 = file to write the lines to
+	adb logcat -c
+	adb shell am start -n "$PKG/$DOOR" --es target a11ydump >/dev/null 2>&1 || true
 	i=0
-	while [ "$i" -lt 3 ]; do
-		adb shell rm -f /sdcard/ui-dump.xml >/dev/null 2>&1 || true
-		out=$(adb shell uiautomator dump /sdcard/ui-dump.xml 2>&1 | tr -d '\r')
-		case "$out" in
-			*"dumped to"*) break ;;
-		esac
+	while [ "$i" -lt 30 ]; do
+		if adb logcat -d -s NvidiatorA11y | grep -q "A11Y: .* nodes,"; then
+			break
+		fi
 		i=$((i + 1))
-		sleep 2
+		sleep 1
 	done
-	adb shell cat /sdcard/ui-dump.xml > "$1" 2>/dev/null || true
-	if [ ! -s "$1" ]; then
-		echo "::error::the accessibility tree could not be read. uiautomator said: $out"
-		return 1
-	fi
-	return 0
+	adb logcat -d -s NvidiatorA11y | sed 's/^.*NvidiatorA11y: //' | tr -d '\r' > "$1"
+	[ -s "$1" ]
 }
 
 echo "Installing the Navigation Sound Effects add-on from the app's own library."
@@ -86,7 +75,7 @@ adb shell am start -W -n "$PKG/$DOOR" --es target settings --es openAddonPanel "
 found=""
 i=0
 while [ "$i" -lt 90 ]; do
-	if dump_ui_once /tmp/addon-panel.xml && grep -qi "content-desc=\"[^\"]*$LABEL" /tmp/addon-panel.xml 2>/dev/null; then
+	if a11y_dump /tmp/addon-panel.txt && grep -qi "$LABEL" /tmp/addon-panel.txt; then
 		found="yes"
 		break
 	fi
@@ -94,83 +83,76 @@ while [ "$i" -lt 90 ]; do
 	sleep 1
 done
 if [ -z "$found" ]; then
-	echo "::error::the add-on's settings panel never appeared (no node describing '$LABEL'). Nothing was tested."
-	dump_ui /tmp/addon-panel.xml || true
+	echo "::error::the add-on's settings panel never appeared (no node naming '$LABEL'). Nothing was tested."
+	a11y_dump /tmp/addon-panel.txt || true
 	python3 - <<'PY'
-import xml.etree.ElementTree as ET
-try:
-    root = ET.parse("/tmp/addon-panel.xml").getroot()
-except Exception as e:
-    print("  the dump could not be read: %s" % e)
-    raise SystemExit(0)
-nodes = list(root.iter("node"))
-described = [n for n in nodes if n.get("content-desc")]
-print("  the dump held %d nodes, %d of them described" % (len(nodes), len(described)))
-pkgs = sorted({n.get("package") for n in nodes if n.get("package")})
-print("  windows in it: %r" % (pkgs[:6],))
-classes = sorted({(n.get("class") or "").split(".")[-1] for n in nodes})[:12]
-print("  classes: %r" % (classes,))
-for n in described[:10]:
-    print("    %r" % (n.get("content-desc"),))
+import re
+lines = open("/tmp/addon-panel.txt", encoding="utf-8").read().splitlines()
+print("  the tree held %d lines; first line: %r" % (len(lines), lines[0] if lines else ""))
+shown = 0
+for line in lines[1:]:
+    m = re.search(r'desc="([^"]*)"', line)
+    t = re.search(r'text="([^"]*)"', line)
+    label = (m.group(1) if m else "") or (t.group(1) if t else "")
+    if label:
+        print("    %r" % (label,))
+        shown += 1
+        if shown >= 10:
+            break
 PY
-	adb logcat -d -s NvidiatorTrampoline Settings | grep -iE "TRAMPOLINE|SETTINGS-BUILT|panel" | tail -8 | sed 's/^/  /' 
-	echo "  What the screen held instead:"
-	sed -n 's/.*content-desc="\([^"]*\)".*/  \1/p' /tmp/addon-panel.xml 2>/dev/null | grep -v '^  $' | head -20
-	adb logcat -d -s Settings NvidiatorTrampoline | tail -20 | sed 's/^/  /'
+	adb logcat -d -s NvidiatorTrampoline Settings | grep -iE "TRAMPOLINE|SETTINGS-BUILT|panel" | tail -8 | sed 's/^/  /'
 	exit 1
 fi
 echo "The panel is up. Reading the accessibility tree."
 
 python3 - <<'PY'
-import re, sys, xml.etree.ElementTree as ET
+import re, sys
 
-path = "/tmp/addon-panel.xml"
-try:
-    root = ET.parse(path).getroot()
-except Exception as e:
-    print("::error::the accessibility tree could not be read: %s" % e)
-    sys.exit(1)
+# Every checkable node's own description, from the tree a screen reader reads. The state belongs to
+# the platform, which announces it from the node itself: a description that also carries ", checked"
+# makes the person hear it twice, which is the bug this check exists for.
+lines = open("/tmp/addon-panel.txt", encoding="utf-8").read().splitlines()
+print(lines[0] if lines else "  the tree was empty")
+checkable, bad, ok_at = [], [], None
+for line in lines[1:]:
+    desc = re.search(r'desc="([^"]*)"', line)
+    text = re.search(r'text="([^"]*)"', line)
+    state = re.search(r"checked=(true|false)", line)
+    xy = re.search(r"at=(\d+),(\d+)", line)
+    d = desc.group(1) if desc else ""
+    t = text.group(1) if text else ""
+    if state:
+        checkable.append((d or t, state.group(1)))
+        low = d.lower()
+        if low.endswith(", checked") or low.endswith(", not checked") or low.endswith(", selected") \
+                or low.endswith(", unselected"):
+            bad.append(d)
+    if xy and (t or d).strip().lower() in ("ok", "save", "close"):
+        ok_at = (xy.group(1), xy.group(2), (t or d).strip())
 
-nodes = [n for n in root.iter("node")]
-described = [n for n in nodes if n.get("content-desc")]
-checkable = [n for n in nodes if n.get("checkable") == "true"]
-
-bad = []
-for n in checkable:
-    desc = n.get("content-desc") or ""
-    low = desc.lower()
-    if low.endswith(", checked") or low.endswith(", selected") or low.endswith(", unchecked"):
-        bad.append(desc)
-
-print("Nodes with a description: %d" % len(described))
 print("Checkable nodes: %d" % len(checkable))
-for n in checkable:
-    print("  %s -> %r (checked=%s)" % (n.get("class", "?").split(".")[-1],
-                                       n.get("content-desc") or "", n.get("checked")))
-
+for label, state in checkable[:12]:
+    print("  %r checked=%s" % (label, state))
+described = []
+for line in lines[1:]:
+    d = re.search(r'desc="([^"]*)"', line)
+    if d and d.group(1) and d.group(1) not in described:
+        described.append(d.group(1))
+print("Descriptions: %d, first ten: %r" % (len(described), described[:10]))
 if not checkable:
-    print("::error::no checkable node was found, so the state-in-description rule was not tested")
+    print("::error::no checkable node was found in the tree, so the rule was not tested")
     sys.exit(1)
-
 if bad:
-    print("::error::%d check box(es) carry their state in the description, so it is said twice:" % len(bad))
+    print("::error::%d node(s) carry their state in the description, so it is said twice:" % len(bad))
     for d in bad:
         print("  %r" % d)
     sys.exit(1)
-
-print("No checkable node puts its state in its description. The label is said once, the state once.")
-
-# Where OK is, so the next step can press it the way a person does.
-for n in nodes:
-    words = ((n.get("text") or "") + " " + (n.get("content-desc") or "")).strip().lower()
-    if words in ("ok", "save", "close"):
-        b = n.get("bounds") or ""
-        m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", b)
-        if m:
-            x1, y1, x2, y2 = (int(v) for v in m.groups())
-            open("/tmp/ok-xy.txt", "w").write("%d %d\n" % ((x1 + x2) // 2, (y1 + y2) // 2))
-            print("OK is at %d,%d (its label was %r)" % ((x1 + x2) // 2, (y1 + y2) // 2, words))
-            break
+if ok_at:
+    open("/tmp/ok-xy.txt", "w").write("%s %s\n" % (ok_at[0], ok_at[1]))
+    print("OK is at %s,%s (its label was %r)" % ok_at)
+else:
+    print("No OK, Save or Close button was found in the tree.")
+print("No checkable node puts its state in its description.")
 PY
 
 echo "Add-on settings check: the node carries the label, and the platform carries the state."

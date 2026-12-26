@@ -35,24 +35,24 @@ prefs_file() {
 	return 1
 }
 
-# uiautomator dump fails while the screen is busy, and a failed dump leaves the previous file in
-# place: the tree then looks empty and a check reports "nothing found" for a screen that is there.
-# Three tries, and the command's own message when it still will not answer.
-dump_ui() {
-	out=""
+# The accessibility tree, read the way a screen reader reads it: the app's own accessibility
+# service dumps the active window's nodes into the log. The emulator's uiautomator dump reported this
+# app's nodes with none of their descriptions, which is why the checks use this instead.
+a11y_dump() {   # $1 = file to write the lines to
+	adb logcat -c
+	adb shell am start -n "$PKG/$DOOR" --es target a11ydump >/dev/null 2>&1 || true
 	i=0
-	while [ "$i" -lt 3 ]; do
-		adb shell rm -f /sdcard/ui-dump.xml >/dev/null 2>&1 || true
-		out=$(adb shell uiautomator dump /sdcard/ui-dump.xml 2>&1 | tr -d '\r')
-		case "$out" in
-			*"dumped to"*) break ;;
-		esac
+	while [ "$i" -lt 30 ]; do
+		if adb logcat -d -s NvidiatorA11y | grep -q "A11Y: .* nodes,"; then
+			break
+		fi
 		i=$((i + 1))
-		sleep 2
+		sleep 1
 	done
-	adb shell cat /sdcard/ui-dump.xml > "$1" 2>/dev/null || true
+	adb logcat -d -s NvidiatorA11y | sed 's/^.*NvidiatorA11y: //' | tr -d '\r' > "$1"
 	if [ ! -s "$1" ]; then
-		echo "::error::the accessibility tree could not be read. uiautomator said: $out"
+		echo "::error::the accessibility tree could not be read: the app's service logged nothing."
+		adb logcat -d | grep -i "NvidiatorA11y\|a11y" | tail -10 | sed 's/^/  /'
 		return 1
 	fi
 	return 0
@@ -156,69 +156,58 @@ if ! adb logcat -d -s Settings | grep -q "SETTINGS-BUILT"; then
 fi
 sleep 2
 
-dump_ui /tmp/settings.xml || exit 1
+a11y_dump /tmp/settings-a11y.txt || exit 1
+head -1 /tmp/settings-a11y.txt
+sed -n 's/.*desc="\([^"]*\)".*/  desc: \1/p' /tmp/settings-a11y.txt | grep -v 'desc: $' | head -10
 
-# The language spinner, by its description, and then the row it offers.
+# The language spinner, by its description, and where to tap it.
 python3 - <<'PY'
-import re, sys, xml.etree.ElementTree as ET
-try:
-    root = ET.parse("/tmp/settings.xml").getroot()
-except Exception as e:
-    print("::error::the settings screen could not be read: %s" % e)
-    sys.exit(1)
-nodes = list(root.iter("node"))
+import re, sys
+lines = open("/tmp/settings-a11y.txt", encoding="utf-8").read().splitlines()
 sp = None
-for n in nodes:
-    if "language" in (n.get("content-desc") or "").lower():
-        sp = n
+for line in lines:
+    m = re.search(r'desc="([^"]*)"', line)
+    if m and "language" in m.group(1).lower():
+        sp = line
         break
 if sp is None:
-    print("::error::no language spinner was found on the screen")
-    described = [n.get("content-desc") for n in nodes if n.get("content-desc")]
-    print("  the dump held %d nodes, %d of them described" % (len(nodes), len(described)))
-    print("  windows in it: %r" % (sorted({n.get("package") for n in nodes if n.get("package")})[:6],))
-    print("  classes: %r" % (sorted({(n.get("class") or "").split(".")[-1] for n in nodes})[:12],))
-    print("  descriptions: %r" % (described[:10],))
+    print("::error::no node describes itself as the language spinner")
+    print("  the tree held %d lines" % len(lines))
     sys.exit(1)
-m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", sp.get("bounds") or "")
-if not m:
-    print("::error::the language spinner has no bounds")
+xy = re.search(r"at=(\d+),(\d+)", sp)
+if not xy:
+    print("::error::the language spinner has no position in the tree: %s" % sp)
     sys.exit(1)
-x1, y1, x2, y2 = (int(v) for v in m.groups())
-open("/tmp/spin-xy.txt", "w").write("%d %d\n" % ((x1 + x2) // 2, (y1 + y2) // 2))
-print("The language spinner is at %d,%d and describes itself as %r"
-      % ((x1 + x2) // 2, (y1 + y2) // 2, sp.get("content-desc")))
+open("/tmp/spin-xy.txt", "w").write("%s %s\n" % (xy.group(1), xy.group(2)))
+print("The language spinner is at %s,%s: %s" % (xy.group(1), xy.group(2), sp.strip()))
 PY
 
 adb shell input tap $(cat /tmp/spin-xy.txt)
 sleep 2
-dump_ui /tmp/settings.xml || exit 1
+a11y_dump /tmp/settings-a11y.txt || exit 1
 
 SAVED_LANG="$before" python3 - <<'PY'
-import os, re, sys, xml.etree.ElementTree as ET
+import os, re, sys
 
 # The row to choose is the one carrying the saved language when the list offers it: choosing the
 # value that is already saved must change nothing, and that is the guard's whole job. When the list
 # does not offer it - the broken case, where only "Default" is there - the first row is chosen,
 # because that is the only thing the person could have picked.
 saved = os.environ.get("SAVED_LANG", "")
-try:
-    root = ET.parse("/tmp/settings.xml").getroot()
-except Exception as e:
-    print("::error::the open list could not be read: %s" % e)
-    sys.exit(1)
 rows = []
-for n in root.iter("node"):
-    label = (n.get("text") or "") or (n.get("content-desc") or "")
-    if not label or "language" in label.lower():
+for line in open("/tmp/settings-a11y.txt", encoding="utf-8").read().splitlines():
+    m = re.search(r'text="([^"]*)"', line)
+    d = re.search(r'desc="([^"]*)"', line)
+    label = (m.group(1) if m else "") or (d.group(1) if d else "")
+    xy = re.search(r"at=(\d+),(\d+)", line)
+    if not label or not xy:
         continue
-    m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", n.get("bounds") or "")
-    if not m:
+    if "language" in label.lower():
         continue
-    x1, y1, x2, y2 = (int(v) for v in m.groups())
-    rows.append(((x1 + x2) // 2, (y1 + y2) // 2, label))
+    rows.append((int(xy.group(1)), int(xy.group(2)), label))
 if not rows:
     print("::error::the language list did not open, so no row could be chosen")
+    print("  the tree held no labelled node with a position")
     sys.exit(1)
 pick = None
 if saved:

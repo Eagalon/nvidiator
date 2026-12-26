@@ -64,6 +64,9 @@
     <string name="cmd_touch_mode">Cycles between available touch modes: object mode and text mode</string>
     <string name="cmd_stop">Stops speech</string>
     <string name="cmd_say_all">Reads from the navigator object to the end of the screen</string>
+    <!-- Translators: said when say all stops because it reached its limit on a page that keeps
+         loading more, rather than because it reached the end of the page. -->
+    <string name="say_all_limit">Say all stopped at its limit.</string>
     <string name="cmd_report_focus">Reports the object with focus</string>
     <string name="cmd_current">Reports the current navigator object</string>
     <string name="cmd_title">Reports the title of the current application or foreground window</string>

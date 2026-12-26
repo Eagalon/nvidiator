@@ -180,7 +180,10 @@ Chrome on this tablet lists only the part of a page that is on the screen, so sw
 say all ended at its bottom edge. A swipe there now scrolls the page and goes on, also when a bar fixed
 to the screen comes next. Letter keys that find nothing on the screen ask the browser to search the
 rest of the page. Parts of a page above or below the window are skipped with everything in them:
-listing a long article took seconds.
+listing a long article took seconds. A page that loads more as it scrolls had no stopping point:
+say all scrolled and read on for ever, and nothing said it would stop (issue #21). It now stops
+after 500 items, the number of lines the speech history keeps, so a reading cannot outlive the
+record of what it said, and it says so when it stops there.
 Firefox reports a live message from the text inside the live region, so its ancestors are searched for
 the live setting. It also reports any changed text as if it was typed, which is ignored outside a
 field. It does not report the chosen value of a closed drop-down, so only the label is read.

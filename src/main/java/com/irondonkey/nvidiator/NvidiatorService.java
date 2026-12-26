@@ -1747,15 +1747,17 @@ public class NvidiatorService extends AccessibilityService {
         int end = idx;
         // A page is read to its end, not on into the browser's own buttons.
         while (end < stops.size() && (end == idx || !leavesPage(stops, end - 1, end))) end++;
-        List<AccessibilityNodeInfo> list = new ArrayList<>(stops.subList(idx, end));
-        if (list.isEmpty()) return;
+        List<AccessibilityNodeInfo> part = new ArrayList<>(stops.subList(idx, end));
+        if (part.isEmpty()) return;
         // A page that loads more as it scrolls would otherwise be read for ever: the reading has
         // a limit, and the last part it may speak is cut to fit (issue #21).
-        final int allowed = SayAllLimit.allow(sayAllRead, list.size());
+        final int allowed = SayAllLimit.allow(sayAllRead, part.size());
         if (allowed <= 0) { sayAllActive = false; return; }
         sayAllCapped = SayAllLimit.atLimit(sayAllRead, allowed);
-        if (allowed < list.size()) list = new ArrayList<>(list.subList(0, allowed));
+        if (allowed < part.size()) part = new ArrayList<>(part.subList(0, allowed));
         sayAllRead += allowed;
+        // The describing thread reads this part, so it is final: it is the cut list, not the page's.
+        final List<AccessibilityNodeInfo> list = part;
         sayAllList = list;
         sayAllActive = true;
         final int gen = ++sayAllGen;

@@ -23,11 +23,12 @@ LABEL="navigation sounds"
 # service dumps the active window's nodes into the log. The emulator's uiautomator dump reported this
 # app's nodes with none of their descriptions - thirteen nodes, zero described, on a screen full of
 # buttons and check boxes - so the checks read the tree the reader actually gets.
-a11y_dump() {   # $1 = file to write the lines to
+a11y_dump() {   # $1 = file to write the lines to, $2 = how many seconds to wait (default 30)
+	wait_s=${2:-30}
 	adb logcat -c
 	door=$(adb shell am start -n "$PKG/$DOOR" --es target a11ydump 2>&1 | tr -d '\r' | tail -2)
 	i=0
-	while [ "$i" -lt 30 ]; do
+	while [ "$i" -lt "$wait_s" ]; do
 		if adb logcat -d -s NvidiatorA11y | grep -q "A11Y: "; then
 			break
 		fi
@@ -56,7 +57,7 @@ reader_on() {
 	adb shell settings put secure enabled_accessibility_services "$SELF" >/dev/null 2>&1
 	adb shell settings put secure accessibility_enabled 1 >/dev/null 2>&1
 	i=0
-	while [ "$i" -lt 20 ]; do
+	while [ "$i" -lt 25 ]; do
 		if adb logcat -d | grep -q "core: accessibility service connected"; then
 			echo "Reader on: the app's accessibility service connected."
 			return 0
@@ -64,14 +65,13 @@ reader_on() {
 		i=$((i + 1))
 		sleep 1
 	done
-	# A service that was already on does not connect again, so the platform's own list is the
-	# second thing to believe before calling this a failure.
-	if adb shell dumpsys accessibility 2>/dev/null | grep -q "NvidiatorService"; then
-		echo "Reader on: the platform lists the app's accessibility service as enabled."
-		return 0
-	fi
-	echo "::error::the reader never came on: the app's accessibility service did not connect."
-	adb logcat -d | grep -i "accessibilit" | tail -10 | sed 's/^/  /'
+	# A service the platform lists as enabled but never binds gives no tree at all, so being listed
+	# is not evidence and is not accepted as any. The first version of this helper did accept it,
+	# printed "the platform lists the service as enabled", and every dump after that said nothing.
+	echo "::error::the reader never came on: the app's accessibility service did not connect, so there is no tree to read."
+	echo "  what the platform says about it:"
+	adb shell dumpsys accessibility 2>/dev/null | grep -i "nvidiator\|enabled services\|bound" | head -8 | sed 's/^/    /'
+	adb logcat -d | grep -i "accessibilit" | tail -8 | sed 's/^/  /'
 	return 1
 }
 reader_off() {
@@ -123,10 +123,22 @@ reader_on || exit 1
 
 found=""
 i=0
+silent=0
 while [ "$i" -lt 90 ]; do
-	if a11y_dump /tmp/addon-panel.txt && grep -qi "$LABEL" /tmp/addon-panel.txt; then
-		found="yes"
-		break
+	if a11y_dump /tmp/addon-panel.txt 6; then
+		silent=0
+		if grep -qi "$LABEL" /tmp/addon-panel.txt; then
+			found="yes"
+			break
+		fi
+	else
+		# Three dumps in a row that produced nothing mean the door or the service is gone, and
+		# ninety more attempts would only make the job slow without making it surer.
+		silent=$((silent + 1))
+		if [ "$silent" -ge 3 ]; then
+			echo "::error::the accessibility tree stopped answering: three dumps in a row produced nothing."
+			break
+		fi
 	fi
 	i=$((i + 1))
 	sleep 1

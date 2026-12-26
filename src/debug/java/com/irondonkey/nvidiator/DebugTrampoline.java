@@ -29,12 +29,31 @@ public class DebugTrampoline extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        String target = getIntent().getStringExtra("target");
+        handle(getIntent());
+    }
+
+    /**
+     * A start that lands on a door which is already on top is delivered here, not to onCreate, and
+     * the first version of this class did everything in onCreate: the second and later starts of a
+     * check were accepted by Android, logged as "delivered to currently running top-most instance",
+     * and then did nothing at all. Every check that uses the door twice in a row was reading that
+     * silence as the app's.
+     */
+    @Override
+    protected void onNewIntent(android.content.Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handle(intent);
+    }
+
+    /** One start of the door, whichever way it arrived. */
+    private void handle(android.content.Intent intent) {
+        String target = intent.getStringExtra("target");
         boolean update = "update".equals(target);
         boolean about = "about".equals(target);
         boolean settings = "settings".equals(target);
         boolean main = "main".equals(target);
-        if (getIntent().getBooleanExtra("noCore", false)) {
+        if (intent.getBooleanExtra("noCore", false)) {
             NvdaPy.coreOffForTest = true;
             Log.i(TAG, "TRAMPOLINE: the core will not start in this process, as asked");
         }

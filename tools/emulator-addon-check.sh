@@ -49,7 +49,12 @@ a11y_dump() {   # $1 = file to write the lines to, $2 = how many seconds to wait
 # itself on: a person does it in Settings, Accessibility. So the check does the same, and puts the
 # device back the way it found it afterwards. The app logs "core: accessibility service connected"
 # when it connects, which is what there is to wait for.
-SELF="$PKG/$PKG.NvidiatorService"
+# The component is the app id, then the class's own package: the class keeps the source package
+# while the installed application id carries the flavour suffix. Writing "$PKG/$PKG.NvidiatorService"
+# here named a class that does not exist, so the platform listed the service as enabled, bound
+# nothing at all ("Bound services:{}"), and every dump after that had no tree to read.
+SERVICE=com.irondonkey.nvidiator.NvidiatorService
+SELF="$PKG/$SERVICE"
 reader_before=""
 reader_on() {
 	reader_before=$(adb shell settings get secure enabled_accessibility_services | tr -d '\r')
@@ -70,6 +75,7 @@ reader_on() {
 	# printed "the platform lists the service as enabled", and every dump after that said nothing.
 	echo "::error::the reader never came on: the app's accessibility service did not connect, so there is no tree to read."
 	echo "  what the platform says about it:"
+	echo "  it was asked for $SELF"
 	adb shell dumpsys accessibility 2>/dev/null | grep -i "nvidiator\|enabled services\|bound" | head -8 | sed 's/^/    /'
 	adb logcat -d | grep -i "accessibilit" | tail -8 | sed 's/^/  /'
 	return 1

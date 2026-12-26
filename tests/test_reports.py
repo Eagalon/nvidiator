@@ -184,6 +184,23 @@ check("it is seeded before the app's first launch",
       script.index("CI_INSTALL_ID") < script.index("DebugTrampoline"), True)
 check("and the run fails if the app replaced it", "replaced the CI install id" in script, True)
 
+# --- a file that did not arrive is said out loud ------------------------------------------------
+# The report is filed before its files are uploaded, so an upload can fail without losing anything.
+# What it must not do is leave the person believing a log went when it did not: the screen says it
+# next to the report's own result, in plain words, and says separately when a file went with only
+# part of itself.
+
+screen = read(os.path.join(JAVA, "ReportActivity.java"))
+strings = read(os.path.join(ROOT, "src", "main", "res", "values", "strings.xml"))
+check("the report screen says when a file did not arrive",
+      "report_upload_failed" in strings and "report_upload_failed" in screen, True)
+check("and says when one went with only its most recent part",
+      "report_upload_cut" in strings and "report_upload_cut" in screen, True)
+check("that sentence is shown with the filed message, not only logged",
+      "message + " in screen and "upload" in screen, True)
+check("and a file that went whole says nothing at all",
+      "if (upload != null && !upload.isEmpty())" in screen, True)
+
 # --- CI runs the new tests --------------------------------------------------------------------
 
 check("CI runs the client tests", "test_ticket_client" in workflow, True)

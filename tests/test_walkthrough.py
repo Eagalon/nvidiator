@@ -73,7 +73,35 @@ with open(DOC, encoding="utf-8") as handle:
 
 code, out = run(version, DOC)
 check("the walkthrough in the tree names this build, so the gate passes", code, 0)
-check("and the check still prints the channel", out, "stable")
+# The channel this tree is on comes from its own version, so a branch building a dev or rc probe
+# must not fail a test that hardcoded "stable": the check has to print the marker the tree carries.
+channel = version.split("+")[0].split("-")[1].split(".")[0] if "-" in version.split("+")[0] else "stable"
+check("and the check prints the channel the version carries", out, channel)
+# A label on a marked version line carries the marker, so the shape the gate looks for has to allow
+# one: otherwise an rc, beta or dev build could never pass this check, and the version being
+# prepared for release is an rc.
+def run_labelled(version, label, text):
+	path = temp_doc(text)
+	try:
+		proc = subprocess.run([sys.executable, TOOL, "--version", version, "--label", label,
+			"--walkthrough", path], capture_output=True, text=True)
+		return proc.returncode, (proc.stdout + proc.stderr).strip()
+	finally:
+		os.unlink(path)
+
+
+marked = "This page describes the build. Everything here describes **0.2.2 rc.1 build 11**, the " \
+	"pre-release on the Releases page.\n"
+code, out = run_labelled("0.2.2-rc.1+build.11", "0.2.2 rc.1 build 11", marked)
+check("a marked label is recognised", code, 0)
+check("and the check prints its channel", out, "rc")
+code, out = run_labelled("0.2.2-dev.1+build.12", "0.2.2 dev.1 build 12",
+	"This page describes the build. Everything here describes **0.2.2 dev.1 build 12**.\n")
+check("a dev marker is recognised too", code, 0)
+code, out = run_labelled("0.2.2-rc.1+build.11", "0.2.2 rc.1 build 11",
+	"This page describes the build. Everything here describes **0.2.1 build 9 patch 2**.\n")
+check("a page naming the older build still fails", code, 1)
+
 check("the page names this build near the top", re.search(r"\*\*%s\*\*" % re.escape(human), doc) is not None, True)
 
 # --- an older build, which is what was found ---------------------------------------------------
@@ -110,6 +138,27 @@ proc = subprocess.run([sys.executable, TOOL, "--version", version, "--label", "0
 	"--walkthrough", DOC], capture_output=True, text=True)
 check("a label that does not match the page fails the gate", proc.returncode, 1)
 check("and the failure names the label the app announces", "not 0.2.1 build 9." in proc.stdout + proc.stderr, True)
+
+# --- the flag and the version have to agree on the channel --------------------------------------
+
+def run_flag(version, flag):
+	proc = subprocess.run([sys.executable, TOOL, "--version", version, "--prerelease", flag],
+		capture_output=True, text=True)
+	return proc.returncode, (proc.stdout + proc.stderr).strip()
+
+# The flag decides who is offered the build, so a build on the stable line may be published as a
+# pre-release and is then held back from stable installs until it is promoted. He settled that on
+# 25 December 2026: "the flag IS a gate". What stays refused is the other direction, a build whose
+# version names a channel going out as a full release.
+code, out = run_flag("0.2.1+build.10", "true")
+check("a stable-line build may be published as a pre-release", code, 0)
+check("and the gate says it is kept off the stable update path", "kept off the stable update path" in out, True)
+code, out = run_flag("0.2.1-rc.3", "true")
+check("an rc version published as a pre-release passes", code, 0)
+code, out = run_flag("0.2.1-rc.3", "false")
+check("an rc version published as a full release is refused", code, 1)
+code, out = run_flag("0.3.0", "false")
+check("a stable version published as a full release passes", code, 0)
 
 # --- the gate runs where a release happens -----------------------------------------------------
 

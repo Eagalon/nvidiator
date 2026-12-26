@@ -6,6 +6,8 @@ This is not an official NVDA project, and it is not a finished screen reader you
 
 Just installed it? **[docs/getting-started.md](docs/getting-started.md)** is a walkthrough for a first-time user: what you land on, what each screen says, every gesture and key, and what to do when something goes wrong.
 
+Building it yourself? **[docs/BUILD.md](docs/BUILD.md)** takes a clean machine to a debug build on a phone: what to install and at which versions, the exact commands, how to run the tests, and why a build from your machine will be debug-signed.
+
 ## How it began
 
 Nvidiator started with Faiz, who built the first version of an NVDA port for Android with AI assistance from Sesame. That first version, shared with the group as the 7.4 source on 21 December 2026, was already surprisingly far along for something put together that way. Roughly half of the add-ons tried at the time worked. Synthesizer add-ons did not, which is probably the least surprising result in the whole project so far.
@@ -46,23 +48,23 @@ Keep your regular screen reader installed. Test Nvidiator alongside it. Report w
 
 <!-- CHANGELOG:START - generated from CHANGELOG.md by tools/changelog.py --write; do not edit by hand -->
 
+### 0.2.2 dev.1 build 1 - 26 December 2026
+- **The update check reads the project's own server first.** Each channel has a release index on it - the newest build, whether it is flagged pre-release, the APK for each phone, and the patches that go with it - so the app no longer has to ask GitHub, which allows one address sixty requests an hour and answers "refused" once they are gone.
+- **A crash leaves something behind.** An uncaught exception is written to a file with its stack, the last log lines and what the build is, and the next start offers to send it through the report screen that already exists.
+- **Help, About says what the build is**, not only which update path it reads: the channel it belongs to, and whether the release you installed was published as a pre-release.
+- 5 more changes are in CHANGELOG.md.
+
+### 0.2.1 build 11 - 25 December 2026
+- **Help, About** is a screen of its own: the version you are running and the name it shows, the update channel this build belongs to, and three buttons for where to find Nvidiator - GitHub releases, the Telegram channel, and the source code.
+- **Check for updates no longer says you are up to date when it could not look.** If the app has just started and its Python side is not up yet, it waits, says it is starting, and then looks; if it still cannot check it says so and asks you to try again in a moment.
+- **A build takes updates from its own channel and the quieter ones below it**, and never from a louder one: a stable build takes stable builds, a release candidate takes release candidates and stable, and so on.
+- 1 more change is in CHANGELOG.md.
+
 ### 0.2.1 build 9 patch 2 - 25 December 2026
 - Firefox pages are read: its links, images, landmarks and lists carry names the reader understands now, a named section no longer hides the text inside it, and a status message is spoken when it changes.
 - With split tap turned on, the reader hands your fingers back to Android when the app in front is a game or has gone quiet, and takes them again when it is back in charge.
 - Speech starts sooner after a swipe: the screen's items are listed while the finger is still moving, and the focus requests follow the speech instead of coming before it.
 - 4 more changes are in CHANGELOG.md.
-
-### 0.2.1 build 9 - 25 December 2026
-- Split tap: keep one finger resting on an item and tap once or twice with another to press it, again and again, without lifting the first finger.
-- A notification says which app it came from before it reads it - "Telegram: Sam: are you free later" - on the lock screen and in the shade alike, because both arrive the same way.
-- My reports: every report this phone has filed, newest first, each with its status and how many replies, and a box to add a reply while the ticket is open.
-- 7 more changes are in CHANGELOG.md.
-
-### 0.2.1 build 8 - 24 December 2026
-- The main screen speaks for itself while the reader is off.
-- An install whose version carries no channel marker now follows the newest release of any kind, pre-release included.
-- The tutorial and the quick reference taught three gestures wrong: swipe up then down opens the actions menu (the mode switch is three-finger double tap), three-finger swipe down scrolls forward rather than reading to the end, and three-finger swipe up scrolls back rather than reporting focus.
-- 3 more changes are in CHANGELOG.md.
 
 The full list, with the date of each build and what was not verified in it, is in [CHANGELOG.md](CHANGELOG.md).
 <!-- CHANGELOG:END -->

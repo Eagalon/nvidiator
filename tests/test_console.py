@@ -38,5 +38,14 @@ check("gettext _ not clobbered", _("blank") == "blank")
 check("completion", pythonConsole.complete("controlTypes.Role.BUTT") == "ON")
 pythonConsole.push("exit()")
 check("exit closes", ui.closed)
+
+# --- the screen's history starts at the newest command -------------------------------------------
+# The command history outlives one visit to the screen, and the position in it began at 0, so the
+# first Previous after opening the console gave the oldest command ever typed - and Enter would have
+# run it. The position is set to the end of the history when the screen is made.
+console_screen = open(os.path.join(HERE, "..", "src", "main", "java", "com", "irondonkey", "nvidiator",
+                                   "PythonConsoleActivity.java"), encoding="utf-8").read()
+check("the console opens after the newest command, not before the oldest",
+      "historyPos = history.size();" in console_screen.split("private void runInput()")[0])
 print("".join(ui.out))
 print("%d failed" % fails); sys.exit(1 if fails else 0)

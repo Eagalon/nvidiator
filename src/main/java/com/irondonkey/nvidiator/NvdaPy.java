@@ -26,6 +26,12 @@ import java.util.Locale;
 public final class NvdaPy {
     private static final String TAG = "Nvidiator";
     private static volatile boolean ready = false;
+
+    /** Start-path diagnostics, debug builds only: a release APK must not chatter in a user's log.
+     *  Every line is prefixed "core:" so one filter shows the whole story of a start. */
+    private static void debug(String message) {
+        if (BuildConfig.DEBUG) Log.i(TAG, "core: " + message);
+    }
     private static volatile String error = null;
     private static PyObject bridge;
 
@@ -75,21 +81,47 @@ public final class NvdaPy {
     public static boolean dispatchCapturedKey(String ident, String keyName) { return "true".equalsIgnoreCase(String.valueOf(call("dispatchCapturedKey", ident, keyName))); }
 
 
+    /** Debug builds only: the device test sets this to prove what the screens do when the core is
+     *  not there, which on a phone happens when the core is slow or failed. Nothing in the app
+     *  sets it, so a release build always starts the core. */
+    static volatile boolean coreOffForTest = false;
+
     /** Starts Python and NVDA's modules. Safe to call from any thread, more than once. */
     public static synchronized boolean ensure(Context ctx) {
-        if (ready) return true;
+        if (coreOffForTest) {
+            Log.i(TAG, "CORE-OFF: the device test asked for no core, so it was not started");
+            return false;
+        }
+        if (ready) {
+            debug("ensure: already ready, returning");
+            return true;
+        }
+        debug("ensure: entered, ready=false, python isStarted=" + Python.isStarted());
+        long began = System.currentTimeMillis();
         for (int attempt = 1; attempt <= 3 && !ready; attempt++) {
             if (attempt > 1) { try { Thread.sleep(1500); } catch (InterruptedException ignored) { } }
             ensureOnce(ctx, attempt);
         }
+        debug("ensure: finished after " + (System.currentTimeMillis() - began) + "ms, ready=" + ready);
         return ready;
     }
 
     private static boolean ensureOnce(Context ctx, int attempt) {
+        long began = System.currentTimeMillis();
         try {
             Context app = ctx.getApplicationContext();
             File appDir = extractLocaleData(app);
-            if (!Python.isStarted()) Python.start(new AndroidPlatform(app));
+            debug("attempt " + attempt + ": locale data at " + appDir + " after "
+                    + (System.currentTimeMillis() - began) + "ms");
+            if (!Python.isStarted()) {
+                debug("attempt " + attempt + ": starting Python");
+                long t = System.currentTimeMillis();
+                Python.start(new AndroidPlatform(app));
+                debug("attempt " + attempt + ": Python.start returned after "
+                        + (System.currentTimeMillis() - t) + "ms");
+            } else {
+                debug("attempt " + attempt + ": Python already started");
+            }
             Python py = Python.getInstance();
             bridge = py.getModule("nvidiator.bridge");
             String lang = Prefs.s(app, Prefs.LANGUAGE, "");
@@ -100,9 +132,12 @@ public final class NvdaPy {
             ready = true;
             error = null;
             Log.i(TAG, "NVDA core ready, Python " + bridge.callAttr("pythonVersion") + ", locale " + locale);
+            debug("attempt " + attempt + ": ready after " + (System.currentTimeMillis() - began) + "ms");
         } catch (Throwable t) {
             error = t.toString();
             Log.e(TAG, "NVDA core failed to start (try " + attempt + " of 3): " + t, t);
+            debug("attempt " + attempt + ": failed after " + (System.currentTimeMillis() - began)
+                    + "ms with " + t.getClass().getName() + ": " + t.getMessage());
         }
         return ready;
     }

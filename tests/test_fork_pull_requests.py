@@ -121,9 +121,11 @@ if script:
 # --- every build takes its flags from that decision ---------------------------------------------
 
 gradlew = [line for line in workflow.splitlines() if "gradlew" in line and ("assembleRelease" in line or "assembleDebug" in line)]
-check("there are three gradle build invocations to check", len(gradlew), 3)
+# Four, not three: a run with a keystore builds the debug variant as well as the release one, because
+# the emulator drives screens that only exist in a debug build.
+check("there are four gradle build invocations to check", len(gradlew), 4)
 check("every one of them takes its ingest flag from the decision",
-	sum(1 for line in gradlew if "${{ steps.ingest.outputs.flags }}" in line), 3)
+	sum(1 for line in gradlew if "${{ steps.ingest.outputs.flags }}" in line), 4)
 check("and none of them names -PrequireIngest itself",
 	sum(1 for line in gradlew if "-PrequireIngest" in line), 0)
 check("the build job passes the decision to the publish job",

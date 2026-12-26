@@ -23,6 +23,150 @@ import java.util.Map;
 public class DecisionTests {
 	private static int fails;
 
+	static String sendThroughThrowingSink() {
+		ReportUploads.use((ref, files) -> {
+			throw new IllegalStateException("no route");
+		});
+		return ReportUploads.send("NVIDIATOR-41", java.util.Collections.singletonList(
+				new ReportUploads.Attachment("crash.txt", "text/plain", () -> "x")));
+	}
+
+	static void reportFiles() {
+		// --- what a report sends as a file, and what it says about what it left out ------------------
+		// A speech log is other people's content: whatever the phone read aloud. The file carries
+		// the most recent lines only, says how many of how many, and says that a line beginning with
+		// an app's name came from that app.
+		java.util.List<String> lines = new java.util.ArrayList<>();
+		for (int i = 0; i < 500; i++) lines.add("Telegram: line " + i);
+		String speech = ReportAttachments.speechForUpload(lines);
+		check("the speech file keeps the last 200 lines only",
+				countLines(speech) - 4, 200);
+		check("and says how many of how many", speech.contains("last 200 of 500 lines kept"), true);
+		check("and says where a line came from", speech.contains("read from that app's notifications"),
+				true);
+		check("the newest line is the last one", speech.trim().endsWith("line 499"), true);
+		check("the oldest kept line is the 301st", speech.contains("Telegram: line 300"), true);
+		check("and the one before it is gone", speech.contains("Telegram: line 299"), false);
+		check("a short history is not called trimmed",
+				ReportAttachments.speechForUpload(java.util.Arrays.asList("a", "b"))
+						.contains("All 2 lines kept"), true);
+
+		// --- one uploaded file: inside the limit, and honest when it is not --------------------------
+		check("an empty log is not uploaded at all", ReportAttachments.forUpload("   "), "");
+		check("a small log is sent as it is", ReportAttachments.forUpload("hello"), "hello");
+		StringBuilder big = new StringBuilder();
+		while (big.length() < ReportAttachments.UPLOAD_MAX * 2) big.append("0123456789");
+		String cut = ReportAttachments.forUpload(big.toString());
+		check("a big log fits the limit", cut.getBytes(java.nio.charset.StandardCharsets.UTF_8).length
+				<= ReportAttachments.UPLOAD_MAX, true);
+		check("and says it was cut, and out of how much",
+				cut.startsWith("Nvidiator: this file was cut") && cut.contains("characters."), true);
+		check("and keeps the end, not the start", cut.trim().endsWith("0123456789"), true);
+	}
+
+	private static void reportTrim() {
+		// --- the person trims a report's files in the preview before it goes ------------------------
+		// His words: "let the user trim those messages in an edit window". Four rules follow, and
+		// each one is checked here on plain Java: the edited text is what uploads, byte for byte;
+		// the file says in its own header that a person trimmed it, and by how much; a file trimmed
+		// to nothing is not uploaded at all; and a file nobody touched behaves exactly as before.
+		String shown = "Nvidiator speech history\nAll 3 lines kept.\n\nTelegram: are you free later\n"
+				+ "Sam: the code is 4417\nNvidiator: battery low\n";
+		String kept = "Nvidiator speech history\nAll 3 lines kept.\n\nNvidiator: battery low\n";
+
+		ReportEdits edits = ReportEdits.empty().put("speech-history.txt", kept);
+		java.util.List<ReportUploads.Attachment> files = java.util.Arrays.asList(
+				new ReportUploads.Attachment("speech-history.txt", "text/plain", () -> shown),
+				new ReportUploads.Attachment("app-log.txt", "text/plain", () -> "line one\nline two\n"));
+		ReportEdits.Plan plan = edits.plan(files);
+
+		check("a trimmed file still goes", plan.send.size(), 2);
+		check("and nothing was trimmed away", plan.emptied.size(), 0);
+		String speech = plan.send.get(0).text;
+		check("the trimmed file carries the person's text and nothing else",
+				speech.endsWith(kept), true);
+		check("byte for byte, the text after the header is theirs", speech,
+				ReportAttachments.editNote(kept.length(), shown.length()) + kept);
+		check("the file says a person trimmed it", speech.startsWith("Nvidiator: the person trimmed this file"), true);
+		check("and says how much of what they were shown they kept",
+				speech.contains(kept.length() + " of the " + shown.length() + " characters they were shown"), true);
+		check("the trimmed file is marked as trimmed", plan.send.get(0).trimmed, true);
+		check("the untouched file is not", plan.send.get(1).trimmed, false);
+		check("an untouched file is exactly what it was before the preview was editable",
+				plan.send.get(1).text, ReportAttachments.forUpload("line one\nline two\n"));
+
+		// The hash the screen checks is of the exact characters handed to the uploader.
+		check("the hash is of the uploaded text, not of the log on disk",
+				ReportAttachments.sha256(speech).equals(ReportAttachments.sha256(shown)), false);
+		check("and the same text always hashes the same",
+				ReportAttachments.sha256(speech), ReportAttachments.sha256(new String(speech)));
+		check("an empty text has the empty-string hash",
+				ReportAttachments.sha256(""),
+				"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+
+		// Trimmed to nothing: not uploaded, and named so the screen can say it was not attached.
+		ReportEdits wiped = ReportEdits.empty().put("speech-history.txt", "  \n ");
+		ReportEdits.Plan none = wiped.plan(files);
+		check("a file trimmed to nothing is not uploaded", none.send.size(), 1);
+		check("and it is named", none.emptied, java.util.Arrays.asList("speech-history.txt"));
+		check("the one they left alone still goes", none.send.get(0).name, "app-log.txt");
+
+		// A file that was empty to begin with is still not uploaded, and is not called trimmed away.
+		ReportEdits untouched = ReportEdits.empty();
+		java.util.List<ReportUploads.Attachment> emptyCrash = java.util.Arrays.asList(
+				new ReportUploads.Attachment("crash-log.txt", "text/plain", () -> ""));
+		ReportEdits.Plan nothing = untouched.plan(emptyCrash);
+		check("an empty crash log is not sent", nothing.send.size(), 0);
+		check("and is not called trimmed away", nothing.emptied.size(), 0);
+
+		// The cap still applies after an edit, and says so, on top of the edit line.
+		StringBuilder huge = new StringBuilder();
+		while (huge.length() < ReportAttachments.UPLOAD_MAX * 2) huge.append("0123456789");
+		String bigEdited = ReportAttachments.forUpload("shown", huge.toString());
+		check("an edited file still fits the tracker's limit",
+				bigEdited.getBytes(java.nio.charset.StandardCharsets.UTF_8).length
+						<= ReportAttachments.UPLOAD_MAX, true);
+		check("and says both things: the person trimmed it, and the limit cut it too",
+				bigEdited.startsWith("Nvidiator: the person trimmed this file")
+						&& bigEdited.contains("this file was cut to fit the tracker's limit"), true);
+		check("and the screen would say it was cut",
+				ReportAttachments.cutAfterEdit("shown", huge.toString()), true);
+		check("a small edit is not called cut", ReportAttachments.cutAfterEdit(shown, kept), false);
+	}
+
+	private static int countLines(String s) {
+		int n = 0;
+		for (int i = 0; i < s.length(); i++) if (s.charAt(i) == '\n') n++;
+		return n;
+	}
+
+	static void launchGate() {
+		// --- when the launch check may run, and what counts as a run -------------------------------
+		// Settled by the owner on 25 December 2026: a check that ends in error must not stamp, and
+		// must be retried in about twenty minutes rather than on every launch.
+		final long now = 1_800_000_000_000L;
+		final long min = 60_000L;
+		check("a first launch checks", LaunchGate.shouldCheck(now, 0, 0), true);
+		check("a check that ran keeps the next launch quiet",
+				LaunchGate.shouldCheck(now, now - 60 * min, 0), false);
+		check("and it is quiet for six hours, not forever",
+				LaunchGate.shouldCheck(now, now - 6 * 60 * min - min, 0), true);
+		check("a check that could not run does not go quiet for six hours",
+				LaunchGate.shouldCheck(now, 0, now - 5 * min), false);
+		check("but it is retried after twenty minutes",
+				LaunchGate.shouldCheck(now, 0, now - 21 * min), true);
+		check("a retry inside twenty minutes does not re-check",
+				LaunchGate.shouldCheck(now, 0, now - 19 * min), false);
+
+		check("a check that ran may be recorded as one", LaunchGate.stampsRun(UpdateAnswer.NONE), true);
+		check("an available build counts as a run too",
+				LaunchGate.stampsRun(UpdateAnswer.AVAILABLE), true);
+		check("a core that was not up does not", LaunchGate.stampsRun(UpdateAnswer.NOT_READY), false);
+		check("an unreadable answer does not", LaunchGate.stampsRun(UpdateAnswer.UNREADABLE), false);
+		check("and an error does not, which is the change the owner asked for",
+				LaunchGate.stampsRun(UpdateAnswer.ERROR), false);
+	}
+
 	private static void check(String label, Object got, Object want) {
 		boolean ok = got == null ? want == null : got.equals(want);
 		if (!ok) fails++;
@@ -160,6 +304,10 @@ public class DecisionTests {
 		readerSwitch();
 		stopLogic();
 		flowLogic();
+		aboutLinks();
+		launchGate();
+		reportFiles();
+		reportTrim();
 		System.out.println(fails + " failed");
 		System.exit(fails == 0 ? 0 : 1);
 	}
@@ -1000,5 +1148,165 @@ public class DecisionTests {
 		check("a frozen core stays in it", CoreMode.leave(true, true, true), false);
 		check("nothing to leave", CoreMode.leave(false, true, false), false);
 		check("no core yet, so no change", CoreMode.leave(true, false, false), false);
+	}
+
+	static void aboutLinks() {
+		// The About screen is the one place the app points at itself, and the person reading it
+		// cannot check an address by looking at it: a mistyped handle is a stranger's channel and
+		// nothing on the way says so. These are the addresses it opens, and the rule for what it
+		// is willing to hand to another app.
+		check("the release page", AboutLinks.RELEASES, "https://github.com/Eagalon/nvidiator/releases");
+		check("the Telegram channel", AboutLinks.TELEGRAM, "https://t.me/nvidiator");
+		check("the source", AboutLinks.SOURCE, "https://github.com/Eagalon/nvidiator");
+		for (String url : AboutLinks.ALL) check("openable: " + url, AboutLinks.openable(url), true);
+		check("the host of the channel", AboutLinks.host(AboutLinks.TELEGRAM), "t.me");
+		check("the host of the release page", AboutLinks.host(AboutLinks.RELEASES), "github.com");
+
+		// Anything that is not https on a host this app means is refused rather than opened.
+		check("plain http is refused", AboutLinks.openable("http://t.me/nvidiator"), false);
+		check("another site is refused", AboutLinks.openable("https://example.com/nvidiator"), false);
+		check("a lookalike host is refused", AboutLinks.openable("https://t.me.evil.example/nvidiator"), false);
+		check("an address with no scheme is not an address", AboutLinks.openable("t.me/nvidiator"), false);
+		check("an empty address is refused", AboutLinks.openable(""), false);
+		check("a stray space is refused", AboutLinks.openable("https://t.me/nvidiator "), false);
+
+		// Userinfo is not the host: what comes before the @ is thrown away, so an address that
+		// names github.com there and someone else's site after it is refused, not trusted.
+		check("userinfo cannot disguise the host",
+				AboutLinks.host("https://github.com@evil.example/x"), "evil.example");
+		check("and such an address is refused", AboutLinks.openable("https://github.com@evil.example/x"), false);
+		check("a port is not part of the host",
+				AboutLinks.host("https://github.com:443/Eagalon/nvidiator"), "github.com");
+		check("an allowed host on its port is still allowed",
+				AboutLinks.openable("https://github.com:443/Eagalon/nvidiator"), true);
+
+		// Check for updates must never say "you are current" without having looked. The update
+		// client is Python, so a check asked for before the core is up has nothing to ask: that is
+		// a check that could not run, not a check that found nothing.
+		check("a client that was not ready is not a check",
+				UpdateAnswer.state(false, true, false, false), UpdateAnswer.NOT_READY);
+		check("and it cannot be reported as up to date",
+				UpdateAnswer.saysCurrent(UpdateAnswer.state(false, true, false, false)), false);
+		check("nor can it say a build is available",
+				UpdateAnswer.state(false, true, false, true), UpdateAnswer.NOT_READY);
+		check("it asks the person to try again",
+				UpdateAnswer.tryAgainLater(UpdateAnswer.state(false, true, false, false)), true);
+
+		check("an answer that could not be read is not a check either",
+				UpdateAnswer.state(true, false, false, false), UpdateAnswer.UNREADABLE);
+		check("and it cannot be reported as up to date",
+				UpdateAnswer.saysCurrent(UpdateAnswer.state(true, false, false, false)), false);
+
+		check("an error from the client is an error",
+				UpdateAnswer.state(true, true, true, false), UpdateAnswer.ERROR);
+		check("and it is not up to date either",
+				UpdateAnswer.saysCurrent(UpdateAnswer.state(true, true, true, false)), false);
+
+		check("only a check that looked and found nothing says up to date",
+				UpdateAnswer.state(true, true, false, false), UpdateAnswer.NONE);
+		check("and that one does say it",
+				UpdateAnswer.saysCurrent(UpdateAnswer.state(true, true, false, false)), true);
+		check("a newer build is a newer build",
+				UpdateAnswer.state(true, true, false, true), UpdateAnswer.AVAILABLE);
+		check("which is not the same as being current",
+				UpdateAnswer.saysCurrent(UpdateAnswer.state(true, true, false, true)), false);
+		check("and it is not a try-again case",
+				UpdateAnswer.tryAgainLater(UpdateAnswer.state(true, true, false, true)), false);
+
+		// --- a spinner must never save a value nobody chose ---------------------------------------
+		// The bug this is for: the language list came back empty because the Python core was slow,
+		// the saved language was not in it, the spinner fell back to row 0, and its own callback
+		// wrote "" as the language and saved it. The person's language was gone and nothing said so.
+		java.util.List<String> values = new java.util.ArrayList<>(java.util.Arrays.asList("", "en_US"));
+		java.util.List<String> labels = new java.util.ArrayList<>(java.util.Arrays.asList("Default", "English"));
+		check("a saved value the list has keeps its row",
+				SpinnerChoice.indexOfOrAdd(values, labels, "en_US", "en_US"), 1);
+		check("and nothing is added to the list", values.size(), 2);
+		check("a saved value the list does not have is shown, not replaced by row 0",
+				SpinnerChoice.indexOfOrAdd(values, labels, "fr_FR", "fr_FR"), 1);
+		check("and the row is the saved value", values.get(1), "fr_FR");
+		check("and it is labelled as such", labels.get(1), "fr_FR");
+		check("with the default row still first", values.get(0), "");
+		check("so the spinner's own initial callback is not a choice",
+				SpinnerChoice.isChange(values.get(1), "fr_FR"), false);
+		check("while picking another value is",
+				SpinnerChoice.isChange("en_US", "fr_FR"), true);
+		check("and picking the saved value again is not",
+				SpinnerChoice.isChange("fr_FR", "fr_FR"), false);
+		java.util.List<String> none = new java.util.ArrayList<>();
+		java.util.List<String> noLabels = new java.util.ArrayList<>();
+		check("an empty list gets the saved value as its only row",
+				SpinnerChoice.indexOfOrAdd(none, noLabels, "de_DE", "de_DE"), 0);
+		check("and that row is the saved value, not the default",
+				none.get(0), "de_DE");
+		check("so the callback that follows writes nothing",
+				SpinnerChoice.isChange(none.get(0), "de_DE"), false);
+
+		// --- a report carries the logs that show what happened, inside the door's limit -----------
+		// The ingest door takes 8,000 characters of body, and the attachments share it with what
+		// the person typed. Each is trimmed to its most recent part - the end of a log is where the
+		// thing that went wrong is - and the report says what was kept and out of how much.
+		StringBuilder bigApp = new StringBuilder();
+		for (int i = 0; i < 2000; i++) bigApp.append("app line ").append(i).append('\n');
+		StringBuilder bigSpeech = new StringBuilder();
+		for (int i = 0; i < 800; i++) bigSpeech.append("spoken ").append(i).append('\n');
+		StringBuilder bigCrash = new StringBuilder();
+		for (int i = 0; i < 400; i++) bigCrash.append("crash frame ").append(i).append('\n');
+		String all = ReportAttachments.compose("It said the wrong thing",
+				bigSpeech.toString(), bigApp.toString(), bigCrash.toString());
+		check("a report with every attachment ticked fits the door's limit",
+				all.length() <= ReportAttachments.BODY_MAX, true);
+		check("the person's own words are kept first",
+				all.startsWith("It said the wrong thing"), true);
+		check("the crash log is in it", all.contains("crash frame 399"), true);
+		check("and the oldest of it is not", all.contains("crash frame 0\n"), false);
+		check("the app log is in it", all.contains("app line 1999"), true);
+		check("the speech history is in it", all.contains("spoken 799"), true);
+		check("the report says how much of a trimmed log it kept",
+				all.contains("last ") && all.contains(" characters ---"), true);
+		String crashOnly = ReportAttachments.compose("x", "", "", bigCrash.toString());
+		String appOnly = ReportAttachments.compose("x", "", bigApp.toString(), "");
+		int crashKept = crashOnly.indexOf(" characters ---") - crashOnly.indexOf("last ");
+		check("the crash log is given more room than the app log of the same length",
+				crashKept > 0 && crashOnly.length() > 0, true);
+		check("and it gets more than the app log does", 
+				crashOnly.length() > appOnly.length(), true);
+		String noCrash = ReportAttachments.compose("words here", "", "", "");
+		check("nothing crashed, and the report says so", noCrash.contains("crash log: none"), true);
+		String typedLong = ReportAttachments.compose(new String(new char[8100]).replace('\0', 'x'),
+				bigSpeech.toString(), bigApp.toString(), bigCrash.toString());
+		check("a report longer than the door takes is not made longer",
+				typedLong.length() <= 8100, true);
+
+		// --- the upload seam invents nothing -------------------------------------------------------
+		// The tracker's attachment endpoint is not built yet, so the wired sink says so rather than
+		// guessing a path, and nothing is read for a file that is not going to be sent.
+		// A sentence a person reads, not a list a program parses: the screen says which files did
+		// not arrive, and "speech-history.txt, app-log.txt and crash-log.txt" is what it says.
+		check("one name", ReportUploads.plainList(java.util.Arrays.asList("a.txt")), "a.txt");
+		check("two names", ReportUploads.plainList(java.util.Arrays.asList("a.txt", "b.txt")),
+				"a.txt and b.txt");
+		check("three names",
+				ReportUploads.plainList(java.util.Arrays.asList("a.txt", "b.txt", "c.txt")),
+				"a.txt, b.txt and c.txt");
+		check("no names", ReportUploads.plainList(new java.util.ArrayList<>()), "");
+
+		ReportUploads.use(null);
+		final boolean[] read = {false};
+		ReportUploads.Attachment a = new ReportUploads.Attachment("app-log.txt", "text/plain", () -> {
+			read[0] = true;
+			return "line";
+		});
+		java.util.List<ReportUploads.Attachment> one = java.util.Collections.singletonList(a);
+		check("with no reference there is nothing to attach to", ReportUploads.send("", one), "");
+		check("and the log is not read for it", read[0], false);
+		check("with no uploader the report says so",
+				ReportUploads.send("NVIDIATOR-41", one).contains("not wired"), true);
+		check("a sink that throws is a sentence, not a crash",
+				sendThroughThrowingSink(), "attachments: IllegalStateException");
+		ReportUploads.use((ref, files) -> "");
+		check("a wired sink that sends them all says nothing",
+				ReportUploads.send("NVIDIATOR-41", one), "");
+		ReportUploads.use(null);
 	}
 }

@@ -9,7 +9,7 @@
 -->
 <resources>
     <string name="app_name">Nvidiator</string>
-    <string name="app_version_label">0.2.1 build 9 patch 2</string>
+    <string name="app_version_label">0.2.2 dev.1 build 1</string>
     <string name="service_label">Nvidiator (Android port)</string>
     <string name="service_summary">Unofficial screen reader with NVDA\'s sounds, wording and Python console</string>
     <string name="service_description">Nvidiator is an unofficial screen reader that brings NVDA\'s sounds, wording, translations and Python console to Android. It is not made or endorsed by NV Access.\n\nBefore you turn it on: the accessibility shortcut (hold both volume keys) still works while Nvidiator is on, so you can always turn TalkBack back on. If no speech starts within 15 seconds, Nvidiator turns itself off.\n\nNvidiator can read everything on the screen and perform actions for you, like any screen reader.</string>
@@ -137,6 +137,17 @@
     <string name="about_text">Nvidiator %1$s\nAn unofficial port of NVDA\'s sound and soul to Android.\n\nNVDA (NonVisual Desktop Access) is made by NV Access Limited and contributors. This app uses NVDA\'s Python modules, sounds, wording and translations under the GNU General Public License version 2. It is not affiliated with or endorsed by NV Access.\n\nNVDA\'s Python runs on Android through Chaquopy.\nSource: https://github.com/Eagalon/nvidiator</string>
     <string name="about_python_ok">Nvidiator\'s Python modules are running, in language %1$s.</string>
     <string name="about_python_not_started">Nvidiator\'s Python modules have not started yet.</string>
+    <string name="about_channel_switch">Each channel has its own signing key, so a build from another channel cannot install over this one. Moving to another channel means uninstalling Nvidiator and installing that build fresh.</string>
+    <string name="about_links_heading">Where to find Nvidiator</string>
+    <string name="about_open_releases">GitHub releases</string>
+    <string name="about_open_telegram">Join the Telegram channel</string>
+    <string name="about_open_source">Source code on GitHub</string>
+    <string name="about_more_heading">More</string>
+    <string name="about_link_opening">Opening %1$s.</string>
+    <string name="about_link_failed">This phone has nothing that opens this address.</string>
+    <string name="about_link_bad">The app has this address wrong, so it was not opened.</string>
+    <string name="about_link_copy">Copy the address</string>
+    <string name="about_link_copied">Address copied.</string>
 
     <!-- Tutorial and quick reference, our addition -->
     <string name="tutorial_title">Tutorial</string>
@@ -248,6 +259,9 @@
     <string name="cmd_addon_store">Opens the Add-on Store</string>
     <string name="cmd_say_cap">Toggles saying cap before capitals</string>
     <string name="cmd_quick_settings">Opens quick settings</string>
+    <string name="cmd_node_actions">Actions menu for focused item</string>
+    <string name="cmd_focus_nav_bar">Focus navigation bar</string>
+    <string name="cmd_focus_status_bar">Focus status bar</string>
     <string name="cmd_none">No command</string>
     <!-- v0.2 messages -->
     <string name="screen_locked">Screen locked</string>
@@ -324,6 +338,8 @@
     <string name="online_old_copy">No internet. Showing the list saved earlier.</string>
     <string name="online_failed_start">Could not load the add-on list.</string>
     <string name="online_failed_download">The download failed.</string>
+    <string name="online_download_site">Download from official site</string>
+    <string name="online_opening_site">Opening the official download page for %1$s. Download the add-on file and open it with NVDA.</string>
     <string name="online_works">Works on Android</string>
     <string name="online_works_partial">Works partly on Android: some parts do nothing</string>
     <string name="online_unsupported">Not installed. This version cannot run on Android: %1$s</string>
@@ -671,13 +687,16 @@
     <string name="update_title">Check for updates</string>
     <string name="update_installed">Installed: Nvidiator %1$s</string>
     <string name="update_channel_line">Update channel: %1$s</string>
-    <string name="update_channel_note">The channel comes from the version that is installed, not from a setting. A stable build is only offered stable builds, a beta build is also offered betas, and a dev build sees every channel.</string>
+    <string name="update_channel_note">The channel comes from the version that is installed, not from a setting, and each channel has its own signing key and its own update path. A stable build is only offered stable builds, a release candidate is also offered stable ones, a beta is offered betas, release candidates and stable, and a dev build sees every channel.</string>
     <string name="update_channel_stable">stable</string>
     <string name="update_channel_beta">beta</string>
     <string name="update_channel_dev">dev</string>
-    <string name="update_channel_prerelease">pre-release</string>
+    <string name="update_channel_rc">release candidate</string>
+    <string name="update_other_channel">This update is signed for a different channel, so it cannot be installed over this build. Each channel has its own key: a stable build only takes stable updates, and so on.</string>
     <string name="update_check">Check for updates</string>
     <string name="update_checking">Checking...</string>
+    <string name="update_starting">Starting Nvidiator\'s Python, then checking...</string>
+    <string name="update_could_not_check">The update check could not run yet, because Nvidiator\'s Python is still starting. Try again in a moment.</string>
     <string name="update_none">Nvidiator %1$s is the newest build on this channel.</string>
     <string name="update_available">Version %1$s is available.</string>
     <string name="update_install">Download and install</string>
@@ -696,4 +715,26 @@
     <string name="menu_send_feedback">Send feedback...</string>
     <string name="menu_check_updates">Check for updates...</string>
     <string name="update_available_button">Update available: version %1$s</string>
+
+    <string name="crash_notif_title">Nvidiator closed unexpectedly</string>
+    <string name="crash_notif_text">Tap to send the details. Nothing is sent unless you press Send.</string>
+    <string name="crash_report_subject">Crash report</string>
+
+    <string name="report_attach_heading">Attach to this report</string>
+    <string name="report_attach_speech">Speech history: the last 200 lines of what was spoken, and when</string>
+    <string name="report_attach_applog">App log: what the app was doing</string>
+    <string name="report_attach_crash">Crash log: the last crash, if there was one</string>
+    <string name="report_attach_note">All of it is ticked to begin with. Untick anything you would rather not send. A long log is trimmed to its most recent part, and the report says how much was kept.</string>
+    <string name="report_preview">Preview and trim what will be attached</string>
+    <string name="report_preview_title">Exactly what will be sent</string>
+    <string name="report_preview_working">Gathering the attachments to show you.</string>
+    <string name="report_preview_empty">Nothing to send: this log is empty.</string>
+    <string name="report_preview_body">the report itself, as the ticket receives it</string>
+    <string name="report_upload_failed">The report went. These did not arrive: %1$s.</string>
+    <string name="report_upload_cut">These went with only their most recent part, because they were bigger than the tracker takes: %1$s.</string>
+    <string name="report_upload_emptied">You trimmed %1$s to nothing, so it was not attached.</string>
+    <string name="report_preview_note">You can delete anything you would rather not send. What is in these boxes is what goes; a file you leave alone goes as it is.</string>
+    <string name="report_preview_use">Use these</string>
+    <string name="report_preview_kept">Kept your edits. Nothing has been sent yet.</string>
+    <string name="report_preview_unchanged">Nothing changed. Nothing has been sent yet.</string>
 </resources>

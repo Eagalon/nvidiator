@@ -28,6 +28,13 @@ on:
   # fails in the eSpeak step. Add main back to this list when dev is merged into main.
   push:
     branches: [dev]
+    # A commit that only writes documentation builds nothing worth an emulator: the APK would be
+    # the same one, and every run of that job installs the app and registers the CI device at the
+    # tracker. Code, tests and the workflow itself still build. Publishing is a dispatch, which
+    # this does not touch.
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
   pull_request:
   # Manual dispatch stays available on every branch, because the release path runs it from dev.
   workflow_dispatch:
@@ -74,6 +81,15 @@ env:
   # a secret only in the sense that it is not in the source tree and can be replaced without a
   # code change. See docs/update-channels.md.
   NVDA_INGEST_KEY: ${{ secrets.NVDA_INGEST_KEY }}
+  # Chaquopy compiles every Python module to a .pyc while the APK is built, and a .pyc carries the
+  # source file's modification time unless Python is told not to. A fresh checkout, and a fresh
+  # pip install, give those files the time of the build, so two builds of identical source shipped
+  # different bytes in every Python archive: 1,605 of the 2,582 modules in one of them differed,
+  # and all but 14 of those only in that four-byte timestamp. An update patch then carried the
+  # whole archive instead of the handful of files that had really changed. With SOURCE_DATE_EPOCH
+  # set, py_compile writes a hash of the source in place of the timestamp, and the archives come
+  # out the same every time. See docs/patch-updates.md.
+  SOURCE_DATE_EPOCH: "1577836800"
 
 jobs:
   build:
@@ -91,6 +107,21 @@ jobs:
       KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
     steps:
       - uses: actions/checkout@v4
+
+      # The channel is in the version, so it is decided here and used twice: it picks this channel's
+      # signing key below, and it is what the app reads at runtime. One channel per build, and no
+      # setting anywhere that could disagree.
+      - name: Work out which channel this build is on
+        id: channel
+        run: |
+          VERSION=$(grep -oP 'versionName\s*=\s*"\K[^"]+' build.gradle)
+          CHANNEL=$(python3 tools/check_version.py --version "$VERSION")
+          echo "channel=$CHANNEL" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Channel: $CHANNEL"
+            echo ""
+            echo "This build carries the $CHANNEL channel in its version, so it is signed with that channel's key and reads that channel's update path. A build on one channel is never offered another channel's release."
+          } >> "$GITHUB_STEP_SUMMARY"
 
       # One decision, made here rather than in three gradle lines: does this run have the key that
       # lets the app file a report? A push, a dispatch and a pull request from a branch of this
@@ -124,15 +155,37 @@ jobs:
 
       # Decided once, from the same KEYSTORE_B64 the signing steps below use, so the publish job
       # is gated on the fact rather than on a guess about it.
-      - name: Note whether a keystore is configured
+      - name: Note whether this channel has a keystore
         id: keystore
+        env:
+          CHANNEL: ${{ steps.channel.outputs.channel }}
+          KS_STABLE: ${{ secrets.ANDROID_KEYSTORE_BASE64_STABLE }}
+          KS_RC: ${{ secrets.ANDROID_KEYSTORE_BASE64_RC }}
+          KS_BETA: ${{ secrets.ANDROID_KEYSTORE_BASE64_BETA }}
+          KS_DEV: ${{ secrets.ANDROID_KEYSTORE_BASE64_DEV }}
+          KS_PLAIN: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
-          if [ -n "$KEYSTORE_B64" ]; then
+          # One key per channel. The unsuffixed secret is the single key from before the split, and
+          # is used only while a channel has none of its own: a channel with its own key never falls
+          # back to another channel's, because that would let one channel's build install over
+          # another's.
+          case "$CHANNEL" in
+            stable) HAVE="$KS_STABLE" ;;
+            rc) HAVE="$KS_RC" ;;
+            beta) HAVE="$KS_BETA" ;;
+            dev) HAVE="$KS_DEV" ;;
+            *) HAVE="" ;;
+          esac
+          if [ -z "$HAVE" ] && [ -n "$KS_PLAIN" ]; then
+            echo "::notice::No per-channel keystore for $CHANNEL, so this build uses the single unsuffixed key. Each channel should have its own."
+            HAVE="$KS_PLAIN"
+          fi
+          if [ -n "$HAVE" ]; then
             echo "signed=true" >> "$GITHUB_OUTPUT"
-            echo "A keystore is configured: this build will be release-signed."
+            echo "The $CHANNEL channel has a keystore: this build will be release-signed with it."
           else
             echo "signed=false" >> "$GITHUB_OUTPUT"
-            echo "No keystore is configured: this build will be debug-signed."
+            echo "The $CHANNEL channel has no keystore: this build will be debug-signed, and must not be published."
           fi
 
       - name: Set up Java
@@ -273,10 +326,11 @@ jobs:
       # rather than being run and ignored.
       - name: Python tests
         run: |
-          for t in test_addon_api_version test_addon_library test_addons test_braille_louis test_bridge \
-                   test_changelog test_console test_displaystring test_espeak_files test_exit_codes \
-                   test_fork_pull_requests test_gestures \
-                   test_health test_inbox_gate test_menu test_notifications test_own_strings test_package_name test_settings_panel \
+          for t in test_about test_addon_api_version test_addon_library test_addons test_analysis test_braille_louis test_bridge \
+                   test_changelog test_console test_displaystring test_emulator_gate test_espeak_files test_exit_codes \
+                   test_announcement test_apk_certificate test_fork_pull_requests test_gestures test_patch \
+                   test_health test_inbox_gate test_keystores test_menu test_notifications test_own_strings test_package_name \
+                   test_publish_version test_python_archives test_settings_panel \
                    test_report test_reports test_store test_ticket_client test_update test_v26_speech test_walkthrough test_wx; do
             echo "== $t"
             python3 "tests/$t.py"
@@ -311,19 +365,59 @@ jobs:
 
       # Signing: the keystore comes from repository secrets when they exist. Without them the
       # build is debug-signed and named so, rather than pretending to be a release.
-      - name: Write the keystore, if there is one
-        if: env.KEYSTORE_B64 != ''
+      - name: Write this channel's keystore, if it has one
+        if: steps.keystore.outputs.signed == 'true'
+        env:
+          CHANNEL: ${{ steps.channel.outputs.channel }}
+          KS_STABLE: ${{ secrets.ANDROID_KEYSTORE_BASE64_STABLE }}
+          KS_RC: ${{ secrets.ANDROID_KEYSTORE_BASE64_RC }}
+          KS_BETA: ${{ secrets.ANDROID_KEYSTORE_BASE64_BETA }}
+          KS_DEV: ${{ secrets.ANDROID_KEYSTORE_BASE64_DEV }}
+          KS_PLAIN: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PW_STABLE: ${{ secrets.ANDROID_KEYSTORE_PASSWORD_STABLE }}
+          PW_RC: ${{ secrets.ANDROID_KEYSTORE_PASSWORD_RC }}
+          PW_BETA: ${{ secrets.ANDROID_KEYSTORE_PASSWORD_BETA }}
+          PW_DEV: ${{ secrets.ANDROID_KEYSTORE_PASSWORD_DEV }}
+          PW_PLAIN: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          AL_STABLE: ${{ secrets.ANDROID_KEY_ALIAS_STABLE }}
+          AL_RC: ${{ secrets.ANDROID_KEY_ALIAS_RC }}
+          AL_BETA: ${{ secrets.ANDROID_KEY_ALIAS_BETA }}
+          AL_DEV: ${{ secrets.ANDROID_KEY_ALIAS_DEV }}
+          AL_PLAIN: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KP_STABLE: ${{ secrets.ANDROID_KEY_PASSWORD_STABLE }}
+          KP_RC: ${{ secrets.ANDROID_KEY_PASSWORD_RC }}
+          KP_BETA: ${{ secrets.ANDROID_KEY_PASSWORD_BETA }}
+          KP_DEV: ${{ secrets.ANDROID_KEY_PASSWORD_DEV }}
+          KP_PLAIN: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
+          B64=""; PW=""; AL=""; KP=""
+          case "$CHANNEL" in
+            stable) B64="$KS_STABLE"; PW="$PW_STABLE"; AL="$AL_STABLE"; KP="$KP_STABLE" ;;
+            rc) B64="$KS_RC"; PW="$PW_RC"; AL="$AL_RC"; KP="$KP_RC" ;;
+            beta) B64="$KS_BETA"; PW="$PW_BETA"; AL="$AL_BETA"; KP="$KP_BETA" ;;
+            dev) B64="$KS_DEV"; PW="$PW_DEV"; AL="$AL_DEV"; KP="$KP_DEV" ;;
+          esac
+          if [ -z "$B64" ]; then
+            B64="$KS_PLAIN"; PW="$PW_PLAIN"; AL="$AL_PLAIN"; KP="$KP_PLAIN"
+          fi
+          printf '%s' "$B64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
           echo "NVDA_KEYSTORE_FILE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
-          echo "NVDA_KEYSTORE_PASSWORD=${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" >> "$GITHUB_ENV"
-          echo "NVDA_KEY_ALIAS=${{ secrets.ANDROID_KEY_ALIAS }}" >> "$GITHUB_ENV"
-          echo "NVDA_KEY_PASSWORD=${{ secrets.ANDROID_KEY_PASSWORD }}" >> "$GITHUB_ENV"
+          echo "NVDA_KEYSTORE_PASSWORD=$PW" >> "$GITHUB_ENV"
+          echo "NVDA_KEY_ALIAS=$AL" >> "$GITHUB_ENV"
+          echo "NVDA_KEY_PASSWORD=$KP" >> "$GITHUB_ENV"
           echo "signed=true" >> "$GITHUB_ENV"
 
       - name: Build a signed release
         if: env.signed == 'true'
         run: ./gradlew --no-daemon assembleRelease -PrequireEspeak -PrequireBraille ${{ steps.ingest.outputs.flags }}
+
+      # The emulator job drives the About and update screens through DebugTrampoline, which exists
+      # only in a debug build. A signed run used to build the release variant alone, which left the
+      # emulator job with nothing it could drive; so a signed run builds both, and the release APK
+      # is the only one published.
+      - name: Build the debug variant as well, for the emulator
+        if: env.signed == 'true'
+        run: ./gradlew --no-daemon assembleDebug -PrequireEspeak -PrequireBraille ${{ steps.ingest.outputs.flags }}
 
       - name: Build a debug-signed APK (no keystore in this repository)
         if: env.signed != 'true'
@@ -342,6 +436,11 @@ jobs:
           ./gradlew --no-daemon processSidebysideReleaseMainManifest \
             || ./gradlew --no-daemon processReleaseMainManifest \
             || ./gradlew --no-daemon assembleRelease -PrequireEspeak -PrequireBraille ${{ steps.ingest.outputs.flags }}
+          # A debug-signed build needs its own merge as well. With a keystore in the repository the
+          # build above was release-only, and asking for the debug merge here is what keeps the
+          # debug-side rule in view; if this AGP names the task differently the check says so
+          # rather than the build failing over a variant it did not build.
+          ./gradlew --no-daemon processSidebysideDebugMainManifest || true
           sh tools/check-manifests.sh
 
       - name: Collect the APKs
@@ -354,11 +453,15 @@ jobs:
             # leading app- so the name reads nvidiator-<flavour>-<abi>-<type>. The flavour is in
             # the name on purpose: this port installs beside the original author's build.
             base=${base#app-}
-            if [ "$signed" = "true" ]; then
-              cp "$apk" "out/nvidiator-${base}.apk"
-            else
-              cp "$apk" "out/nvidiator-${base}-DEBUG-SIGNED-not-a-release.apk"
-            fi
+            # The variant Gradle built is in its own file name, and that is what decides the
+            # published name. A run with a keystore builds both variants, so naming by the keystore
+            # rather than by the variant would hand a debug APK a release APK's name.
+            case "$base" in
+              *-debug|*-debug-*)
+                cp "$apk" "out/nvidiator-${base}-DEBUG-SIGNED-not-a-release.apk" ;;
+              *)
+                cp "$apk" "out/nvidiator-${base}.apk" ;;
+            esac
           done
           count=$(ls out/*.apk 2>/dev/null | wc -l)
           [ "$count" -gt 0 ] || { echo "::error::the build produced no APK"; exit 1; }
@@ -388,6 +491,35 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The channel decides four things here: the announcement's wording, the pre-release flag, which
+      # update path the patches go to, and which releases the version is compared with. It comes from
+      # the version, so it cannot be chosen by hand at publish time and cannot disagree with what the
+      # app reads.
+      #
+      # The pre-release flag follows the channel the version names, so the release page and the app
+      # agree about what the build is. A dispatch can override it for a one-off release: a build on
+      # the stable version line can be published as a pre-release, and then only installs that follow
+      # pre-releases are offered it. A pre-release must never become the latest release, whatever the
+      # repository's default is. Worked out here, once, because two steps need it: the version gate
+      # below compares this build with the releases on the channel it will really join, and the
+      # release itself is created with this flag.
+      - name: Work out which channel this release is on, and whether it is a pre-release
+        id: channel
+        env:
+          INPUT_PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          VERSION=$(grep -oP 'versionName\s*=\s*"\K[^"]+' build.gradle)
+          CHANNEL=$(python3 tools/check_version.py --version "$VERSION")
+          if [ "$CHANNEL" = "stable" ]; then DERIVED=false; else DERIVED=true; fi
+          case "$INPUT_PRERELEASE" in
+            true) PRERELEASE=true ;;
+            false) PRERELEASE=false ;;
+            *) PRERELEASE=$DERIVED ;;
+          esac
+          echo "channel=$CHANNEL" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$PRERELEASE" >> "$GITHUB_OUTPUT"
+          echo "Channel $CHANNEL, pre-release flag $PRERELEASE (derived $DERIVED, asked '$INPUT_PRERELEASE')"
+
       - uses: actions/download-artifact@v4
         with:
           name: nvidiator-apks-sidebyside
@@ -408,20 +540,84 @@ jobs:
       # case this release is, in the run record, rather than letting it pass quietly.
       - name: Say plainly when the build being published is debug-signed
         if: inputs.allow_debug_signed
+        env:
+          SIGNED: ${{ needs.build.outputs.signed }}
         run: |
-          if ls apks/*DEBUG-SIGNED* >/dev/null 2>&1; then
-            echo "::warning::Publishing a debug-signed APK because allow_debug_signed was ticked. Installers must uninstall this build before a signed build can replace it."
+          if [ "$SIGNED" = "true" ]; then
+            echo "allow_debug_signed was ticked, but this channel has a keystore, so its APKs are release-signed; nothing to warn about."
           else
-            echo "allow_debug_signed was ticked, but these APKs are release-signed; nothing to warn about."
+            echo "::warning::Publishing a debug-signed APK because allow_debug_signed was ticked. Installers must uninstall this build before a signed build can replace it."
           fi
 
+      # This used to look for a file named DEBUG-SIGNED in the artifact, and that was wrong the
+      # moment a signed run started building the debug variant too, for the emulator: the collect
+      # step names the debug variant DEBUG-SIGNED, so every signed run looked debug-signed to this
+      # gate, and the first one to reach it was refused. The build job already records whether this
+      # channel has a keystore, which is the fact the name was standing in for, so the gate reads
+      # that instead. Which APKs are actually published is still decided by their signatures, below.
       - name: Refuse to publish a debug-signed build unless it was allowed
         if: inputs.allow_debug_signed != true
+        env:
+          SIGNED: ${{ needs.build.outputs.signed }}
         run: |
-          if ls apks/*DEBUG-SIGNED* >/dev/null 2>&1; then
-            echo "::error::These APKs are debug-signed, because no ANDROID_KEYSTORE_BASE64 secret is set. Add the keystore secrets before publishing, or dispatch again with allow_debug_signed ticked if you accept that installers must uninstall before moving to a signed build."
+          if [ "$SIGNED" != "true" ]; then
+            echo "::error::This build was made without a keystore for its channel, so its APKs are debug-signed. Add the keystore secrets before publishing, or dispatch again with allow_debug_signed ticked if you accept that installers must uninstall before moving to a signed build."
             exit 1
           fi
+          echo "This channel has a keystore, so its APKs are release-signed; the check below keeps only the ones it signed."
+
+      # The gate above now reads the build job's keystore fact, which is still one step away from
+      # the artifact. This one reads the signature out of each APK and keeps only the ones this
+      # channel's own keystore signed, so what reaches the release is decided by the artifact and
+      # not by the order of the steps.
+      - name: Keep only the APKs this channel's key signed
+        env:
+          CHANNEL: ${{ steps.channel.outputs.channel }}
+          KS_STABLE: ${{ secrets.ANDROID_KEYSTORE_BASE64_STABLE }}
+          KS_RC: ${{ secrets.ANDROID_KEYSTORE_BASE64_RC }}
+          KS_BETA: ${{ secrets.ANDROID_KEYSTORE_BASE64_BETA }}
+          KS_DEV: ${{ secrets.ANDROID_KEYSTORE_BASE64_DEV }}
+          PW_STABLE: ${{ secrets.ANDROID_KEYSTORE_PASSWORD_STABLE }}
+          PW_RC: ${{ secrets.ANDROID_KEYSTORE_PASSWORD_RC }}
+          PW_BETA: ${{ secrets.ANDROID_KEYSTORE_PASSWORD_BETA }}
+          PW_DEV: ${{ secrets.ANDROID_KEYSTORE_PASSWORD_DEV }}
+          AL_STABLE: ${{ secrets.ANDROID_KEY_ALIAS_STABLE }}
+          AL_RC: ${{ secrets.ANDROID_KEY_ALIAS_RC }}
+          AL_BETA: ${{ secrets.ANDROID_KEY_ALIAS_BETA }}
+          AL_DEV: ${{ secrets.ANDROID_KEY_ALIAS_DEV }}
+        run: |
+          set -e
+          case "$CHANNEL" in
+            stable) KS=$KS_STABLE; PW=$PW_STABLE; AL=$AL_STABLE ;;
+            rc) KS=$KS_RC; PW=$PW_RC; AL=$AL_RC ;;
+            beta) KS=$KS_BETA; PW=$PW_BETA; AL=$AL_BETA ;;
+            dev) KS=$KS_DEV; PW=$PW_DEV; AL=$AL_DEV ;;
+            *) echo "::error::unknown channel $CHANNEL"; exit 1 ;;
+          esac
+          if [ -z "$KS" ]; then
+            echo "::error::no keystore secret for the $CHANNEL channel, so nothing can be proved about what signed these APKs"
+            exit 1
+          fi
+          echo "$KS" | base64 -d > "$RUNNER_TEMP/channel.jks"
+          WANT=$(keytool -list -v -keystore "$RUNNER_TEMP/channel.jks" -storepass "$PW" -alias "$AL"             | grep -m1 'SHA256:' | sed 's/.*SHA256: //')
+          echo "The $CHANNEL channel's key is $WANT"
+          mkdir -p signed
+          for apk in apks/*.apk; do
+            GOT=$(python3 tools/apk_certificate.py "$apk" | head -1)
+            if [ "$GOT" = "$WANT" ]; then
+              cp "$apk" signed/
+              echo "$(basename "$apk") carries the $CHANNEL key"
+            else
+              echo "::warning::$(basename "$apk") is signed by $GOT, not by the $CHANNEL key, so it is not published"
+            fi
+          done
+          rm -f "$RUNNER_TEMP/channel.jks"
+          COUNT=$(ls signed/*.apk 2>/dev/null | wc -l)
+          if [ "$COUNT" -eq 0 ]; then
+            echo "::error::none of these APKs is signed by the $CHANNEL key, so there is nothing to publish"
+            exit 1
+          fi
+          echo "Publishing $COUNT APK(s) that carry the $CHANNEL key."
 
       # A release that is not in the changelog is the mistake AGENTS.md warns about, so the tag
       # is checked against CHANGELOG.md here, before anything is created. The same command also
@@ -434,11 +630,30 @@ jobs:
           TAG=${INPUT_TAG:-v${VERSION}}
           python3 tools/changelog.py --check --tag "$TAG"
 
+      # A version that sorts older than one already on its channel is not a release, it is a mistake
+      # with a green tick: the update check only offers a build newer than the one installed, so such
+      # a release publishes cleanly, reads fine on the release page, and reaches nobody. That nearly
+      # happened - a candidate on the 0.2.1 line was numbered 0.2.1-rc.1+build.11, which semver puts
+      # below the 0.2.1+build.10 already on the rc channel - so it is checked here, with the app's own
+      # comparator, against the newest release on the channel this build will join. A draft is not
+      # counted, and neither is a release on another channel. See docs/update-channels.md.
+      - name: Refuse a version older than the newest release on its channel
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.release_tag }}
+          PRERELEASE: ${{ steps.channel.outputs.prerelease }}
+        run: |
+          VERSION=$(grep -oP 'versionName\s*=\s*"\K[^"]+' build.gradle)
+          TAG=${INPUT_TAG:-v${VERSION}}
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 200 \
+            --json tagName,isDraft,isPrerelease > "$RUNNER_TEMP/releases.json"
+          python3 tools/check_publish_version.py --version "$VERSION" --tag "$TAG" \
+            --prerelease "$PRERELEASE" --releases "$RUNNER_TEMP/releases.json"
+
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
           INPUT_TAG: ${{ inputs.release_tag }}
-          INPUT_PRERELEASE: ${{ inputs.prerelease }}
         run: |
           VERSION=$(grep -oP 'versionName\s*=\s*"\K[^"]+' build.gradle)
           # The label is what a person reads, and it is what the walkthrough has to name: a patch
@@ -451,30 +666,39 @@ jobs:
           TAG=${INPUT_TAG:-v${VERSION}}
           CHANNEL=$(python3 tools/check_version.py --version "$VERSION" --tag "$TAG" \
                     --label "$LABEL" --walkthrough docs/getting-started.md)
+          # The title drops the tag's "v" and says pre-release, so it reads
+          # "Nvidiator 0.2.1 pre-release" for the tag v0.2.1.
+          TITLE_VERSION=${TAG#v}
+          # The channel and the flag were worked out once, at the top of the job, and this step uses
+          # them rather than working them out a second time: a release whose flag is derived one way
+          # here and another way there is exactly the disagreement the gate above prevents.
+          test "$CHANNEL" = "${{ steps.channel.outputs.channel }}" || {
+            echo "::error::The channel of the tag ($CHANNEL) and of the version (${{ steps.channel.outputs.channel }}) disagree."
+            exit 1
+          }
+          PRERELEASE="${{ steps.channel.outputs.prerelease }}"
+          echo "Channel $CHANNEL, pre-release flag $PRERELEASE"
+          # The flag and the version's channel marker have to agree, or the app would follow the
+          # version while the announcement and the update path followed the flag. A dispatch can
+          # override the flag, so this is checked here rather than assumed from the derivation.
+          python3 tools/check_version.py --version "$VERSION" --prerelease "$PRERELEASE" >/dev/null
           # Notes are written by hand, in the repository, per tag: a release that says what it
           # contains cannot be generated from commit subjects. The fallback is deliberately plain
           # rather than pretending to be a description.
           NOTES_FILE="docs/release-notes/${TAG}.md"
-          if [ -f "$NOTES_FILE" ]; then
-            NOTES_ARGS=(--notes-file "$NOTES_FILE")
-          else
-            NOTES_ARGS=(--notes "Pre-release build from $GITHUB_SHA on $GITHUB_REF_NAME, not a stable release. eSpeak NG is GPL v3 or later and is built into this APK, so this build is distributed under GPL v3 or later; see LICENSING.md.")
+          if [ ! -f "$NOTES_FILE" ]; then
+            printf 'Pre-release build from %s on %s, not a stable release. eSpeak NG is GPL v3 or later and is built into this APK, so this build is distributed under GPL v3 or later; see LICENSING.md.\n' \
+              "$GITHUB_SHA" "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
+            NOTES_FILE="$RUNNER_TEMP/notes.md"
           fi
-          # The title drops the tag's "v" and says pre-release, so it reads
-          # "Nvidiator 0.2.1 pre-release" for the tag v0.2.1.
-          TITLE_VERSION=${TAG#v}
-          # The GitHub pre-release flag follows the channel the tag names, so the release page
-          # and the app agree about what the build is. A dispatch can override it for a one-off
-          # release: a build on the stable version line can be published as a pre-release, and
-          # then only installs that follow pre-releases are offered it. A pre-release must never
-          # become the latest release, whatever the repository's default is.
-          if [ "$CHANNEL" = "stable" ]; then DERIVED=false; else DERIVED=true; fi
-          case "$INPUT_PRERELEASE" in
-            true) PRERELEASE=true ;;
-            false) PRERELEASE=false ;;
-            *) PRERELEASE=$DERIVED ;;
-          esac
-          echo "Channel $CHANNEL, pre-release flag $PRERELEASE (derived $DERIVED, asked '$INPUT_PRERELEASE')"
+          # The body is the notes, then the announcement the tracker bot posts, between its markers.
+          # The wording lives in docs/release-announcement-template.md in this repository, so the bot
+          # stays repo-agnostic; tools/announcement.py fills it from the channel and the notes.
+          BODY="$RUNNER_TEMP/release-body.md"
+          python3 tools/announcement.py --tag "$TAG" --notes "$NOTES_FILE" \
+            --url "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}" \
+            --prerelease "$PRERELEASE" --out "$BODY"
+          NOTES_ARGS=(--notes-file "$BODY")
           if [ "$PRERELEASE" = "true" ]; then
             FLAGS=(--prerelease --latest=false)
             TITLE="Nvidiator ${TITLE_VERSION} pre-release"
@@ -482,13 +706,43 @@ jobs:
             FLAGS=()
             TITLE="Nvidiator ${TITLE_VERSION}"
           fi
-          gh release create "$TAG" apks/*.apk \
+          gh release create "$TAG" signed/*.apk \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "$TITLE" \
             "${FLAGS[@]}" \
             "${NOTES_ARGS[@]}"
           echo "Published $TAG from $GITHUB_SHA on the $CHANNEL channel" >> "$GITHUB_STEP_SUMMARY"
+
+      # A patch for the next update, a few MB instead of the whole APK. It runs after the release
+      # exists, and it cannot fail the release: continue-on-error shows a red step without turning
+      # the job red, because a missing patch only means the app downloads the whole APK, which is
+      # what it did before patches existed. See docs/patch-updates.md.
+      - name: Build and publish update patches
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NVDA_PATCH_TOKEN: ${{ secrets.NVDA_PATCH_TOKEN }}
+        run: |
+          if [ -z "$NVDA_PATCH_TOKEN" ]; then
+            echo "::notice::No NVDA_PATCH_TOKEN secret, so no update patch is published for this release. The app falls back to the full APK download."
+            exit 0
+          fi
+          # The pre-release flag is a gate, not a label: a build on the stable version line that is
+          # published as a pre-release must not appear where stable installs look, or it reaches
+          # them without his word. It goes up as a release with its APK downloadable, and it becomes
+          # visible to stable installs when he promotes it. Written here rather than in the app so
+          # this release carries no untested behaviour change; the app-side rule is the next one.
+          if [ "${{ steps.channel.outputs.prerelease }}" = "true" ] \
+              && [ "${{ steps.channel.outputs.channel }}" = "stable" ]; then
+            echo "::notice::This build is on the stable version line and published as a pre-release, so no manifest or patch goes to the stable channel: stable installs are offered nothing until he promotes it."
+            exit 0
+          fi
+          python3 tools/publish_patches.py --repo "$GITHUB_REPOSITORY" \
+            --gh-token "$GH_TOKEN" --patch-token "$NVDA_PATCH_TOKEN" \
+            --channel "${{ steps.channel.outputs.channel }}" \
+            --workdir "$RUNNER_TEMP/patches" \
+            --upload https://ttbot.cinovasoft.com/nvidiator-updates
 
   # Installs the built APK on an Android emulator and files a real report through the app, so
   # "it installs" and "a report reaches the tracker" are things this workflow proves rather than
@@ -533,4 +787,27 @@ jobs:
           # The install check runs first because it is what installs the app; the update check
           # starts a screen of the installed app and cannot run before that. Both run, and one
           # failing does not hide the other's result.
-          script: sh tools/emulator-install-check.sh; REPORT=$?; sh tools/emulator-update-check.sh; UPDATE=$?; [ "$UPDATE" = "0" ] && [ "$REPORT" = "0" ]
+          # The settings and launch checks come next because neither needs the network or a core:
+          # they stop the app, put it in the state the finding is about, and read the saved
+          # preference from outside it. Running them before the update check also means the app
+          # they find is the one install left behind, not one that has since downloaded 120 MB.
+          # The About check runs before the update check on purpose: the update check pulls a 120 MB
+          # APK through the emulator, and after that the machine is loaded enough that the app's
+          # Python core can take a minute or more to come up, which is a poor moment to photograph a
+          # screen that reports on the core. Both are best effort about the core now: the app itself
+          # waits for it and says so when it cannot, which is the right place for that patience.
+          script: sh tools/emulator-install-check.sh; REPORT=$?; sh tools/emulator-editor-check.sh; EDITOR=$?; sh tools/emulator-settings-check.sh; SETTINGS=$?; sh tools/emulator-addon-check.sh; ADDON=$?; sh tools/emulator-launch-check.sh; LAUNCH=$?; sh tools/emulator-about-check.sh; ABOUT=$?; sh tools/emulator-update-check.sh; UPDATE=$?; sh tools/emulator-crash-check.sh; CRASH=$?; [ "$ABOUT" = "0" ] && [ "$UPDATE" = "0" ] && [ "$REPORT" = "0" ] && [ "$EDITOR" = "0" ] && [ "$SETTINGS" = "0" ] && [ "$ADDON" = "0" ] && [ "$LAUNCH" = "0" ] && [ "$CRASH" = "0" ]
+
+      # The picture is the point of the About check: a screenshot answers "is this the screen a
+      # person gets, in this order", which no assertion in a headless test can. Uploaded on every
+      # run, and even when a check before it failed, because the picture is evidence either way.
+      - name: Keep the About screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: about-screen
+          path: |
+            about-1-top.png
+            about-2-links.png
+            about-order.txt
+          if-no-files-found: warn

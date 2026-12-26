@@ -50,6 +50,16 @@ check("the store uses its two strings",
 check("and the English label is gone from it", "Add-ons inside the app" in store, False)
 check("nor is there a bare Help button left", 'Ui.button(this, list, "Help"' in store, False)
 
+# The online store's external download button: its label, the description beside it and the sentence
+# it speaks were English written into the Java, on a screen whose other words are all strings.
+online = read("OnlineAddonsActivity.java")
+check("the store's download-site button is a string", 'name="online_download_site"' in strings, True)
+check("and the sentence it speaks is one too", 'name="online_opening_site"' in strings, True)
+check("the online store uses both",
+      "R.string.online_download_site" in online and "R.string.online_opening_site" in online, True)
+check("and the English label is gone from it", "Download from official site" in online, False)
+check("nor is the sentence left in the code", "Opening official download page for " in online, False)
+
 service = read("NvidiatorService.java")
 check("the slider's percentage comes from the strings file",
       "R.string.slider_percent_fmt, pct" in service, True)
@@ -80,6 +90,31 @@ check("About names this repository as the source",
 check("and not the old upstream address", "m83384682-coder" in strings, False)
 check("the changelog waits for an update, not a first install",
       "if (previous.isEmpty() || previous.equals(current)) return;" in main, True)
+
+# --- a check box says its state once -------------------------------------------------------------
+# Every toggle on the Settings screen used to put its state into its own description as well
+# ("Play sounds, checked"), and the check box's state is what speaks it: the reader said "Play
+# sounds, checked, check box, checked", and TalkBack reads the description and then the state in the
+# same order. The description is the label alone; the state comes from the widget.
+check("the settings check box describes its label, not its state",
+      "cb.setContentDescription(label);" in settings, True)
+
+# The rule reads every file that writes a content description, not one screen. It used to read only
+# SettingsActivity, which is why it stayed green while the screen the person actually hit - an
+# add-on's settings dialog - went on saying every state twice.
+import re
+state_words = ('", checked"', '", not checked"', '", selected"', '", unselected"')
+offenders = []
+for name in sorted(os.listdir(JAVA)):
+	if not name.endswith(".java"):
+		continue
+	text = read(name)
+	for call in re.finditer(r"setContentDescription\((?:[^;]|\)\s*;)*?\);", text):
+		for word in state_words:
+			if word in call.group(0):
+				offenders.append(name + ": " + word)
+				break
+check("no screen writes a widget's state into its description", offenders, [])
 
 print("%d failed" % fails)
 sys.exit(1 if fails else 0)

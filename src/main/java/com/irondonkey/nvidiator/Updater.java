@@ -15,8 +15,10 @@ final class Updater {
     static final String DISMISSED = "updateDismissed";
     /** When the launch check last ran, in wall-clock milliseconds. */
     static final String LAST_CHECK = "updateLastCheck";
+    /** When the launch check last tried, whatever came of it: this is what the retry waits on. */
+    static final String LAST_TRY = "updateLastTry";
     /** A launch check runs at most this often; a manual check always runs. */
-    static final long LAUNCH_INTERVAL_MS = 6L * 60 * 60 * 1000;
+    static final long LAUNCH_INTERVAL_MS = LaunchGate.CHECK_INTERVAL_MS;
 
     private Updater() {}
 
@@ -30,19 +32,82 @@ final class Updater {
         return check(c, BuildConfig.RELEASES_API);
     }
 
-    /** Blocks: call on a worker thread. Always returns an object, with "error" when it failed. */
+    /** How long a check waits for the Python core before saying it could not check yet. */
+    static final long CORE_WAIT_MS = 20000;
+
+    /**
+     * Blocks: call on a worker thread. Always returns an object, and always with a "state" from
+     * {@link UpdateAnswer}, so a caller can never read "the client was not ready" as "you are
+     * current" - which is what an empty object used to look like.
+     */
     static JSONObject check(Context c, String feed) {
-        NvdaPy.ensure(c);
+        boolean coreReady = waitForCore(c);
+        if (!coreReady) {
+            JSONObject o = new JSONObject();
+            try {
+                o.put("state", UpdateAnswer.NOT_READY);
+                o.put("error", NvdaPy.error() == null ? "" : NvdaPy.error());
+            } catch (Exception ignored) {
+            }
+            return o;
+        }
         String answer = PyNet.call("nvidiator.updateClient", "checkJson",
                 BuildConfig.VERSION_NAME, abi(), feed);
+        if (answer == null || answer.trim().isEmpty()) {
+            return state(UpdateAnswer.UNREADABLE, "no answer");
+        }
+        JSONObject o;
         try {
-            return new JSONObject(answer == null ? "{\"error\":\"no answer\"}" : answer);
+            o = new JSONObject(answer);
         } catch (Exception e) {
-            return new JSONObject();
+            return state(UpdateAnswer.UNREADABLE, "an answer that could not be read");
+        }
+        String error = o.optString("error", "");
+        String st = UpdateAnswer.state(true, true, !error.isEmpty(), o.optBoolean("available", false));
+        try {
+            o.put("state", st);
+        } catch (Exception ignored) {
+        }
+        return o;
+    }
+
+    /** An answer object carrying only a state and a reason, for the checks that never ran. */
+    private static JSONObject state(String st, String reason) {
+        JSONObject o = new JSONObject();
+        try {
+            o.put("state", st);
+            o.put("error", reason);
+        } catch (Exception ignored) {
+        }
+        return o;
+    }
+
+    /**
+     * Waits up to {@link #CORE_WAIT_MS} for the Python core. The update client is Python, so a
+     * check asked for a second after the app starts has nothing to ask yet: without this wait the
+     * screen said "up to date" because the call returned nothing, which is the one answer it must
+     * never give without having looked.
+     */
+    static boolean waitForCore(Context c) {
+        long end = System.currentTimeMillis() + CORE_WAIT_MS;
+        while (true) {
+            if (NvdaPy.ensure(c)) return true;
+            if (System.currentTimeMillis() >= end) return NvdaPy.ready();
+            try {
+                Thread.sleep(500);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return NvdaPy.ready();
+            }
         }
     }
 
-    /** The channel this install follows, worked out from its own version: nothing to choose. */
+    /**
+     * The channel this install follows, worked out from its own version: nothing to choose, and no
+     * setting that could disagree. A version with no prerelease part is stable; -dev.N, -beta.N and
+     * -rc.N are the other three. Each channel has its own signing key and its own update path, so
+     * this is the only thing that decides which releases and which patches this install can see.
+     */
     static String channel() {
         String v = BuildConfig.VERSION_NAME;
         int dash = v.indexOf('-');
@@ -53,7 +118,12 @@ final class Updater {
         tag = tag.toLowerCase(java.util.Locale.ROOT);
         if ("dev".equals(tag) || "nightly".equals(tag)) return "dev";
         if ("beta".equals(tag)) return "beta";
-        return "prerelease";
+        return "rc";
+    }
+
+    /** Where the patches for this install's channel live: one path per channel on the host. */
+    static String patchesBase() {
+        return BuildConfig.PATCHES_BASE;
     }
 
     /** The channel in the words the screens and the release notes use. */
@@ -61,7 +131,7 @@ final class Updater {
         int id = R.string.update_channel_stable;
         if ("dev".equals(channel)) id = R.string.update_channel_dev;
         else if ("beta".equals(channel)) id = R.string.update_channel_beta;
-        else if ("prerelease".equals(channel)) id = R.string.update_channel_prerelease;
+        else if ("rc".equals(channel)) id = R.string.update_channel_rc;
         return c.getString(id);
     }
 

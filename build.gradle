@@ -27,14 +27,14 @@ android {
         applicationId = "com.irondonkey.nvidiator"
         minSdk = 24
         targetSdk = 36
-        versionCode = 85
+        versionCode = 86
         // The number a user reads is R.string.app_version_label ("0.2.1 build 2 pre-release");
         // versionName cannot carry a space. Change the two together: the workflow checks that
         // the label still starts with this number.
         // "+build.2" is semver build metadata: it identifies the build without changing version
         // precedence, so 0.2.1+build.2 still orders as 0.2.1. The number the check compares is
         // everything before the first "+" or "-".
-        versionName = "0.2.1+build.10"
+        versionName = "0.2.2-dev.1+build.1"
         ndk {
             // Python 3.11 is the last Python Chaquopy builds for 32-bit phones.
             // Python 3.13 (PEP 701 f-strings, newer bundled libraries) dropped 32-bit ABIs.
@@ -108,6 +108,11 @@ android {
         // Where the update check reads releases from: GitHub's API for this repository.
         buildConfigField "String", "RELEASES_API",
                 "\"${localProps.getProperty('releases.api', 'https://api.github.com/repos/Eagalon/nvidiator/releases?per_page=30')}\""
+        // Where the update paths live: the release step publishes a manifest per channel under it,
+        // and an install only ever reads its own channel's. A debug build can be pointed at a
+        // local copy, the same way the release feed can.
+        buildConfigField "String", "PATCHES_BASE",
+                "\"${localProps.getProperty('patches.base', 'https://ttbot.cinovasoft.com/nvidiator-updates')}\""
     }
 
     packaging {

@@ -43,7 +43,14 @@ show() {
 		| sed 's/  */ /g' || true
 }
 
-show debug "$found_debug"
+# A build with a keystore in the repository is release-only: there is no debug variant, so the
+# trampoline rule has nothing to look at here. Say that rather than failing the build over a
+# variant it did not build, and keep every release rule below unconditional.
+if [ -n "$found_debug" ]; then
+	show debug "$found_debug"
+else
+	echo "::notice::this build has no debug variant, so the debug-only trampoline rule is not checked here"
+fi
 show release "$found_release"
 
 if tr '\n' ' ' < "$found_release" | grep -q 'DebugTrampoline'; then
@@ -54,8 +61,12 @@ if tr '\n' ' ' < "$found_release" | grep -o '<activity[^>]*ReportActivity[^>]*>'
 	echo "::error::ReportActivity is exported in the release manifest"
 	exit 1
 fi
-if ! tr '\n' ' ' < "$found_debug" | grep -o '<activity[^>]*DebugTrampoline[^>]*>' | grep -q 'android:exported="true"'; then
+if [ -n "$found_debug" ] && ! tr '\n' ' ' < "$found_debug" | grep -o '<activity[^>]*DebugTrampoline[^>]*>' | grep -q 'android:exported="true"'; then
 	echo "::error::the debug trampoline is missing or not exported, so the emulator test cannot start the screen"
 	exit 1
 fi
-echo "Release has no startable report activity; debug has the trampoline."
+if [ -n "$found_debug" ]; then
+	echo "Release has no startable report activity; debug has the trampoline."
+else
+	echo "Release has no startable report activity."
+fi

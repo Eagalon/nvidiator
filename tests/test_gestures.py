@@ -149,5 +149,17 @@ check("the spell command has no key of its own", '"spell"' in key_method, False)
 check("and the quick reference no longer says it does",
 	"Nvidiator+L twice: spell" in strings_xml, False)
 
+# 7. Every command is described from strings.xml, so Input help and Input gestures can be
+# translated with the rest. Three commands were described by English written into the Java: the
+# Actions menu, and the two system bars.
+puts = len(re.findall(r'commands\.put\("', service_java))
+from_strings = len(re.findall(
+	'commands\\.put\\("[^"]+", new Cmd\\(getString\\(R\\.string\\.\\w+\\),', service_java))
+check("every command's description comes from the strings file", from_strings, puts)
+for key in ("cmd_node_actions", "cmd_focus_nav_bar", "cmd_focus_status_bar"):
+	check("the words for " + key + " are in the strings file", 'name="' + key + '"' in strings_xml, True)
+check("and no command description is English written into the Java",
+	'new Cmd("Actions menu' in service_java or 'new Cmd("Focus ' in service_java, False)
+
 print("%d failed" % fails)
 sys.exit(1 if fails else 0)

@@ -41,6 +41,13 @@ java "$HERE/Compile.java" "$OUT" \
 	"$SRC/StopLogic.java" \
 	"$SRC/WebRole.java" \
 	"$SRC/ReaderSwitch.java" \
+	"$SRC/AboutLinks.java" \
+	"$SRC/UpdateAnswer.java" \
+	"$SRC/SpinnerChoice.java" \
+	"$SRC/LaunchGate.java" \
+	"$SRC/ReportAttachments.java" \
+	"$SRC/ReportEdits.java" \
+	"$SRC/ReportUploads.java" \
 	"$HERE/com/irondonkey/nvidiator/DecisionTests.java"
 
 java -cp "$OUT" com.irondonkey.nvidiator.DecisionTests

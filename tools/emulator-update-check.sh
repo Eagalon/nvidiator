@@ -27,9 +27,19 @@ echo "Installed $INSTALLED; the feed will offer $NEXT."
 
 PORT=8099
 FEED_DIR=$(mktemp -d)
-APK=$(find apks -type f -name '*x86_64*.apk' | head -1)
-[ -n "$APK" ] || APK=$(find apks -type f -name '*.apk' | head -1)
-[ -n "$APK" ] || { echo "::error::no APK to serve as the update"; exit 1; }
+# The APK served as the "update" has to be the variant the emulator installed, because the app
+# checks the signature of what it downloads: a release-signed APK offered to a debug install is
+# refused with "the APK is signed for another channel", which is the app behaving correctly and the
+# harness failing. That is exactly what happened when this line took the first of two x86_64 files
+# in the artifact, so the name is pinned, there is no fallback, and the log always says which file
+# was served. A silent fallback is how a harness reports a fact it did not measure.
+APK_COUNT=$(find apks -type f -name '*x86_64*debug*.apk' | wc -l)
+if [ "$APK_COUNT" -ne 1 ]; then
+	echo "::error::expected exactly one x86_64 debug APK in apks/ to serve as the update, found $APK_COUNT. What is there:"
+	find apks -type f -name '*.apk' | sort | sed 's/^/  /'
+	exit 1
+fi
+APK=$(find apks -type f -name '*x86_64*debug*.apk')
 cp "$APK" "$FEED_DIR/update.apk"
 SIZE=$(wc -c < "$FEED_DIR/update.apk")
 cat > "$FEED_DIR/releases" <<JSON
@@ -56,7 +66,18 @@ python3 -m http.server "$PORT" --directory "$FEED_DIR" >/tmp/feed.log 2>&1 &
 FEED_PID=$!
 trap 'kill $FEED_PID 2>/dev/null || true' EXIT
 sleep 2
-echo "Feed serving $FEED_DIR on port $PORT, update APK is $SIZE bytes."
+echo "Feed serving $FEED_DIR on port $PORT, update APK is $SIZE bytes, copied from $APK."
+
+# Closed, then running with its Python core up: the check before this one leaves a screen open that
+# swallows the next intent, and a cold app has not started Python, which both of the screens below
+# depend on. tools/emulator-warm-up.sh explains both failures.
+#
+# Not --best-effort here, unlike the About check: the update client is Python, so without the core
+# this check cannot look at anything. Carrying on without one does not make the check cheaper, it
+# makes it fail later and about the wrong thing - which is what happened on 51747961575, where the
+# run reported "the app did not offer the newer build from the feed" three minutes after the core
+# had in fact never started.
+sh tools/emulator-warm-up.sh
 
 adb logcat -c
 # Through the debug trampoline: UpdateActivity is unexported on purpose.

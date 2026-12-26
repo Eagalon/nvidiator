@@ -254,6 +254,43 @@ the gate. Not verified on a phone: that the About screen shows the label as writ
 itself is the whole of.
 **Size:** S.
 
+### 0.18 Updates by patch, not a full download
+He asked whether an update could download only what changed, because 120 MB per update is a lot of
+data for people on limited plans. Measured first, on the real pair: build 9 to build 9 patch 2 has 300
+of 308 zip entries identical, 80 MB of the 120 MB untouched, and a patch of 12.2 MB, a tenth of the
+APK. The release step builds one patch per ABI and publishes it with a manifest; the app picks the
+patch whose base is the build installed, applies it to its own APK, and installs the result only after
+the length, the patch's sha256, the manifest's sha256 and the signing certificate all agree. Anything
+else is the full download.
+**Done when:** a phone on the previous build updates from a patch of about a tenth of the APK, and any
+doubt at all - no patch, another base, a damaged patch, a different signature - ends in the full
+download and never in an install.
+**Status:** done on `dev`. `tests/test_patch.py` builds a patch, applies it, and proves the refusals: a
+patch for another base, a damaged patch, a truncated patch, a rebuilt file that does not match the
+manifest, and the app answering "fall back" rather than raising for each. Measured on the real APKs:
+12,184,737 bytes for the arm64 pair, built in 6.4 s, applied in 0.3 s to a file whose sha256 is the
+published APK's. Not verified on a phone: the apply and the installer hand-off need a device, and the
+first patch cannot be used until releases share a signing key, because today every build is debug-
+signed with a fresh key and an update has to uninstall first.
+**Size:** M.
+
+### 0.19 An About screen that says where the app lives
+He asked for an About section with the information about the app, a button to the GitHub releases
+page, a button to join the Telegram channel, and the other useful things beside them. The screen
+already existed - version, attribution, the update channel, the update check, and the licence and
+what's new behind the NVDA menu - but it named the source as a URL inside a paragraph and gave no way
+to reach the releases or the channel at all, which for a person using a screen reader means retyping
+an address they cannot check by looking at it.
+**Done when:** the About screen has a named button for the releases page, the Telegram channel and the
+source; every address is https on a host the app means; opening one says where it is going before the
+app is left; an address that opens nothing is read out and can be copied; and the screen states what
+the channel's signing key costs.
+**Status:** done on `dev`. `tests/test_about.py` pins the three addresses and the shape of the
+screen; `tests/java` covers the host rule, including plain http, a lookalike host, and an address that
+hides another site after an `@`. Not verified on a phone: that a tap opens the browser, that the
+address is spoken first, and that the copy fallback appears when nothing answers.
+**Size:** S.
+
 ## Phase 1: make the tests a test suite
 
 Phase 0 makes the suite honest. This phase makes it capable, because speech correctness and reliability both need machinery that does not exist: a way to capture what the app says, a way to drive the Java half, and a way to run the whole thing in CI.
@@ -353,6 +390,7 @@ The rules that make an announcement sound like NVDA rather than like a list: nam
 **Size:** L.
 
 **A slider's value through the add-on API, 24 December 2026.** `androidApi._nodeToProps` reads a node for `api.getFocusObject()` and the Python console, and it put a range in under the key `value` while `androidRoles._rangeValue` reads `cur`. The number was therefore dropped and a slider came back as "Volume slider" with no value; a state description ("40 percent") was not read at all. Both now go in under the keys the speech reads, so the object an add-on sees says what the reader says.
+**A check box's state, 25 December 2026.** Every toggle on the Settings screen put its state into its own description as well as leaving it on the check box ("Play sounds, checked"), so the state was spoken twice: the reader said "Play sounds, checked, check box, checked", and TalkBack reads the description and then the state in the same order. The description is the label alone now and the state comes from the widget, which is what speaks it. `tests/test_own_strings.py` holds the rule. The same description is still written in `WxFormActivity`'s check box, in the add-on settings forms, and is left alone here because issue #9 is being worked on in that screen. What a device says is unverified: that needs a phone and an ear.
 **Table coordinates, 24 December 2026.** A list reports "2 of 7" and a table reports "row 2 column 3", and `Nodes.toJson` sent a position only when the collection had one row or one column, which is a list. A real table therefore sent nothing and a cell was announced with no idea where it was. The rule now lives in `CellPosition`, so a cell in a table carries `rowNumber` and `columnNumber`, and `propertiesForNode` hands them to NVDA's own "row %s" and "column %s". Lists are unchanged. The JVM test covers the rule and a Python test covers the words; what a phone announces needs a device.
 **A form field in single-letter navigation, 24 December 2026.** Pressing F with nothing to find said "no next unknown": the message names the kind it looked for by NVDA's role, and a form field is not one of NVDA's roles, so it fell through to the role name for UNKNOWN. A form field now has words of its own, in `strings.xml` with the rest of the app's own strings, so the message reads "no next form field".
 
@@ -508,6 +546,8 @@ Three labels, used consistently in the dialog, the add-on list and the store: `v
 **Done when:** both failing assertions pass, and the add-on list shows "uses N Windows features that do nothing here" for an add-on that does.
 **Size:** M.
 
+**The standard library the checker judges against, 25 December 2026.** `addonAnalysis` decides what the store may claim about an add-on by testing each import against a frozen list of the phone's standard library, and that list was built from Python 3.11 while `build.gradle` targets 3.13. Every module CPython has removed since was therefore counted as present - `imp`, `distutils`, `asynchat`, `asyncore`, `smtpd`, and the 19 PEP 594 modules (`aifc`, `cgi`, `uu`, `xdrlib`, `telnetlib`, `nntplib` and the rest) - so an add-on importing one was offered as "Works on Android" and then failed to load on the phone. The list is Python 3.13.18's own `sys.stdlib_module_names` now, generated from a real interpreter rather than edited by hand. `tests/test_analysis.py` checks that each removed module is refused and that `json`, `sqlite3`, `re`, `tkinter` and the app's own `audioop` are still offered, and it is in the CI list; it had a stale check that called a synthesizer add-on partial, which the checker stopped doing when synthesizers began to run, and that is corrected in the same commit. Two things it does not model: Chaquopy may prune modules CPython has (`tkinter` and `curses` are the likely ones), which needs the phone's own interpreter to enumerate, and the generated `addonSupport.py` table was built on 23 November with the old list, so it keeps its old verdicts until `tools/build_addon_support.py` runs again on a machine that can reach the store.
+
 ### 4.6 Fuzz the unpacker and the analyser
 `installBundle` has a correct zip-slip guard (realpath containment). Prove it: hostile archives with `../`, absolute paths, symlinks, duplicate entries, a zip bomb, a 100 MB manifest, and a truncated file. Then the same for `addonAnalysis`.
 
@@ -543,6 +583,8 @@ Before the service is enabled there is no screen reader. `MainActivity` must spe
 
 **Done when:** Espresso `AccessibilityChecks` runs on every activity in CI with no "no label", "small touch target" or "missing state" errors.
 **Size:** L.
+
+**The console's history, 25 December 2026.** The Python console keeps its command history between visits, and the position in that history began at 0 for every new screen, so the first Previous (or Up) after opening the console gave the oldest command ever typed rather than the last one - and Enter would have run it. The position now starts at the end of the history. `tests/test_console.py` holds it; the screen itself needs a device to try.
 
 ### 5.3 Accessibility by construction in the form renderer
 `WxFormActivity` (1,532 lines) draws add-on dialogs as real Android widgets. Add a conformance test that walks the rendered tree and asserts every widget type maps to a labelled, focusable, stated node, and fails when a new widget type is added without a mapping. Add-ons are third-party code; their accessibility should not depend on the add-on author.
@@ -754,6 +796,8 @@ Settings labels, buttons, the recovery screen, the watchdog messages, the instal
 **Size:** L.
 
 **Four labels and the slider's speech, 24 December 2026.** Four user-facing English strings were still in the Java rather than in `strings.xml`: the usage-hints setting label, the store's "add-ons inside the app" button and its "Help" button, and the slider's percentage, which was spoken as a hardcoded "percent" beside a translated one that already existed in the same screen. The slider's "Set to" prefix and its two end-of-slider messages went with them, so that whole announcement is one string set rather than half of one. `tests/test_own_strings.py` holds the four, and is in the CI list. The rest of 9.1 is still open: the recovery screen, the watchdog messages and `Nodes.fallbackDescribe` are English-hardcoded.
+
+**Five more strings, 25 December 2026.** Five user-facing English strings were still in the Java: the descriptions of three commands (the Actions menu, and the two system bars), which Input help speaks and the Input gestures screen lists, and the online store's "Download from official site" button with the sentence it speaks, on a screen whose every other word is a string. All five are in `strings.xml` now; `tests/test_gestures.py` checks that every command's description comes from there (68 of 68), and `tests/test_own_strings.py` holds the store's two. The store's sentence still says "open it with NVDA", which is the wrong app on Android: the wording is kept as it was here so the change is only about where the words live, and the wording itself is a separate decision. The rest of 9.1 is still open: the recovery screen, the watchdog messages and `Nodes.fallbackDescribe` are English-hardcoded.
 
 ### 9.2 Reuse NVDA's translations where the string is the same
 A script that maps our keys to NVDA's existing msgids so a string that already exists in 73 languages does not get retranslated. Then a translation platform (Weblate or Crowdin, or plain `.po` in the repo with the same pipeline as NVDA's) for the genuinely new strings.

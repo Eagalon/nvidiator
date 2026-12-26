@@ -119,7 +119,10 @@ check("and it is an error line for CI", out.startswith("::error::"), True)
 # --- a page that names no build at all ---------------------------------------------------------
 
 # \s+ rather than a space: the headline may be wrapped, and a wrapped version is still a version.
-plain = temp_doc(re.sub(r"\d+\.\d+\.\d+\s+build\s+\d+(?:\s+patch\s+\d+)?", "the current build", doc))
+# The marker is part of the shape here too: a dev, beta or rc build is called "0.2.2 dev.1 build 1",
+# so a pattern that only knew "0.2.2 build 1" left the label in the page and the gate rightly passed.
+plain = temp_doc(re.sub(r"\d+\.\d+\.\d+(?:\s+[a-z]+\.\d+)?\s+build\s+\d+(?:\s+patch\s+\d+)?",
+	"the current build", doc))
 code, out = run(version, plain)
 check("a walkthrough that names no build fails", code, 1)
 check("and says so plainly", "no build at all" in out, True)
@@ -134,10 +137,14 @@ check("a version wrapped onto the next line still counts", code, 0)
 
 # --- the label is what the gate compares against -----------------------------------------------
 
-proc = subprocess.run([sys.executable, TOOL, "--version", version, "--label", "0.2.1 build 9",
+# The wrong label has to be on the same version line as the tree, because a label that names another
+# version at all is refused earlier, for a different reason. Hardcoding "0.2.1 build 9" here made
+# this test fail the day the tree moved to 0.2.2, which is a test measuring its own assumption.
+wrong_label = re.match(r"^(\d+\.\d+\.\d+)", version).group(1) + " build 9"
+proc = subprocess.run([sys.executable, TOOL, "--version", version, "--label", wrong_label,
 	"--walkthrough", DOC], capture_output=True, text=True)
 check("a label that does not match the page fails the gate", proc.returncode, 1)
-check("and the failure names the label the app announces", "not 0.2.1 build 9." in proc.stdout + proc.stderr, True)
+check("and the failure names the label the app announces", ("not %s." % wrong_label) in proc.stdout + proc.stderr, True)
 
 # --- the flag and the version have to agree on the channel --------------------------------------
 

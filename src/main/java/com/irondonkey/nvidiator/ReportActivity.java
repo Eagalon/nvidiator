@@ -70,6 +70,9 @@ public class ReportActivity extends Activity {
         attachAppLog = attachBox(col, getString(R.string.report_attach_applog));
         attachCrash = attachBox(col, getString(R.string.report_attach_crash));
         Ui.text(this, col, getString(R.string.report_attach_note));
+        // What is attached is other people's words as often as the app's - whatever the phone read
+        // aloud - so the person can see the exact text before it leaves, not a summary of it.
+        Ui.button(this, col, getString(R.string.report_preview), v -> showAttachPreview());
 
         status = Ui.text(this, col, "");
         send = Ui.button(this, col, getString(R.string.report_send), v -> sendNow());
@@ -196,12 +199,11 @@ public class ReportActivity extends Activity {
         }).start();
     }
 
-    /** What was spoken, oldest first, as the app recorded it. */
+    /** What was spoken, as a report carries it: the most recent lines, with a header saying how
+     *  many and that a line beginning with an app's name came from that app's notifications. */
     private String speechHistoryText() {
         try {
-            StringBuilder b = new StringBuilder();
-            for (String line : SpeechHistory.snapshot()) b.append(line).append('\n');
-            return b.toString();
+            return ReportAttachments.speechForUpload(SpeechHistory.snapshot());
         } catch (Throwable t) {
             return "";
         }
@@ -319,28 +321,13 @@ public class ReportActivity extends Activity {
             if (token == null || token.isEmpty()) return "attachments: no device token";
             StringBuilder bad = new StringBuilder();
             for (ReportUploads.Attachment f : files) {
-                String text = f.text();
-                // An empty file is not sent: the crash log is empty unless something crashed, and
-                // a 400 for an empty body would read like a failure of the report itself.
+                // The same text the preview showed, capped and saying what was cut. An empty file is
+                // not sent: the crash log is empty unless something crashed, and a 400 for an empty
+                // body would read like a failure of the report itself.
+                String text = uploadText(f);
                 if (text.isEmpty()) continue;
-                // The door takes 5 MB a file. A log longer than that is cut to its most recent
-                // part, because the end of a log is where the thing that went wrong is.
-                byte[] bytes;
-                try {
-                    bytes = text.getBytes("UTF-8");
-                } catch (Exception e) {
-                    continue;
-                }
-                if (bytes.length > UPLOAD_MAX) {
-                    int from = bytes.length - UPLOAD_MAX;
-                    while (from < bytes.length && (bytes[from] & 0xC0) == 0x80) from++;
-                    byte[] tail = new byte[bytes.length - from];
-                    System.arraycopy(bytes, from, tail, 0, tail.length);
-                    bytes = tail;
-                }
                 String answer = PyNet.call("nvidiator.reportClient", "uploadJson",
-                        BuildConfig.INGEST_ENDPOINT, ref, f.name,
-                        new String(bytes, java.nio.charset.StandardCharsets.UTF_8), token);
+                        BuildConfig.INGEST_ENDPOINT, ref, f.name, text, token);
                 String why = uploadError(answer);
                 if (!why.isEmpty()) bad.append(f.name).append(": ").append(why).append("; ");
             }
@@ -358,14 +345,73 @@ public class ReportActivity extends Activity {
         }
     }
 
-    /** What the tracker takes in one file. */
-    private static final int UPLOAD_MAX = 5000000;
-
     /** The ticket reference in a filed report's answer, or "" when it was not filed. */
     private static String refOf(String answer) {
         try {
             return new JSONObject(answer == null ? "{}" : answer).optString("ref", "");
         } catch (Exception e) {
+            return "";
+        }
+    }
+
+    /**
+     * Shows exactly what will be attached, as it will be sent: the same text the uploader would
+     * put in each file, and the same text the report body carries inline. A preview that summarised
+     * would be worse than none, because the person is deciding whether to send someone else's
+     * words.
+     */
+    private void showAttachPreview() {
+        final boolean speech = attachSpeech.isChecked();
+        final boolean appLog = attachAppLog.isChecked();
+        final boolean crash = attachCrash.isChecked();
+        status.setText(getString(R.string.report_preview_working));
+        new Thread(() -> {
+            StringBuilder out = new StringBuilder();
+            java.util.List<ReportUploads.Attachment> files =
+                    attachments(speech, appLog, crash);
+            for (ReportUploads.Attachment f : files) {
+                String text = uploadText(f);
+                out.append("=== ").append(f.name).append(" ===\n");
+                if (text.isEmpty()) {
+                    out.append(getString(R.string.report_preview_empty)).append('\n');
+                } else {
+                    out.append(text);
+                    if (!text.endsWith("\n")) out.append('\n');
+                }
+                out.append('\n');
+            }
+            // The body goes too, trimmed: the report is not only its files.
+            out.append("=== ").append(getString(R.string.report_preview_body)).append(" ===\n");
+            out.append(ReportAttachments.compose(body.getText().toString().trim(),
+                    speech ? speechHistoryText() : "",
+                    appLog ? appLogText() : "",
+                    crash ? crashText() : ""));
+            final String text = out.toString();
+            runOnUiThread(() -> {
+                status.setText("");
+                android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+                TextView view = new TextView(this);
+                view.setText(text);
+                view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 13);
+                view.setTextIsSelectable(true);
+                int pad = Ui.dp(this, 16);
+                view.setPadding(pad, pad, pad, pad);
+                scroll.addView(view);
+                new AlertDialog.Builder(this)
+                        .setTitle(getString(R.string.report_preview_title))
+                        .setView(scroll)
+                        .setPositiveButton(android.R.string.ok, null)
+                        .show();
+            });
+        }, "report-preview").start();
+    }
+
+    /** What one attachment will actually contain when it is uploaded: capped, and saying what was
+     *  cut when something was. "" when there is nothing to send. */
+    private static String uploadText(ReportUploads.Attachment f) {
+        try {
+            return ReportAttachments.forUpload(f.text());
+        } catch (Throwable t) {
             return "";
         }
     }

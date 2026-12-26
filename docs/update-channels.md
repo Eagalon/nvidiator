@@ -240,6 +240,29 @@ header. A bug report carries the app version, build number, Android version, dev
 the screen it was opened from. Feedback carries the person's own words and no context at all;
 `reportClient.buildPayload` drops a context for feedback rather than trusting the screen to.
 
+### The files that go with a report
+
+A report can carry three files besides its own text: the speech history, the app log and the crash
+log. All three boxes are ticked to begin with and each can be unticked. The report is filed first
+and the files follow it, one PUT each to `<host>/ttbot/attachments/<REF>/<name>`, so a file that
+fails to upload cannot lose the report: the trimmed text is already in the body.
+
+- **The speech history is other people's content.** Nvidiator reads notifications aloud, so its
+  speech history can hold a bank message or a one-time code. A report carries the most recent 200
+  lines, the box on the screen says so, and the file begins with a line saying that a line beginning
+  with an app's name was read from that app rather than typed into Nvidiator.
+- **The person can see exactly what will be sent** before sending it: "Preview what will be
+  attached" shows the same text the uploader will put in each file, not a summary of it.
+- **Nothing is trimmed without saying so.** The inline body is trimmed to the door's 8,000-character
+  limit and says how much it kept. An uploaded file is capped at 1,000,000 bytes; a log longer than
+  that is cut to its most recent part and the file's first line says what was cut and out of how
+  much. An empty log is not uploaded at all rather than sent as an empty body.
+- **The cap is measured, not assumed.** Against the deployed door, a 1,000,000-byte request reaches
+  it and answers for itself; 1,200,000 bytes comes back as a 502 from the proxy in front of it,
+  before the door sees it. The 5 MB the door documents is therefore not reachable through the proxy
+  as it stands, which is why the app stays at 1 MB and says what it left out. Measured on 26
+  December 2026 from the build machine; the bot side should measure it from its own.
+
 **The key is a public identifier, and it is treated as one.** It is in every APK, so anyone can
 extract it; its rate limits at the door are the defence, not its secrecy. A relay on the server
 would not change that: an unauthenticated relay is the same door reached by URL instead of by

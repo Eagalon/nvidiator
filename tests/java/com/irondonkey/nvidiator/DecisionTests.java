@@ -31,6 +31,45 @@ public class DecisionTests {
 				new ReportUploads.Attachment("crash.txt", "text/plain", () -> "x")));
 	}
 
+	static void reportFiles() {
+		// --- what a report sends as a file, and what it says about what it left out ------------------
+		// A speech log is other people's content: whatever the phone read aloud. The file carries
+		// the most recent lines only, says how many of how many, and says that a line beginning with
+		// an app's name came from that app.
+		java.util.List<String> lines = new java.util.ArrayList<>();
+		for (int i = 0; i < 500; i++) lines.add("Telegram: line " + i);
+		String speech = ReportAttachments.speechForUpload(lines);
+		check("the speech file keeps the last 200 lines only",
+				countLines(speech) - 4, 200);
+		check("and says how many of how many", speech.contains("last 200 of 500 lines kept"), true);
+		check("and says where a line came from", speech.contains("read from that app's notifications"),
+				true);
+		check("the newest line is the last one", speech.trim().endsWith("line 499"), true);
+		check("the oldest kept line is the 301st", speech.contains("Telegram: line 300"), true);
+		check("and the one before it is gone", speech.contains("Telegram: line 299"), false);
+		check("a short history is not called trimmed",
+				ReportAttachments.speechForUpload(java.util.Arrays.asList("a", "b"))
+						.contains("All 2 lines kept"), true);
+
+		// --- one uploaded file: inside the limit, and honest when it is not --------------------------
+		check("an empty log is not uploaded at all", ReportAttachments.forUpload("   "), "");
+		check("a small log is sent as it is", ReportAttachments.forUpload("hello"), "hello");
+		StringBuilder big = new StringBuilder();
+		while (big.length() < ReportAttachments.UPLOAD_MAX * 2) big.append("0123456789");
+		String cut = ReportAttachments.forUpload(big.toString());
+		check("a big log fits the limit", cut.getBytes(java.nio.charset.StandardCharsets.UTF_8).length
+				<= ReportAttachments.UPLOAD_MAX, true);
+		check("and says it was cut, and out of how much",
+				cut.startsWith("Nvidiator: this file was cut") && cut.contains("characters."), true);
+		check("and keeps the end, not the start", cut.trim().endsWith("0123456789"), true);
+	}
+
+	private static int countLines(String s) {
+		int n = 0;
+		for (int i = 0; i < s.length(); i++) if (s.charAt(i) == '\n') n++;
+		return n;
+	}
+
 	static void launchGate() {
 		// --- when the launch check may run, and what counts as a run -------------------------------
 		// Settled by the owner on 25 December 2026: a check that ends in error must not stamp, and
@@ -197,6 +236,7 @@ public class DecisionTests {
 		flowLogic();
 		aboutLinks();
 		launchGate();
+		reportFiles();
 		System.out.println(fails + " failed");
 		System.exit(fails == 0 ? 0 : 1);
 	}

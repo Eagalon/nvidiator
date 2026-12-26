@@ -19,6 +19,19 @@ final class ReportAttachments {
     static final int APPLOG_MAX = 2500;
     static final int SPEECH_MAX = 1500;
 
+    /** How many lines of speech history a report carries as a file. The history keeps 500; a report
+     *  sends the most recent 200, and the box on the screen says so. A speech log is other people's
+     *  content - whatever the phone happened to say aloud - so what leaves the device is bounded
+     *  and stated rather than everything the app has ever spoken. */
+    static final int SPEECH_LINES = 200;
+
+    /** The most bytes one uploaded file may be. Measured against the deployed door, not the
+     *  contract: a 1,000,000-byte request reaches it and answers for itself, while 1,200,000 comes
+     *  back as a 502 from the proxy in front of it. A file that the door would answer 413 for is one
+     *  thing; a file the proxy kills is a check box that appears to work and sends nothing, so the
+     *  app stays well under the point where it breaks and says what it cut. */
+    static final int UPLOAD_MAX = 1000000;
+
     private ReportAttachments() {
     }
 
@@ -56,6 +69,66 @@ final class ReportAttachments {
             out.append(part);
         }
         return out.toString();
+    }
+
+    /**
+     * The speech history as a report carries it as a file: a line saying what it is and where it
+     * came from, then the most recent {@link #SPEECH_LINES} lines.
+     *
+     * <p>Lines that begin with an app's name came from that app: Nvidiator reads notifications
+     * aloud as "Telegram: Sam: are you free later", so the speaker is in the line itself. The header
+     * says that, because whoever reads the report should know they are looking at another person's
+     * messages before they quote one.
+     */
+    static String speechForUpload(java.util.List<String> lines) {
+        java.util.List<String> all = lines == null ? new java.util.ArrayList<>() : lines;
+        int total = all.size();
+        int from = Math.max(0, total - SPEECH_LINES);
+        StringBuilder out = new StringBuilder();
+        out.append("Nvidiator speech history\n");
+        out.append("Lines that begin with an app's name were read from that app's notifications, ");
+        out.append("not typed into Nvidiator.\n");
+        if (from > 0) {
+            out.append("Showing the last ").append(total - from).append(" of ").append(total)
+                    .append(" lines kept.\n");
+        } else {
+            out.append("All ").append(total).append(" lines kept.\n");
+        }
+        out.append("\n");
+        for (int i = from; i < total; i++) {
+            String line = all.get(i);
+            if (line != null) out.append(line).append('\n');
+        }
+        return out.toString();
+    }
+
+    /**
+     * One uploaded file, inside {@link #UPLOAD_MAX} bytes, saying what was cut when something was.
+     *
+     * <p>Returns "" when there is nothing to send: an empty file is not uploaded, because the door
+     * answers 400 for an empty body and that would read like the report failing.
+     */
+    static String forUpload(String text) {
+        String body = text == null ? "" : text;
+        if (body.trim().isEmpty()) return "";
+        byte[] bytes;
+        try {
+            bytes = body.getBytes("UTF-8");
+        } catch (Exception e) {
+            return "";
+        }
+        if (bytes.length <= UPLOAD_MAX) return body;
+        // The header is part of the file, so it is paid for out of the same budget.
+        String note = "Nvidiator: this file was cut to fit the tracker's limit. Showing the last "
+                + "%d of " + body.length() + " characters.\n\n";
+        int reserve = note.length() + 12;
+        int room = Math.max(0, UPLOAD_MAX - reserve);
+        // Cut on a character boundary, from the end: the end of a log is where the fault is.
+        int from = bytes.length - room;
+        while (from < bytes.length && (bytes[from] & 0xC0) == 0x80) from++;
+        String tail = new String(bytes, from, bytes.length - from,
+                java.nio.charset.StandardCharsets.UTF_8);
+        return String.format(java.util.Locale.ROOT, note, tail.length()) + tail;
     }
 
     /** How much of one attachment to keep, from the end. */

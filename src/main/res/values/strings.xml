@@ -721,8 +721,13 @@
     <string name="crash_report_subject">Crash report</string>
 
     <string name="report_attach_heading">Attach to this report</string>
-    <string name="report_attach_speech">Speech history: what was spoken, and when</string>
+    <string name="report_attach_speech">Speech history: the last 200 lines of what was spoken, and when</string>
     <string name="report_attach_applog">App log: what the app was doing</string>
     <string name="report_attach_crash">Crash log: the last crash, if there was one</string>
     <string name="report_attach_note">All of it is ticked to begin with. Untick anything you would rather not send. A long log is trimmed to its most recent part, and the report says how much was kept.</string>
+    <string name="report_preview">Preview what will be attached</string>
+    <string name="report_preview_title">Exactly what will be sent</string>
+    <string name="report_preview_working">Gathering the attachments to show you.</string>
+    <string name="report_preview_empty">Nothing to send: this log is empty.</string>
+    <string name="report_preview_body">the report itself, as the ticket receives it</string>
 </resources>

@@ -133,9 +133,22 @@ public class DebugTrampoline extends Activity {
             Log.i(TAG, "TRAMPOLINE: starting the core and the add-on handler before Settings");
             new Thread(() -> {
                 boolean ok = NvdaPy.ensure(getApplicationContext());
-                int panels = Addons.start(getApplicationContext()).length();
+                // Addons.start returns the add-ons that FAILED, not the ones that loaded - reading
+                // its length as a count of started add-ons is what made "0 add-ons started" look
+                // like an empty add-on directory when it only meant nothing failed. What is
+                // actually installed is Addons.list(), so say that, and say the failures apart.
+                int failed = Addons.start(getApplicationContext()).length();
+                org.json.JSONArray installed = Addons.list();
+                StringBuilder names = new StringBuilder();
+                for (int i = 0; i < installed.length(); i++) {
+                    org.json.JSONObject a = installed.optJSONObject(i);
+                    if (a == null) continue;
+                    if (names.length() > 0) names.append(", ");
+                    names.append(a.optString("name", "?"));
+                }
                 Log.i(TAG, "TRAMPOLINE: core " + (ok ? "ready" : "did not start") + ", "
-                        + panels + " add-ons started");
+                        + installed.length() + " add-ons installed [" + names + "], "
+                        + failed + " failed to load");
                 runOnUiThread(() -> {
                     Intent i = new Intent(this, SettingsActivity.class);
                     if (getIntent().getExtras() != null) i.putExtras(getIntent().getExtras());

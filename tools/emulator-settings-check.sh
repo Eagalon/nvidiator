@@ -174,7 +174,11 @@ for n in nodes:
         break
 if sp is None:
     print("::error::no language spinner was found on the screen")
-    print("  what it held: %r" % [n.get("content-desc") for n in nodes if n.get("content-desc")][:10])
+    described = [n.get("content-desc") for n in nodes if n.get("content-desc")]
+    print("  the dump held %d nodes, %d of them described" % (len(nodes), len(described)))
+    print("  windows in it: %r" % (sorted({n.get("package") for n in nodes if n.get("package")})[:6],))
+    print("  classes: %r" % (sorted({(n.get("class") or "").split(".")[-1] for n in nodes})[:12],))
+    print("  descriptions: %r" % (described[:10],))
     sys.exit(1)
 m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", sp.get("bounds") or "")
 if not m:

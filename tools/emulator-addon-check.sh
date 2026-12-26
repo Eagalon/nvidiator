@@ -96,6 +96,23 @@ done
 if [ -z "$found" ]; then
 	echo "::error::the add-on's settings panel never appeared (no node describing '$LABEL'). Nothing was tested."
 	dump_ui /tmp/addon-panel.xml || true
+	python3 - <<'PY'
+import xml.etree.ElementTree as ET
+try:
+    root = ET.parse("/tmp/addon-panel.xml").getroot()
+except Exception as e:
+    print("  the dump could not be read: %s" % e)
+    raise SystemExit(0)
+nodes = list(root.iter("node"))
+described = [n for n in nodes if n.get("content-desc")]
+print("  the dump held %d nodes, %d of them described" % (len(nodes), len(described)))
+pkgs = sorted({n.get("package") for n in nodes if n.get("package")})
+print("  windows in it: %r" % (pkgs[:6],))
+classes = sorted({(n.get("class") or "").split(".")[-1] for n in nodes})[:12]
+print("  classes: %r" % (classes,))
+for n in described[:10]:
+    print("    %r" % (n.get("content-desc"),))
+PY
 	adb logcat -d -s NvidiatorTrampoline Settings | grep -iE "TRAMPOLINE|SETTINGS-BUILT|panel" | tail -8 | sed 's/^/  /' 
 	echo "  What the screen held instead:"
 	sed -n 's/.*content-desc="\([^"]*\)".*/  \1/p' /tmp/addon-panel.xml 2>/dev/null | grep -v '^  $' | head -20

@@ -147,7 +147,7 @@ while [ "$i" -lt 25 ]; do
 	i=$((i + 1))
 	sleep 1
 done
-answer=$(adb logcat -d -s NvidiatorTrampoline | grep -E "PANEL-INDEX|PANEL-RESULT|PANEL-ERROR" | tail -3 | tr -d '\r')
+answer=$(adb logcat -d -s NvidiatorTrampoline | grep -E "PANEL-TITLES|PANEL-INDEX|PANEL-RESULT|PANEL-ERROR" | tail -4 | tr -d '\r')
 echo "The app's own answer to opening the panel:"
 echo "$answer" | sed 's/^/  /'
 case "$answer" in

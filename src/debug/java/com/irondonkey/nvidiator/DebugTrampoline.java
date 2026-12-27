@@ -107,6 +107,12 @@ public class DebugTrampoline extends Activity {
                             break;
                         }
                     }
+                    StringBuilder titles = new StringBuilder();
+                    for (int i = 0; i < a.length(); i++) {
+                        if (i > 0) titles.append(" | ");
+                        titles.append(a.getJSONObject(i).optString("title"));
+                    }
+                    Log.i(TAG, "TRAMPOLINE: PANEL-TITLES " + titles);
                     Log.i(TAG, "TRAMPOLINE: PANEL-INDEX " + index + " for " + title);
                     if (index < 0) {
                         Log.i(TAG, "TRAMPOLINE: PANEL-RESULT no panel is registered under that title");

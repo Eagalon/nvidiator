@@ -48,6 +48,12 @@ Keep your regular screen reader installed. Test Nvidiator alongside it. Report w
 
 <!-- CHANGELOG:START - generated from CHANGELOG.md by tools/changelog.py --write; do not edit by hand -->
 
+### 0.2.2 dev.1 build 2 - 27 December 2026
+- **The app speaks Arabic.** Every one of its own words is translated, in full, and the phone's language setting picks it up like any other.
+- **Say all stops on a page that keeps loading more, and says why.** On a feed that loads another screenful every time it scrolls, say all used to read on with no stopping point and nothing to say it would ever stop.
+- **The update patches and the channel's manifest are attached to the release by the workflow itself.** Publishing a build used to need a second token for the patch host; the workflow now attaches them with the token it already has, so there is one less thing to keep and one less way for a release to half-succeed.
+- 2 more changes are in CHANGELOG.md.
+
 ### 0.2.2 dev.1 build 1 - 26 December 2026
 - **The update check reads the project's own server first.** Each channel has a release index on it - the newest build, whether it is flagged pre-release, the APK for each phone, and the patches that go with it - so the app no longer has to ask GitHub, which allows one address sixty requests an hour and answers "refused" once they are gone.
 - **A crash leaves something behind.** An uncaught exception is written to a file with its stack, the last log lines and what the build is, and the next start offers to send it through the report screen that already exists.
@@ -59,12 +65,6 @@ Keep your regular screen reader installed. Test Nvidiator alongside it. Report w
 - **Check for updates no longer says you are up to date when it could not look.** If the app has just started and its Python side is not up yet, it waits, says it is starting, and then looks; if it still cannot check it says so and asks you to try again in a moment.
 - **A build takes updates from its own channel and the quieter ones below it**, and never from a louder one: a stable build takes stable builds, a release candidate takes release candidates and stable, and so on.
 - 1 more change is in CHANGELOG.md.
-
-### 0.2.1 build 9 patch 2 - 25 December 2026
-- Firefox pages are read: its links, images, landmarks and lists carry names the reader understands now, a named section no longer hides the text inside it, and a status message is spoken when it changes.
-- With split tap turned on, the reader hands your fingers back to Android when the app in front is a game or has gone quiet, and takes them again when it is back in charge.
-- Speech starts sooner after a swipe: the screen's items are listed while the finger is still moving, and the focus requests follow the speech instead of coming before it.
-- 4 more changes are in CHANGELOG.md.
 
 The full list, with the date of each build and what was not verified in it, is in [CHANGELOG.md](CHANGELOG.md).
 <!-- CHANGELOG:END -->

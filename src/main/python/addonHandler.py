@@ -780,6 +780,50 @@ def installDefaultIfMissing(bundlePath: str) -> str:
 	return "installed"
 
 
+def installDefaultDisabledIfMissing(bundlePath: str) -> str:
+	"""Installs a bundled add-on once on the first run and leaves it turned off.
+
+	The YouTube ad skipper ships inside the APK but clicks a button inside another app, so it is
+	offered rather than imposed. The marker is the same one installDefaultIfMissing uses, so this
+	happens once: a person who turns it on later keeps it on, and a person who removes it does not
+	get it back. Returns "installed", "present", "marker" or "none".
+	"""
+	global _pendingRestart
+	if not _addonsDir or not bundlePath or not os.path.isfile(bundlePath):
+		return "none"
+	try:
+		manifest = readBundle(bundlePath)
+	except AddonError:
+		return "none"
+	name = manifest.get("name") or ""
+	if not name:
+		return "none"
+	marker = os.path.join(_addonsDir, ".installed-" + name)
+	if os.path.exists(marker) or os.path.exists(os.path.join(_addonsDir, ".removed-" + name)):
+		return "marker"
+	if name in _installed:
+		# Already there from an older build, which installed it enabled. Its state is the
+		# person's, not ours: record the marker and leave the add-on alone.
+		try:
+			open(marker, "w", encoding="utf-8").close()
+		except OSError:
+			pass
+		return "present"
+	try:
+		installBundle(bundlePath)
+	except Exception:
+		return "none"
+	try:
+		open(marker, "w", encoding="utf-8").close()
+	except OSError:
+		pass
+	try:
+		setEnabled(name, False)
+	except Exception:
+		log.error("Could not leave %s off after installing it\n%s" % (name, traceback.format_exc()))
+	return "installed"
+
+
 def _runInstallTask(addonPath: str, taskName: str) -> None:
 	"""Runs onInstall or onUninstall from the add-on's installTasks.py, as NVDA does. A failing
 	task is logged and never stops the install or the removal."""

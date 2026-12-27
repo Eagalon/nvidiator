@@ -21,6 +21,10 @@ public class MainActivity extends Activity {
     private TextView status;
     private android.widget.Button updateButton;
     private LinearLayout column;
+    /** The package older builds of this app used, and the original Nvidiator still uses. */
+    static final String OLD_PACKAGE = "com.irondonkey.nvidiator";
+    /** Set when the notice about an older Nvidiator was shown, so the startup speech says it too. */
+    private String oldAppNotice;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -28,6 +32,7 @@ public class MainActivity extends Activity {
         LinearLayout col = Ui.page(this, getString(R.string.app_name));
         column = col;
         Ui.text(this, col, getString(R.string.main_intro));
+        maybeNoticeOldApp(col);
         status = Ui.text(this, col, "");
         Ui.heading(this, col, getString(R.string.safety_heading), 20);
         Ui.text(this, col, getString(R.string.safety_text));
@@ -246,6 +251,25 @@ public class MainActivity extends Activity {
         return false;
     }
 
+    /**
+     * Older builds of this app used com.irondonkey.nvidiator, and so does the original Nvidiator.
+     * When one of those is still on the phone the person has two apps with the same name, and only
+     * this one can update itself. So it is said once, with the package named, on this screen and in
+     * the startup speech. Nothing is marked as seen when the older app is absent, so a person who
+     * installs it later still hears about it.
+     */
+    private void maybeNoticeOldApp(LinearLayout col) {
+        if (Prefs.b(this, Prefs.OLD_APP_NOTICE, false)) return;
+        try {
+            getPackageManager().getPackageInfo(OLD_PACKAGE, 0);
+        } catch (Exception notInstalled) {
+            return;
+        }
+        Prefs.put(this, Prefs.OLD_APP_NOTICE, true);
+        oldAppNotice = getString(R.string.old_app_notice, OLD_PACKAGE);
+        Ui.text(this, col, oldAppNotice);
+    }
+
     private void maybeSpeakStartup() {
         if (!StartupSpeech.shouldSpeak(readerRunning(), true, Prefs.speakBeforeReader(this))) return;
         if (!StartupSpeech.shouldSpeakAgain(startupSpoken, readerRunning())) return;
@@ -260,6 +284,9 @@ public class MainActivity extends Activity {
                 startupSpoken = true;
                 String line = StartupSpeech.line(getString(R.string.startup_speak_status),
                         getString(R.string.startup_speak_action));
+                // The one thing this screen has to say that is not about the reader: another app
+                // with this name is on the phone.
+                if (oldAppNotice != null) line = line + " " + oldAppNotice;
                 startupTts.speak(line, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "startup");
             });
         } catch (Throwable t) {

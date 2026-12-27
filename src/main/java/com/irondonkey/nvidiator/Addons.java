@@ -231,6 +231,16 @@ final class Addons {
         catch (Throwable t) { Log.w(TAG, "installDefault", t); return "none"; }
     }
 
+    /** Installs a bundled add-on on the first run and leaves it turned off, so it is offered
+     * rather than imposed. Returns "installed", "present", "marker" or "none", the same as
+     * {@link #installDefault}. The marker is what keeps it to one time: a person who turns the
+     * add-on on afterwards is never overruled by the next start. */
+    static String installDefaultDisabled(String path) {
+        if (path == null || path.isEmpty() || !started) return "none";
+        try { return handler().callAttr("installDefaultDisabledIfMissing", path).toString(); }
+        catch (Throwable t) { Log.w(TAG, "installDefaultDisabled", t); return "none"; }
+    }
+
     /** Removes add-ons of features that no longer exist (the Windows games runner) and the
      *  files they left behind. True when something was removed. */
     static boolean removeRetired() {

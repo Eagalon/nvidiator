@@ -16,6 +16,7 @@
     <string name="settings_label">Nvidiator Settings</string>
 
     <!-- Opening screen -->
+    <string name="old_app_notice">An older Nvidiator is still installed: %1$s. It has the same name as this app, and only this app updates itself. This app replaces it, so the older one can be removed.</string>
     <string name="main_intro">An unofficial port of NVDA\'s sound and soul to Android: NVDA\'s sounds and beeps, NVDA\'s wording in NVDA\'s own translations, NVDA\'s gestures and keyboard commands, and NVDA\'s Python console. Not made or endorsed by NV Access.</string>
     <string name="status_on">Nvidiator is on.</string>
     <string name="status_off">Nvidiator is off. Turn it on in Accessibility settings, under Installed apps or Downloaded apps.</string>

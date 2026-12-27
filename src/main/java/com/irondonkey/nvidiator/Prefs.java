@@ -9,6 +9,8 @@ import android.content.SharedPreferences;
 public final class Prefs {
     public static final String FILE = "nvidiator";
 
+    /** Whether the notice about an older Nvidiator on the phone has been shown. */
+    public static final String OLD_APP_NOTICE = "oldAppNotice";
     public static final String ENGINE = "engine";            // TTS engine package, "" = phone default
     public static final String SYNTH = "synth";              // add-on synthesizer name, "" = Android speech
     public static final String LANGUAGE = "language";        // NVDA locale, "" = phone language

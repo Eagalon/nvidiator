@@ -151,11 +151,32 @@ def test_steam_audio():
     lib.free_output_sound(op)
 step("steamAudioAndroid 3D stereo panning across all DLL variants", test_steam_audio)
 
-# 4. Install & test real add-ons: navSounds, batteryChime, dayOfTheWeek, clock, wikiFusion
+# 4. Install & test real add-ons.
+#
+# Only navSounds still ships in the APK. The other four are other people's add-ons that NV Access's
+# store serves byte for byte, so they are no longer bundled; a bundle that is not here is skipped
+# out loud rather than quietly changing what this test proves. A build's targets and a fixture
+# folder are both accepted, so the test still runs in full where those add-ons are available.
+def bundle(name):
+    for c in (os.path.join(os.environ.get("ADDON_TARGETS", "/tmp/targets"), name + ".nvda-addon"),
+              os.path.join(HERE, "..", "src", "main", "assets", "addonLibrary", name + ".nvda-addon"),
+              os.path.join(HERE, "fixtures", "addons", name + ".nvda-addon")):
+        if os.path.isfile(c):
+            return c
+    return None
+
 addonHandler.initialize(os.path.join(tf.HOME, "addons"))
-lib_dir = os.path.join(HERE, "..", "src", "main", "assets", "addonLibrary")
-for bundle in ("navSounds.nvda-addon", "batteryChime.nvda-addon", "dayOfTheWeek.nvda-addon", "clock.nvda-addon", "wikiFusion.nvda-addon"):
-    addonHandler.installBundle(os.path.join(lib_dir, bundle))
+HAVE = set()
+MISSING = []
+for name in ("navSounds", "batteryChime", "dayOfTheWeek", "clock", "wikiFusion"):
+    path = bundle(name)
+    if path is None:
+        MISSING.append(name)
+        continue
+    addonHandler.installBundle(path)
+    HAVE.add(name)
+if MISSING:
+    print("SKIPPED add-on tests for %s: no longer bundled, NV Access's add-on store serves them" % ", ".join(MISSING))
 
 # Seed corrupt disk config before restart to test real _merge/_applySpec recovery
 config.conf._stored["NavigationSounds"] = {"soundType": "0", "type": "1", "volume": "", "cfgSounds": "true"}
@@ -183,7 +204,8 @@ def test_day_of_the_week():
         assert shown_boxes[-1][0] == "Saturday", f"Expected Saturday, got {shown_boxes}"
     finally:
         gui.messageBox = orig_mb
-step("dayOfTheWeek computes and displays real weekdays ('Friday', 'Saturday') from DatePickerCtrl", test_day_of_the_week)
+if "dayOfTheWeek" in HAVE:
+    step("dayOfTheWeek computes and displays real weekdays ('Friday', 'Saturday') from DatePickerCtrl", test_day_of_the_week)
 
 # 4b. batteryChime default values + instant charger plugged/unplugged chimes
 def test_battery_chime_real():
@@ -209,7 +231,8 @@ def test_battery_chime_real():
     while time.time() < end and not rec.writes:
         time.sleep(0.05)
     assert rec.writes and non_zero_pcm(rec.writes), "batteryChime did not play non-zero PCM on charger unplugged"
-step("batteryChime has valid defaults and plays real non-zero PCM chimes instantly on plug/unplug", test_battery_chime_real)
+if "batteryChime" in HAVE:
+    step("batteryChime has valid defaults and plays real non-zero PCM chimes instantly on plug/unplug", test_battery_chime_real)
 
 # 4c. navSounds recovery, real gainFocus & typedCharacter PCM, settings buttons & DonateDialog
 def test_navsounds_real():
@@ -255,7 +278,8 @@ def test_navsounds_real():
     form = forms[-1]
     labels = [w["label"].lower() for w in form["widgets"]]
     assert "select sound" in labels and "import sound theme..." in labels and "donate" in labels, labels
-step("navSounds recovers from '0'/'1'/'' disk config, plays real non-zero PCM on focus & typing, and renders all buttons", test_navsounds_real)
+if "navSounds" in HAVE:
+    step("navSounds recovers from '0'/'1'/'' disk config, plays real non-zero PCM on focus & typing, and renders all buttons", test_navsounds_real)
 
 # 4d. wikiFusion dialog structure
 def test_wikifusion_real():
@@ -268,7 +292,8 @@ def test_wikifusion_real():
     labels = [w["label"].lower() for w in tree["widgets"]]
     assert "multiline" in kinds, kinds
     assert any("download" in l for l in labels), labels
-step("wikiFusion dialog builds multiline article control and Download/media action buttons", test_wikifusion_real)
+if "wikiFusion" in HAVE:
+    step("wikiFusion dialog builds multiline article control and Download/media action buttons", test_wikifusion_real)
 
 
 # 5. v3.1 deep tests: Clock real time, Weather Report live ListBox push, and C-layout conflict immunity
@@ -288,7 +313,7 @@ def test_weather_and_clock_v31():
     print("  Clock spoke:", spoken_time)
 
     # Weather Report: install and verify SearchLocationDialog._showResults pushes live results to Android
-    addonHandler.installBundle(os.path.join(lib_dir, "weatherReport.nvda-addon"))
+    addonHandler.installBundle(bundle("weatherReport"))
     addonHandler.restart()
     wr_mod = sys.modules.get("globalPlugins.weatherReport")
     forms = []
@@ -301,7 +326,8 @@ def test_weather_and_clock_v31():
     assert updates, "Weather Report SearchLocationDialog did not push live update on _showResults"
     list_widgets = [w for w in updates[-1]["widgets"] if w.get("t") == "list"]
     assert list_widgets and "Karachi, Sindh, Pakistan" in (list_widgets[0].get("options") or []), list_widgets
-step("v3.1: Layout-conflict immunity, Clock speaks real time, Weather Report pushes live search results", test_weather_and_clock_v31)
+if "clock" in HAVE and bundle("weatherReport"):
+    step("v3.1: Layout-conflict immunity, Clock speaks real time, Weather Report pushes live search results", test_weather_and_clock_v31)
 
 
 # 6. v3.2 deep tests: OK-only MessageBox (NOT Yes/No!), alert overlay flag, native datepicker kind

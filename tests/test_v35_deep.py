@@ -116,37 +116,53 @@ def run_all():
 	os.makedirs(addons_dir, exist_ok=True)
 	addonHandler.initialize(addons_dir, False)
 
-	lib_dir = os.path.join(os.path.dirname(__file__), "..", "src", "main", "assets", "addonLibrary")
-	addonHandler.installBundle(os.path.join(lib_dir, "navSounds.nvda-addon"))
-	addonHandler.installBundle(os.path.join(lib_dir, "speechHistory.nvda-addon"))
+	# navSounds still ships in the APK; speechHistory is one of the add-ons that now come from NV
+	# Access's store, so it is used when it is available and skipped out loud when it is not.
+	def bundle(name):
+		for c in (os.path.join(os.environ.get("ADDON_TARGETS", "/tmp/targets"), name + ".nvda-addon"),
+				os.path.join(os.path.dirname(__file__), "..", "src", "main", "assets", "addonLibrary", name + ".nvda-addon"),
+				os.path.join(os.path.dirname(__file__), "fixtures", "addons", name + ".nvda-addon")):
+			if os.path.isfile(c):
+				return c
+		return None
+
+	have = set()
+	for name in ("navSounds", "speechHistory"):
+		path = bundle(name)
+		if path is None:
+			print("SKIPPED %s: no longer bundled, NV Access's add-on store serves it" % name)
+			continue
+		addonHandler.installBundle(path)
+		have.add(name)
 	failed = json.loads(addonHandler.restart())
 	assert failed == [], f"Add-on restart failed: {failed}"
 
-	# 1. Verify wantedInfo detects speechHistory's speech.speech.speak patch!
-	wi = json.loads(addonHandler.wantedInfo())
-	assert wi["speech"] is True, f"Expected speech=True in wantedInfo, got {wi}"
-	assert "gainFocus" in wi["events"], f"Expected gainFocus in events, got {wi}"
-	print("PASS 1: wantedInfo detects speechHistory patch + gainFocus")
+	if "speechHistory" in have:
+		# 1. Verify wantedInfo detects speechHistory's speech.speech.speak patch!
+		wi = json.loads(addonHandler.wantedInfo())
+		assert wi["speech"] is True, f"Expected speech=True in wantedInfo, got {wi}"
+		assert "gainFocus" in wi["events"], f"Expected gainFocus in events, got {wi}"
+		print("PASS 1: wantedInfo detects speechHistory patch + gainFocus")
 
-	# 2. Verify speechHistory records speech, sets history_pos, copies to clipboard, and shows HTML history!
-	bridge.filterSpeech("First spoken item")
-	bridge.filterSpeech("Second spoken item")
-	sh_plugins = addonHandler._running.get("speechHistory", [])
-	assert sh_plugins, "speechHistory plugin not running"
-	sh = sh_plugins[0]
-	assert hasattr(sh, "history_pos"), "speechHistory missing history_pos!"
-	assert sh.history_pos == 0, f"Expected history_pos=0, got {sh.history_pos}"
-	sh.script_copyLast(None)
-	assert svc.clip == "Second spoken item", f"Clipboard mismatch: {svc.clip!r}"
-	sh.script_prevString(None)
-	assert sh.history_pos == 1
-	sh.script_copyLast(None)
-	assert svc.clip == "First spoken item", f"Clipboard prev mismatch: {svc.clip!r}"
-	sh.script_nextString(None)
-	assert sh.history_pos == 0
-	sh.script_showHistory(None)
-	assert any(is_html and "Second spoken item" in body for _, body, is_html in svc.help_opened), "speechHistory HTML browseableMessage did not open"
-	print("PASS 2: speechHistory history_pos, review, clipboard copy, and nh3 HTML view all work")
+		# 2. Verify speechHistory records speech, sets history_pos, copies to clipboard, and shows HTML history!
+		bridge.filterSpeech("First spoken item")
+		bridge.filterSpeech("Second spoken item")
+		sh_plugins = addonHandler._running.get("speechHistory", [])
+		assert sh_plugins, "speechHistory plugin not running"
+		sh = sh_plugins[0]
+		assert hasattr(sh, "history_pos"), "speechHistory missing history_pos!"
+		assert sh.history_pos == 0, f"Expected history_pos=0, got {sh.history_pos}"
+		sh.script_copyLast(None)
+		assert svc.clip == "Second spoken item", f"Clipboard mismatch: {svc.clip!r}"
+		sh.script_prevString(None)
+		assert sh.history_pos == 1
+		sh.script_copyLast(None)
+		assert svc.clip == "First spoken item", f"Clipboard prev mismatch: {svc.clip!r}"
+		sh.script_nextString(None)
+		assert sh.history_pos == 0
+		sh.script_showHistory(None)
+		assert any(is_html and "Second spoken item" in body for _, body, is_html in svc.help_opened), "speechHistory HTML browseableMessage did not open"
+		print("PASS 2: speechHistory history_pos, review, clipboard copy, and nh3 HTML view all work")
 
 	# 3. Verify navSounds defaults, decorative label hiding, Choice live push, Theme Type OK/Cancel, DonateDialog, and save!
 	ns_conf = config.conf["NavigationSounds"]

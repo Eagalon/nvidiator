@@ -186,8 +186,10 @@ public class AddonStoreActivity extends Activity {
     }
 
     // ---- The add-on library inside the app (2.2) -------------------------------------------
-    // About 20 add-ons are packed in the app's assets, so they install with no internet.
-    // They are the same files as in NV Access's add-on store, unchanged.
+    // One add-on is packed in the app's assets, Navigation Sound Effects, so a new phone has a
+    // working reader from the first start with no network. The rest live in their own repository
+    // and arrive through the second catalogue source. The file here is the published bundle,
+    // unchanged.
 
     private void showLibrary() {
         new Thread(() -> {
@@ -219,8 +221,7 @@ public class AddonStoreActivity extends Activity {
                     new AlertDialog.Builder(this)
                             .setTitle(R.string.addonstore_inside_title)
                             .setMultiChoiceItems(labels.toArray(new String[0]), checked, (d, which, on) -> checked[which] = on)
-                            .setPositiveButton(R.string.addonstore_install_chosen, (d, w) -> installFromLibrary(items, checked, false))
-                            .setNeutralButton(R.string.addonstore_install_all, (d, w) -> installFromLibrary(items, checked, true))
+                            .setPositiveButton(R.string.addonstore_install_chosen, (d, w) -> installFromLibrary(items, checked))
                             .setNegativeButton(t("no"), null)
                             .show();
                 });
@@ -230,11 +231,11 @@ public class AddonStoreActivity extends Activity {
         }).start();
     }
 
-    private void installFromLibrary(java.util.List<JSONObject> items, boolean[] checked, boolean all) {
+    private void installFromLibrary(java.util.List<JSONObject> items, boolean[] checked) {
         new Thread(() -> {
             int ok = 0, bad = 0;
             for (int i = 0; i < items.size(); i++) {
-                if (!all && !checked[i]) continue;
+                if (!checked[i]) continue;
                 String file = items.get(i).optString("file");
                 File f = new File(getCacheDir(), "library-" + file);
                 try (InputStream in = getAssets().open("addonLibrary/" + file); OutputStream out = new FileOutputStream(f)) {

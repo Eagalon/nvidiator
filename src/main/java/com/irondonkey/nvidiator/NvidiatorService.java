@@ -230,18 +230,23 @@ public class NvidiatorService extends AccessibilityService {
                         }, 1500);
                     }
                     // v0.2: load add-ons. A failing add-on is turned off and reported, never fatal.
-                    // The bundled YouTube ad skipper installs itself on the first run only.
+                    // Two bundles ship in the APK. Navigation Sound Effects installs itself on the
+                    // first run, enabled, because it is what makes the reader sound like NVDA. The
+                    // YouTube ad skipper also installs on the first run, but stays off until the
+                    // person turns it on: it clicks a button inside another app, so it is offered,
+                    // not imposed.
                     pyThread.execute(() -> {
                         JSONArray failed = Addons.start(this, lockedNow());
                 if (Addons.speechHooks()) { try { NvdaPy.filterSpeech("NVDA"); } catch (Throwable ignored) {} }
                         // The fleet finished loading: the watchdog may arm itself now. Its
                         // first job is one healthy probe, so start-up can never trip it.
                         startWatchdog();
-                        String extra = Addons.installDefault(defaultAddOnAsset());
+                        String extra = Addons.installDefault(navSoundsAsset());
+                        String skipper = Addons.installDefaultDisabled(youTubeSkipAsset());
                         // Retired features: the Windows games runner add-on is removed from
                         // phones that still have it from an older version.
                         boolean retired = Addons.removeRetired();
-                        if ("installed".equals(extra) || retired) {
+                        if ("installed".equals(extra) || "installed".equals(skipper) || retired) {
                             JSONArray more = Addons.restart();
                             if (more != null && more.length() > 0) {
                                 failed = mergeFailed(failed, more);
@@ -4280,14 +4285,14 @@ public class NvidiatorService extends AccessibilityService {
         }
     }
 
-    /** Copies the bundled default add-on out of the assets; returns its path. */
-    private String defaultAddOnAsset() {
+    /** Copies one bundled add-on out of the assets; returns its path, or "" if it is not there. */
+    private String bundledAddOn(String asset, String name) {
         try {
             java.io.File dir = new java.io.File(getApplicationContext().getFilesDir(), "defaults");
             if (!dir.exists()) dir.mkdirs();
-            java.io.File out = new java.io.File(dir, "youtubeSkip.nvda-addon");
+            java.io.File out = new java.io.File(dir, name);
             if (!out.exists() || out.length() == 0) {
-                try (java.io.InputStream in = getAssets().open("addons/youtubeSkip.nvda-addon");
+                try (java.io.InputStream in = getAssets().open(asset);
                      java.io.FileOutputStream fos = new java.io.FileOutputStream(out)) {
                     byte[] buf = new byte[8192];
                     int n;
@@ -4296,9 +4301,19 @@ public class NvidiatorService extends AccessibilityService {
             }
             return out.getAbsolutePath();
         } catch (Throwable t) {
-            Log.w(TAG, "default add-on asset", t);
+            Log.w(TAG, "bundled add-on asset " + asset, t);
             return "";
         }
+    }
+
+    /** Navigation Sound Effects, the one add-on the APK ships and installs itself. */
+    private String navSoundsAsset() {
+        return bundledAddOn("addonLibrary/navSounds.nvda-addon", "navSounds.nvda-addon");
+    }
+
+    /** The YouTube ad skipper: shipped, installed once, and left off until the person turns it on. */
+    private String youTubeSkipAsset() {
+        return bundledAddOn("addons/youtubeSkip.nvda-addon", "youtubeSkip.nvda-addon");
     }
 
     /** A small notification so the NVDA menu is one tap away from any app. */

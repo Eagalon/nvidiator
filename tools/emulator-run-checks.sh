@@ -37,13 +37,15 @@ SHIM=$(mktemp -d)
 trap 'rm -rf "$SHIM"' EXIT
 cat > "$SHIM/adb" <<EOF
 #!/bin/sh
-timeout --kill-after=10 "$ADB_TIMEOUT" "$REAL_ADB" "\$@"
+# Read at call time, not baked in: a check whose device calls are expected to be slow or wedged can
+# lower it for its own phase, and the shim will use that.
+timeout --kill-after=10 "\${ADB_TIMEOUT:-$ADB_TIMEOUT}" "$REAL_ADB" "\$@"
 rc=\$?
 if [ "\$rc" -eq 124 ] || [ "\$rc" -eq 137 ]; then
 	# A check that lost adb is not a pass, whatever its own exit code says: the checks read the
 	# device, and a check that could not read it has proved nothing.
 	: > "$SHIM/adb-killed"
-	echo "::error::adb \$* did not answer within ${ADB_TIMEOUT}s, so it was killed."
+	echo "::error::adb \$* did not answer within \${ADB_TIMEOUT:-$ADB_TIMEOUT}s, so it was killed."
 	echo "  adb devices:"; timeout 5 "$REAL_ADB" devices 2>&1 | sed 's/^/    /'
 	echo "  emulator processes:"; ps -ef | grep -i qemu-system | grep -v grep | head -3 | sed 's/^/    /'
 	echo "  the app on the device:"; timeout 5 "$REAL_ADB" shell pidof "\${PKG:-com.irondonkey.nvidiator}" 2>&1 | sed 's/^/    /'

@@ -129,6 +129,13 @@ adb shell am start -W -n "$PKG/$DOOR" --es target settings --es openAddonPanel "
 # platform hands a screen reader, so the check turns one on the way a person would.
 reader_on || exit 1
 
+# The app stops answering while the add-on's panel is asked for: the broadcast that asks it for the
+# tree never comes back, so waiting the general ninety seconds for it, three times over, is four
+# minutes spent to learn what twenty seconds says. This phase gets its own, shorter bound; the
+# checks before it keep the general one.
+ADB_TIMEOUT=20
+export ADB_TIMEOUT
+
 found=""
 i=0
 silent=0

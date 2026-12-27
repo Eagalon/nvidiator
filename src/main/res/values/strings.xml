@@ -396,6 +396,10 @@
     <string name="wx_no">No</string>
     <string name="hint_overlay_needed">The screen would not open over the other app. Allow Display over other apps for Nvidiator, then try again.</string>
     <string name="notif_channel">Nvidiator</string>
+    <string name="notif_channel_updates">Nvidiator updates</string>
+    <string name="notif_channel_updates_note">A newer build of Nvidiator is available. Tapping the notice opens the update screen.</string>
+    <string name="update_notice_title">Nvidiator %1$s is available</string>
+    <string name="update_notice_text">On the %1$s channel. Tap to see what is new and install it.</string>
     <string name="notif_title">Nvidiator screen reader</string>
     <string name="notif_text">Tap to open the Nvidiator menu</string>
     <string name="perm_title">Permissions for add-ons</string>

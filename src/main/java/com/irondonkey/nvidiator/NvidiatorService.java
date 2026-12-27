@@ -286,6 +286,7 @@ public class NvidiatorService extends AccessibilityService {
                             }
                         }).start();
                         final JSONArray all = failed;
+                        maybeCheckForUpdates();
                         main.post(() -> {
                             reportAddonFailures(all);
                             postMenuNotification();
@@ -327,6 +328,42 @@ public class NvidiatorService extends AccessibilityService {
                 main.postDelayed(this::disableSelfSafely, 1500);
             }
         }, 15000);
+    }
+
+    /**
+     * The update check, where the app is actually alive. Until now it ran only from the main
+     * screen, so a person who never opened the app never heard about a build. The service runs
+     * whether or not a screen is open, so the check belongs here, and what it leaves behind is a
+     * notification rather than a button nobody sees.
+     *
+     * The rules are the same as they were: LaunchGate keeps it to one real check every six hours
+     * and retries in twenty minutes when a check could not run, the channel comes from the
+     * installed version, and a version the person skipped is not offered again. The screen keeps
+     * its own button for someone who is in the app, and a manual check still runs whenever asked.
+     */
+    private void maybeCheckForUpdates() {
+        long last = 0, lastTry = 0;
+        try {
+            last = Long.parseLong(Prefs.s(this, Updater.LAST_CHECK, "0"));
+            lastTry = Long.parseLong(Prefs.s(this, Updater.LAST_TRY, "0"));
+        } catch (Exception ignored) { }
+        if (!LaunchGate.shouldCheck(System.currentTimeMillis(), last, lastTry)) return;
+        pyThread.execute(() -> {
+            org.json.JSONObject o = Updater.check(this);
+            String state = o.optString("state", UpdateAnswer.UNREADABLE);
+            Log.i("NvidiatorLaunch", "SERVICE-CHECK: asked, state=" + state);
+            Prefs.put(this, Updater.LAST_TRY, String.valueOf(System.currentTimeMillis()));
+            if (LaunchGate.stampsRun(state)) {
+                Prefs.put(this, Updater.LAST_CHECK, String.valueOf(System.currentTimeMillis()));
+            }
+            if (!o.optBoolean("available", false)) {
+                UpdateNotice.clear(this);
+                return;
+            }
+            String version = o.optString("version", "");
+            if (version.isEmpty() || Updater.dismissed(this, version)) return;
+            UpdateNotice.post(this, version, Updater.channelName(this, Updater.channel()));
+        });
     }
 
     private void onSpeechReady() {

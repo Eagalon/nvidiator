@@ -92,6 +92,11 @@ reader_off() {
 }
 trap reader_off EXIT
 
+# The reader needs a voice to stay on: the app turns itself off fifteen seconds after connecting
+# if no speech engine ever becomes ready, which is right on a phone and fatal to a check on an
+# emulator with no engine. Say what the device has, so a run that ends in that guard says why.
+echo "The device's speech engine: $(adb shell settings get secure tts_default_synth 2>/dev/null | tr -d '\r'); engines installed: $(adb shell pm list packages 2>/dev/null | grep -ci 'tts\|speech' || true)"
+
 echo "Installing the Navigation Sound Effects add-on from the app's own library."
 adb shell am force-stop "$PKG"
 adb logcat -c

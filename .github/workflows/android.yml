@@ -782,7 +782,13 @@ jobs:
           FILE_REPORT: ${{ inputs.file_report }}
         with:
           api-level: 34
-          target: default
+          # google_apis, not default: the default image has no text-to-speech engine, and without
+          # one the app's own guard turns the reader off fifteen seconds after it connects ("No
+          # speech after 15 s, turning off so the phone stays usable"). That guard is right on a
+          # phone; on an emulator with no voice it silently ends every check that needs a reader
+          # for longer than fifteen seconds, which is what made the add-on check look like the app
+          # was dropping its service. google_apis images carry a speech engine.
+          target: google_apis
           arch: x86_64
           disable-animations: true
           # The steps live in tools/emulator-run-checks.sh, which runs each check in

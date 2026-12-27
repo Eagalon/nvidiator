@@ -45,34 +45,18 @@ if [ "$before" != "0" ]; then
 fi
 echo "The stamp is cleared: $STAMP=$before"
 
-# The check now lives in the accessibility service, which is the process that is alive when the app
-# is closed, so the reader has to be on for the check to run at all. It is turned off again at the
-# end, the way every other check leaves the device.
-reader_before=$(adb shell settings get secure enabled_accessibility_services 2>/dev/null | tr -d '\r')
-restore_reader() {
-	if [ -n "$reader_before" ] && [ "$reader_before" != "null" ]; then
-		adb shell settings put secure enabled_accessibility_services "$reader_before" >/dev/null 2>&1
-	else
-		adb shell settings delete secure enabled_accessibility_services >/dev/null 2>&1
-		adb shell settings put secure accessibility_enabled 0 >/dev/null 2>&1
-	fi
-}
-trap restore_reader EXIT
-adb shell settings put secure enabled_accessibility_services "$SELF" >/dev/null 2>&1
-adb shell settings put secure accessibility_enabled 1 >/dev/null 2>&1
-
 adb logcat -c
 adb shell am start -W -n "$PKG/$DOOR" --es target main --ez noCore true >/dev/null
 
 i=0
 while [ "$i" -lt 60 ]; do
-	if adb logcat -d -s NvidiatorLaunch | grep -qE "(LAUNCH|SERVICE)-CHECK: asked"; then
+	if adb logcat -d -s NvidiatorLaunch | grep -q "LAUNCH-CHECK: asked"; then
 		break
 	fi
 	i=$((i + 1))
 	sleep 1
 done
-asked=$(adb logcat -d -s NvidiatorLaunch | grep -E "(LAUNCH|SERVICE)-CHECK: asked" | tail -1)
+asked=$(adb logcat -d -s NvidiatorLaunch | grep "LAUNCH-CHECK: asked" | tail -1)
 if [ -z "$asked" ]; then
 	echo "::error::the app never asked for a launch check, so nothing was tested. What it logged:"
 	adb logcat -d -s NvidiatorLaunch NvidiatorTrampoline | tail -20 | sed 's/^/  /'

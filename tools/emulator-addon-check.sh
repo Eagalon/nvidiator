@@ -168,13 +168,21 @@ reader_on || exit 1
 # window the tree reports - so the check sat looking for a panel that was behind it. The owner
 # decided on 26 December that the prompt stays, so the check does what a person does: tick "do not
 # show this again" and close it, and then read the panel it was covering.
-a11y_dump /tmp/addon-panel.txt 6 || true
-if grep -qi 'support navSounds development' /tmp/addon-panel.txt; then
+dismiss_donation() {
 	tick=$(sed -n 's/.*text="do not show this again".*at=\([0-9]*\),\([0-9]*\).*/\1 \2/p' /tmp/addon-panel.txt | head -1)
 	close_xy=$(sed -n 's/.*text="close".*at=\([0-9]*\),\([0-9]*\).*/\1 \2/p' /tmp/addon-panel.txt | head -1)
 	echo "The add-on's donation prompt is in front of its settings. Ticking it off and closing it the way a person would."
 	if [ -n "$tick" ]; then adb shell input tap $tick; sleep 1; else echo "  no 'do not show this again' box was in the tree"; fi
 	if [ -n "$close_xy" ]; then adb shell input tap $close_xy; sleep 2; else echo "  no close button was in the tree"; fi
+}
+
+# Checked before the wait and again on every round: the prompt does not appear until the panel has
+# been asked for, so a single look before the loop can miss it - which is exactly what happened on
+# the run at 9ea4066, where the tree was still the Settings screen and the prompt arrived a moment
+# later.
+a11y_dump /tmp/addon-panel.txt 6 || true
+if grep -qi 'support navSounds development' /tmp/addon-panel.txt; then
+	dismiss_donation
 fi
 
 ADB_TIMEOUT=10
@@ -191,6 +199,11 @@ silent=0
 while [ "$i" -lt 2 ]; do
 	if a11y_dump /tmp/addon-panel.txt 6; then
 		silent=0
+		if grep -qi 'support navSounds development' /tmp/addon-panel.txt; then
+			dismiss_donation
+			i=$((i + 1))
+			continue
+		fi
 		# The app answers the dump with its own reason when the reader is not connected, and that
 		# is the finding, not a slow screen: on 27 December 2026 it said "the app's accessibility
 		# service is not connected" every time, because asking for the add-on's panel had taken the

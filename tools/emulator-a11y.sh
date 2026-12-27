@@ -1,0 +1,83 @@
+#!/bin/sh
+# One way to read the screen, for every device check that reads it.
+#
+# The lesson from 27 December 2026, learned seven times: a check that parses an accessibility tree
+# without proving which window it came from will eventually parse the wrong one and report the
+# screen's contents as if they were the thing it was looking for. A stale buffer, a dialog on top,
+# a screen that has not opened yet - all of them look the same to a parser, and the failure text
+# then describes a screen nobody was looking at.
+#
+# So: dump, then ask the platform which window is in front, and refuse a tree that does not belong
+# to the window the check expects. The expected window is the activity, not the title: the app's own
+# Settings screen and an add-on's settings panel can share a title, and they are different
+# activities.
+#
+# Sourced by tools/emulator-*-check.sh. Every adb call goes through the runner's shim, so a dead
+# device costs a bounded wait here too.
+#
+#   a11y_dump FILE [SECONDS]            read the tree into FILE; non-zero if nothing came back
+#   a11y_window                         the activity and window title in front, one line each
+#   a11y_expect FILE ACTIVITY [SECONDS] dump, and refuse it unless ACTIVITY is the window in front
+
+# The window the platform says is in front: the resumed activity, and the focused window's title.
+a11y_window() {
+	act=$(adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' \
+		| grep -m1 -E 'ResumedActivity|topResumedActivity' | sed 's/^ *//')
+	win=$(adb shell dumpsys window 2>/dev/null | tr -d '\r' \
+		| grep -m1 'mCurrentFocus' | sed 's/^ *//')
+	echo "activity: ${act:-unknown}"
+	echo "window: ${win:-unknown}"
+}
+
+# Reads the tree into $1. Returns non-zero when the app answered with nothing that is a tree, and
+# says which file it left behind either way.
+a11y_dump() {
+	file=$1
+	wait_s=${2:-20}
+	cleared=$(adb logcat -c 2>&1 | tr -d '\r')
+	if [ -n "$cleared" ]; then
+		echo "::error::the device did not clear its log ($cleared), so any tree read now would be an old one."
+		return 1
+	fi
+	adb shell am broadcast -a com.irondonkey.nvidiator.DUMP -p "$PKG" >/dev/null 2>&1
+	i=0
+	while [ "$i" -lt "$wait_s" ]; do
+		if adb logcat -d -s NvidiatorA11y | grep -q '^.*A11Y'; then
+			break
+		fi
+		i=$((i + 1))
+		sleep 1
+	done
+	adb logcat -d -s NvidiatorA11y | sed 's/^.*NvidiatorA11y: //' | tr -d '\r' > "$file"
+	# logcat writes its own header into the buffer, so a file holding only "--------- beginning of
+	# main" is a dump that produced nothing, not a screen with nothing on it.
+	if [ ! -s "$file" ] || ! grep -q '^A11Y' "$file"; then
+		echo "::error::the dump produced no accessibility lines, so there is nothing to read. The file is $file."
+		sed 's/^/  /' "$file" 2>/dev/null | head -10
+		return 1
+	fi
+	return 0
+}
+
+# Dumps the tree and vouches for it: the window in front has to be the one the check expects.
+# Everything a failure needs is printed, including what was in front instead.
+a11y_expect() {
+	file=$1
+	want=$2
+	wait_s=${3:-20}
+	if ! a11y_dump "$file" "$wait_s"; then
+		echo "  what was in front when it was asked:"
+		a11y_window | sed 's/^/    /'
+		return 1
+	fi
+	act=$(a11y_window | sed -n 's/^activity: //p')
+	if ! echo "$act" | grep -q "$want"; then
+		echo "::error::the tree is from the wrong window: the check expected $want and the screen in front was ${act:-unknown}."
+		echo "  the window:"
+		a11y_window | sed 's/^/    /'
+		echo "  the tree it read, $file:"
+		sed 's/^/    /' "$file" | head -20
+		return 1
+	fi
+	return 0
+}

@@ -14,6 +14,7 @@ set -e
 
 # The reader needs a voice to stay on; see tools/emulator-voice.sh.
 . "$(dirname "$0")/emulator-voice.sh"
+. "$(dirname "$0")/emulator-a11y.sh"
 
 adb wait-for-device
 PKG=com.irondonkey.nvidiator.sidebyside
@@ -26,41 +27,6 @@ LABEL="navigation sounds"
 # service dumps the active window's nodes into the log. The emulator's uiautomator dump reported this
 # app's nodes with none of their descriptions - thirteen nodes, zero described, on a screen full of
 # buttons and check boxes - so the checks read the tree the reader actually gets.
-a11y_dump() {   # $1 = file to write the lines to, $2 = how many seconds to wait (default 30)
-	wait_s=${2:-30}
-	# A clear that fails leaves the previous tree in the buffer, and the check then reads an old
-	# screen as if it were the current one. That is how a wedged app looked like a live one.
-	cleared=$(adb logcat -c 2>&1 | tr -d '\r')
-	if [ -n "$cleared" ]; then
-		echo "::error::the device did not clear its log ($cleared), so any tree read now would be an old one. The app is not answering."
-		return 1
-	fi
-	door=$(adb shell am broadcast -a com.irondonkey.nvidiator.DUMP -p "$PKG" 2>&1 | tr -d '\r' | tail -2)
-	i=0
-	while [ "$i" -lt "$wait_s" ]; do
-		if adb logcat -d -s NvidiatorA11y | grep -q "A11Y: "; then
-			break
-		fi
-		i=$((i + 1))
-		sleep 1
-	done
-	adb logcat -d -s NvidiatorA11y | sed 's/^.*NvidiatorA11y: //' | tr -d '\r' > "$1"
-	# logcat writes its own header into the buffer, so a file holding only "--------- beginning of
-	# main" is not a tree: it is a dump that produced nothing. Treating that as a read is how a
-	# check came to say "no checkable node was found" when the truth was "I read an empty file".
-	if [ ! -s "$1" ] || ! grep -q '^A11Y' "$1"; then
-		echo "::error::the accessibility dump held no accessibility lines, so nothing could be read from it."
-		echo "  the file: $1"
-		echo "  what it held:"
-		sed 's/^/    /' "$1" | head -10
-		echo "  the broadcast answered: $door"
-		echo "  the app's process: $(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')"
-		adb logcat -d | grep -iE "NvidiatorA11y|NvidiatorTrampoline|AndroidRuntime|accessibilit" \
-			| tail -20 | sed 's/^/  /'
-		return 1
-	fi
-	return 0
-}
 
 # The tree a screen reader reads exists only while a reader is on, and nothing in the app turns
 # itself on: a person does it in Settings, Accessibility. So the check does the same, and puts the
@@ -190,8 +156,8 @@ dismiss_donation() {
 # been asked for, so a single look before the loop can miss it - which is exactly what happened on
 # the run at 9ea4066, where the tree was still the Settings screen and the prompt arrived a moment
 # later.
-a11y_dump /tmp/addon-panel.txt 6 || true
-if grep -qi 'support navSounds development' /tmp/addon-panel.txt; then
+a11y_expect /tmp/addon-panel.txt WxFormActivity 6 || true
+if grep -qi 'support navSounds development' /tmp/addon-panel.txt 2>/dev/null; then
 	dismiss_donation
 fi
 
@@ -207,7 +173,7 @@ silent=0
 # the last run spent the whole 480 second limit in them and was killed before it could print why.
 # A panel that is going to appear is on the screen by the second round.
 while [ "$i" -lt 2 ]; do
-	if a11y_dump /tmp/addon-panel.txt 6; then
+	if a11y_expect /tmp/addon-panel.txt WxFormActivity 6; then
 		silent=0
 		if grep -qi 'support navSounds development' /tmp/addon-panel.txt; then
 			dismiss_donation
@@ -253,7 +219,7 @@ if [ -z "$found" ]; then
 	echo "::error::the add-on's settings panel never appeared (no node naming '$LABEL') after $i rounds of reading the tree. Nothing was tested."
 	echo "  What the app was doing while the door was asked:"
 	adb logcat -d -s NvidiatorTrampoline NvidiatorA11y 2>/dev/null | tail -15 | sed 's/^/    /'
-	a11y_dump /tmp/addon-panel.txt || true
+	a11y_expect /tmp/addon-panel.txt WxFormActivity 6 || true
 	python3 - <<'PY'
 import re
 lines = open("/tmp/addon-panel.txt", encoding="utf-8").read().splitlines()
@@ -277,7 +243,7 @@ fi
 # The tree that named the panel has to be the tree that gets parsed. A label found in an older
 # dump and a screen that has since changed is how this check came to read the app's own Settings
 # screen and call it the add-on's panel.
-if ! a11y_dump /tmp/addon-panel.txt 6 || ! grep -qi "$LABEL" /tmp/addon-panel.txt; then
+if ! a11y_expect /tmp/addon-panel.txt WxFormActivity 6 || ! grep -qi "$LABEL" /tmp/addon-panel.txt; then
 	echo "::error::the tree that named the panel is not the screen now: a fresh dump does not contain '$LABEL'. The dump is at /tmp/addon-panel.txt and its nodes are printed below."
 	sed 's/^/  /' /tmp/addon-panel.txt | head -20
 	exit 1

@@ -197,6 +197,12 @@ The scripts below use that door, and CI runs them on an emulator for every build
   panel, and reads every checkable node's description from the tree. It proves a check box is
   described by its label and that the state comes from the platform once, not twice, and that
   pressing OK does not take the app down.
+- `tools/emulator-a11y.sh` is the one way every check reads the screen: it dumps the tree and then
+  asks the platform which activity is in front, and refuses a tree that is not from the window the
+  check expected. The expected window is the activity, not the title, because the app's own Settings
+  screen and an add-on's settings panel share a title and are different activities. A check that
+  parses a tree it cannot vouch for will eventually parse the wrong screen and describe its contents
+  as the thing it was looking for.
 - `tools/emulator-voice.sh` gives the emulator a default speech engine before a check turns the
   reader on, named by the package the image has and read back so the log shows it took. The image
   ships an engine but leaves `tts_default_synth` unset, and the app then does what it promises: no

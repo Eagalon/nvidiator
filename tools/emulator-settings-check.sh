@@ -17,6 +17,8 @@
 # pass without ever creating the case it exists to test.
 set -e
 
+. "$(dirname "$0")/emulator-a11y.sh"
+
 # The reader needs a voice to stay on; see tools/emulator-voice.sh.
 . "$(dirname "$0")/emulator-voice.sh"
 
@@ -41,34 +43,6 @@ prefs_file() {
 # The accessibility tree, read the way a screen reader reads it: the app's own accessibility
 # service dumps the active window's nodes into the log. The emulator's uiautomator dump reported this
 # app's nodes with none of their descriptions, which is why the checks use this instead.
-a11y_dump() {   # $1 = file to write the lines to
-	adb logcat -c
-	door=$(adb shell am broadcast -a com.irondonkey.nvidiator.DUMP -p "$PKG" 2>&1 | tr -d '\r' | tail -2)
-	i=0
-	while [ "$i" -lt 30 ]; do
-		if adb logcat -d -s NvidiatorA11y | grep -q "A11Y: "; then
-			break
-		fi
-		i=$((i + 1))
-		sleep 1
-	done
-	adb logcat -d -s NvidiatorA11y | sed 's/^.*NvidiatorA11y: //' | tr -d '\r' > "$1"
-	# logcat writes its own header into the buffer, so a file holding only "--------- beginning of
-	# main" is not a tree: it is a dump that produced nothing. Treating that as a read is how a
-	# check came to say "no checkable node was found" when the truth was "I read an empty file".
-	if [ ! -s "$1" ] || ! grep -q '^A11Y' "$1"; then
-		echo "::error::the accessibility dump held no accessibility lines, so nothing could be read from it."
-		echo "  the file: $1"
-		echo "  what it held:"
-		sed 's/^/    /' "$1" | head -10
-		echo "  the broadcast answered: $door"
-		echo "  the app's process: $(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')"
-		adb logcat -d | grep -iE "NvidiatorA11y|NvidiatorTrampoline|AndroidRuntime|accessibilit" \
-			| tail -20 | sed 's/^/  /'
-		return 1
-	fi
-	return 0
-}
 
 # The tree a screen reader reads exists only while a reader is on, and nothing in the app turns
 # itself on: a person does it in Settings, Accessibility. So the check does the same, and puts the
@@ -307,11 +281,11 @@ PY
 	echo "Opening the '$1' section at $xy: the language row is inside it."
 	adb shell input tap $xy
 	sleep 2
-	a11y_dump "$2" || return 1
+	a11y_expect "$2" SettingsActivity || return 1
 	return 0
 }
 
-a11y_dump /tmp/settings-a11y.txt || exit 1
+a11y_expect /tmp/settings-a11y.txt SettingsActivity || exit 1
 if ! has_spinner /tmp/settings-a11y.txt; then
 	# General, not Speech. The last run opened Speech and the tree it printed showed exactly what
 	# Speech holds: the Synthesizer row and its spinner, and nothing else. The language row is a
@@ -329,7 +303,7 @@ while ! has_spinner /tmp/settings-a11y.txt && [ "$n" -lt 3 ]; do
 	echo "The language row is not on the screen yet; scrolling down (round $n of 3)."
 	adb shell input swipe 160 400 160 150
 	sleep 1
-	a11y_dump /tmp/settings-a11y.txt || exit 1
+	a11y_expect /tmp/settings-a11y.txt SettingsActivity || exit 1
 done
 head -1 /tmp/settings-a11y.txt
 sed -n 's/.*desc="\([^"]*\)".*/  desc: \1/p' /tmp/settings-a11y.txt | grep -v 'desc: $' | head -10
@@ -361,7 +335,7 @@ PY
 
 adb shell input tap $(cat /tmp/spin-xy.txt)
 sleep 2
-a11y_dump /tmp/settings-a11y.txt || exit 1
+a11y_expect /tmp/settings-a11y.txt SettingsActivity || exit 1
 
 SAVED_LANG="$before" python3 - <<'PY'
 import os, re, sys

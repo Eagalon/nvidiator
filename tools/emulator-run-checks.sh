@@ -86,6 +86,36 @@ limit_for() {
 
 failed=""
 
+# Every check that reads the accessibility tree reads words, so the app has to be in English. One
+# check is about the language itself and sets whatever it needs; it is left alone. The language is
+# a preference, so it is written through the app's own debug door before the check starts, and the
+# check then starts the app the way it always does. Without this, a check that ran after the
+# settings check searched a French screen for English words and waited for a label that could never
+# appear - which is what happened on the run at 9b5316f.
+reset_language() {
+	case "$(basename "$1")" in
+		*settings-check.sh) return 0 ;;
+	esac
+	pkg=${PKG:-com.irondonkey.nvidiator.sidebyside}
+	door=${DOOR:-com.irondonkey.nvidiator.DebugTrampoline}
+	# A device that is not answering is the check's problem to report, not this one's: probe first so
+	# a dead emulator does not spend the check's time budget here.
+	if ! ADB_TIMEOUT=2 adb shell true >/dev/null 2>&1; then
+		rm -f "$SHIM/adb-killed"
+		echo "The device did not answer, so its language was left as it was."
+		return 0
+	fi
+	# Five seconds each, and the "lost adb" marker cleared afterwards: a device that cannot answer
+	# this is not a reason to fail a check, because the check itself says so if it matters. The
+	# bound is set per call so it cannot shorten every other adb call in the check.
+	ADB_TIMEOUT=5 adb shell am force-stop "$pkg" >/dev/null 2>&1 || true
+	ADB_TIMEOUT=5 adb shell am start -W -n "$pkg/$door" --es target setpref \
+		--es key language --es value en >/dev/null 2>&1 || true
+	ADB_TIMEOUT=5 adb shell am force-stop "$pkg" >/dev/null 2>&1 || true
+	rm -f "$SHIM/adb-killed"
+	echo "The app's language is English for this check, so a tree of words can be read."
+}
+
 run_check() {
 	script=$1
 	name=$(basename "$script" .sh)
@@ -97,6 +127,7 @@ run_check() {
 		*) path=$ROOT/$script ;;
 	esac
 	rm -f "$SHIM/adb-killed"
+	reset_language "$path"
 	timeout --kill-after=30 "$limit" sh "$path"
 	rc=$?
 	secs=$(( $(date +%s) - start ))

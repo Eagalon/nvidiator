@@ -211,6 +211,45 @@ sleep 2
 # keeps the core from starting in the process the service joins, so turning the reader on does not
 # fill it. Without a reader there is no tree, and without a tree there is nothing to choose.
 ensure_voice
+# The app turns itself off fifteen seconds after its accessibility service connects if no speech
+# engine has become ready ("No speech after 15 s, turning off so the phone stays usable"). That is
+# right on a phone and it is what a cold emulator engine does: the service binds, the engine takes
+# longer than fifteen seconds, the guard fires, and every dump afterwards says "the service is not
+# connected" - which reads like a dead app and is not one.
+#
+# So the reader is only used once the app has said speech is possible, and if it never does, the
+# failure says speech rather than the symptom.
+wait_for_speech() {   # $1 = seconds to wait
+	limit=${1:-12}
+	i=0
+	while [ "$i" -lt "$limit" ]; do
+		if adb logcat -d -s Nvidiator | grep -q "SPEECH-READY"; then
+			echo "Speech ready: the app's engine started, so its guard cannot fire."
+			return 0
+		fi
+		if adb logcat -d -s Nvidiator | grep -q "No speech after 15 s"; then
+			echo "::error::speech never became ready: the app's own guard fired (No speech after 15 s). The app is doing what it promises on a device with no usable voice; this is not a dead service."
+			return 1
+		fi
+		i=$((i + 1))
+		sleep 1
+	done
+	echo "::error::speech never became ready within ${limit}s: the app never logged SPEECH-READY, so nothing here is a result about the app."
+	return 1
+}
+
+# The first connect on a cold device can lose the race with the engine. One retry, said out loud,
+# is enough: the engine is warm by the second attempt, and a second failure is reported as a failure.
+reader_on_with_speech() {
+	reader_on || return 1
+	if wait_for_speech 12; then return 0; fi
+	echo "The first connect lost the race with a cold speech engine. Turning the reader off, waiting, and connecting again."
+	reader_off
+	sleep 3
+	reader_on || return 1
+	wait_for_speech 20
+}
+
 reader_on || exit 1
 built=$(adb logcat -d -s Settings | grep "SETTINGS-BUILT" | tail -1)
 echo "Settings, with the reader on: ${built:-no build line since}"

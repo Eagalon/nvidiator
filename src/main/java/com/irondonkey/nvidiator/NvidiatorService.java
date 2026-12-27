@@ -330,6 +330,13 @@ public class NvidiatorService extends AccessibilityService {
     }
 
     private void onSpeechReady() {
+        // Said once, in the log, so a device check can tell "speech is ready" from "the service
+        // connected". They are not the same thing: the app turns itself off fifteen seconds after
+        // connecting if no engine ever became ready, which on an emulator with a cold engine can
+        // happen even though the service bound cleanly.
+        if (speech != null && speech.ready()) {
+            Log.i(TAG, "SPEECH-READY: engine started, speech is possible");
+        }
         if (speech.failed()) {
             if (!Prefs.s(this, Prefs.ENGINE, "").isEmpty() && !speech.usingFallback()) {
                 // The chosen engine never started. Fall back to the phone's engine for this

@@ -13,6 +13,38 @@ Write the entry in the commit that sets the version, before the tag.
 
 
 
+
+## [0.2.2-dev.1+build.2] - 2026-12-27, 0.2.2 dev.1 build 2
+
+### Added
+
+- **The app speaks Arabic.** Every one of its own words is translated, in full, and the phone's
+  language setting picks it up like any other. The translation is rwtuo's, taken in as it was sent.
+
+### Changed
+
+- **Say all stops on a page that keeps loading more, and says why.** On a feed that loads another
+  screenful every time it scrolls, say all used to read on with no stopping point and nothing to say
+  it would ever stop. It now stops after 500 items - the number of lines the speech history keeps,
+  so a reading cannot outlive the record of what it said - and when the limit is what ended it, it
+  says "Say all stopped at its limit." instead of going quiet (issue #21).
+
+- **The update patches and the channel's manifest are attached to the release by the workflow
+  itself.** Publishing a build used to need a second token for the patch host; the workflow now
+  attaches them with the token it already has, so there is one less thing to keep and one less way
+  for a release to half-succeed.
+
+### Important
+
+- **This is a dev build.** It is signed with the dev channel's key, the same one as build 1, and
+  carries a higher version number, so it replaces build 1 on a phone that already has it. That was
+  not tried on a device here.
+
+- **What was not verified on a device.** The emulator checks have not completed a run: the job hangs
+  in the same step every time, four runs in a row, and was cancelled each time rather than left
+  hanging. So the two accessibility checks and the say all cap are proved by their tests and by
+  reading the code, not on a phone. Everything the build job checks - the Python tests, the Java
+  tests, the version, the changelog and both APKs - passed.
 ## [0.2.2-dev.1+build.1] - 2026-12-26, 0.2.2 dev.1 build 1
 
 ### Added

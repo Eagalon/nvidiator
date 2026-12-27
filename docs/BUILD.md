@@ -189,6 +189,11 @@ The scripts below use that door, and CI runs them on an emulator for every build
   panel, and reads every checkable node's description from the tree. It proves a check box is
   described by its label and that the state comes from the platform once, not twice, and that
   pressing OK does not take the app down.
+- `tools/emulator-voice.sh` gives the emulator a default speech engine before a check turns the
+  reader on, named by the package the image has and read back so the log shows it took. The image
+  ships an engine but leaves `tts_default_synth` unset, and the app then does what it promises: no
+  speech after fifteen seconds, so it turns its accessibility service off. That is right on a phone
+  and fatal to a check, and it is what made two checks look like the app was dropping its service.
 - `tools/emulator-warm-up.sh` leaves the app closed and then running with its core up, because a
   check that drives a screen needs the app in a known state first: a screen left open swallows the
   next intent instead of opening the door.

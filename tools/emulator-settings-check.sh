@@ -17,6 +17,9 @@
 # pass without ever creating the case it exists to test.
 set -e
 
+# The reader needs a voice to stay on; see tools/emulator-voice.sh.
+. "$(dirname "$0")/emulator-voice.sh"
+
 adb wait-for-device
 PKG=com.irondonkey.nvidiator.sidebyside
 DOOR=com.irondonkey.nvidiator.DebugTrampoline
@@ -207,6 +210,7 @@ sleep 2
 # The list has to stay empty for this to be the case the finding is about, and the door's noCore
 # keeps the core from starting in the process the service joins, so turning the reader on does not
 # fill it. Without a reader there is no tree, and without a tree there is nothing to choose.
+ensure_voice
 reader_on || exit 1
 built=$(adb logcat -d -s Settings | grep "SETTINGS-BUILT" | tail -1)
 echo "Settings, with the reader on: ${built:-no build line since}"

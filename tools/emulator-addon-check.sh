@@ -12,6 +12,9 @@
 # which is the same one a screen reader reads: a description is only right if the node carries it.
 set -e
 
+# The reader needs a voice to stay on; see tools/emulator-voice.sh.
+. "$(dirname "$0")/emulator-voice.sh"
+
 adb wait-for-device
 PKG=com.irondonkey.nvidiator.sidebyside
 DOOR=com.irondonkey.nvidiator.DebugTrampoline
@@ -158,6 +161,7 @@ echo "Opening the add-on's settings panel."
 adb shell am start -W -n "$PKG/$DOOR" --es target settings --es openAddonPanel "'$PANEL'" >/dev/null
 # A panel is only readable if a reader is on: the descriptions the check is about are the ones the
 # platform hands a screen reader, so the check turns one on the way a person would.
+ensure_voice
 reader_on || exit 1
 
 # The app stops answering while the add-on's panel is asked for: the broadcast that asks it for the

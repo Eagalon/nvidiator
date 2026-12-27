@@ -205,6 +205,12 @@ what the machine looked like, and marks the check as having lost adb so it canno
 that hangs costs its limit and names itself; the job has a 60 minute backstop above that. Proved by
 `tests/test_emulator_runner.py`, which drives the runner with a fake adb and stub checks.
 
+A second lesson from the same checks: the emulator is part of the measurement. The `google_apis`
+image carries a speech engine but leaves `tts_default_synth` unset, so the app's own fifteen-second
+no-speech guard turned the reader's service off partway through a check, and the failure read as the
+app dropping its service. `tools/emulator-voice.sh` now sets the default engine by the package the
+image has and reads it back, so a check that still fails with a voice is a result about the app.
+
 **Size:** M.
 
 ### 0.14 Split tap

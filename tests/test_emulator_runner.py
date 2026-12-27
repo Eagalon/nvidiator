@@ -104,6 +104,49 @@ try:
 	check("all checks passing is green", rc, 0)
 	contains("and it says so", out, "All emulator checks passed.")
 
+	# The emulator has an engine installed but no default one, and the app's fifteen-second
+	# no-speech guard then turns the reader off mid-check. tools/emulator-voice.sh sets the
+	# default by the package the image actually has and reads it back.
+	voice_dir = os.path.join(work, "voice-bin")
+	os.makedirs(voice_dir)
+	state = os.path.join(work, "synth-state")
+	write(os.path.join(voice_dir, "adb"), """#!/bin/sh
+case "$*" in
+	"shell settings get secure tts_default_synth")
+		cat "$FAKE_SYNTH" 2>/dev/null || echo null ;;
+	"shell settings put secure tts_default_synth"*)
+		if [ "${FAKE_TAKES:-1}" = "1" ]; then
+			for a in "$@"; do last=$a; done
+			echo "$last" > "$FAKE_SYNTH"
+		fi ;;
+	"shell pm list packages")
+		echo "package:com.irondonkey.nvidiator.sidebyside"
+		echo "package:com.google.android.tts" ;;
+esac
+exit 0
+""")
+	driver = os.path.join(work, "voice-driver.sh")
+	write(driver, '#!/bin/sh\n. "$1"\nshift\nensure_voice\n')
+	def run_voice(extra):
+		env = dict(os.environ)
+		env["PATH"] = voice_dir + ":" + env.get("PATH", "")
+		env["FAKE_SYNTH"] = state
+		env.update(extra)
+		done = subprocess.run(["sh", driver, os.path.join(ROOT, "tools", "emulator-voice.sh")],
+			cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=60)
+		return done.returncode, done.stdout.decode("utf-8", "replace")
+	if os.path.exists(state):
+		os.remove(state)
+	rc, out = run_voice({})
+	contains("the voice helper sets the engine the image has", out,
+		"Default speech engine: null -> com.google.android.tts (asked for com.google.android.tts)")
+	check("and it does not fail the check by itself", rc, 0)
+	if os.path.exists(state):
+		os.remove(state)
+	rc, out = run_voice({"FAKE_TAKES": "0"})
+	contains("and a default that will not take is a loud error", out,
+		"the default speech engine would not take: asked for com.google.android.tts, the device still says null")
+
 	# A machine with no adb is a loud failure, not a green run.
 	bare = os.path.join(work, "bare")
 	os.makedirs(bare)

@@ -45,8 +45,14 @@ a11y_dump() {   # $1 = file to write the lines to, $2 = how many seconds to wait
 		sleep 1
 	done
 	adb logcat -d -s NvidiatorA11y | sed 's/^.*NvidiatorA11y: //' | tr -d '\r' > "$1"
-	if [ ! -s "$1" ]; then
-		echo "::error::the accessibility tree could not be read: the app's service logged nothing."
+	# logcat writes its own header into the buffer, so a file holding only "--------- beginning of
+	# main" is not a tree: it is a dump that produced nothing. Treating that as a read is how a
+	# check came to say "no checkable node was found" when the truth was "I read an empty file".
+	if [ ! -s "$1" ] || ! grep -q '^A11Y' "$1"; then
+		echo "::error::the accessibility dump held no accessibility lines, so nothing could be read from it."
+		echo "  the file: $1"
+		echo "  what it held:"
+		sed 's/^/    /' "$1" | head -10
 		echo "  the broadcast answered: $door"
 		echo "  the app's process: $(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')"
 		adb logcat -d | grep -iE "NvidiatorA11y|NvidiatorTrampoline|AndroidRuntime|accessibilit" \

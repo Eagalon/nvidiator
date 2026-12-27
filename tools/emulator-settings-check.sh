@@ -53,8 +53,14 @@ a11y_dump() {   # $1 = file to write the lines to
 		sleep 1
 	done
 	adb logcat -d -s NvidiatorA11y | sed 's/^.*NvidiatorA11y: //' | tr -d '\r' > "$1"
-	if [ ! -s "$1" ]; then
-		echo "::error::the accessibility tree could not be read: the app's service logged nothing."
+	# logcat writes its own header into the buffer, so a file holding only "--------- beginning of
+	# main" is not a tree: it is a dump that produced nothing. Treating that as a read is how a
+	# check came to say "no checkable node was found" when the truth was "I read an empty file".
+	if [ ! -s "$1" ] || ! grep -q '^A11Y' "$1"; then
+		echo "::error::the accessibility dump held no accessibility lines, so nothing could be read from it."
+		echo "  the file: $1"
+		echo "  what it held:"
+		sed 's/^/    /' "$1" | head -10
 		echo "  the broadcast answered: $door"
 		echo "  the app's process: $(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')"
 		adb logcat -d | grep -iE "NvidiatorA11y|NvidiatorTrampoline|AndroidRuntime|accessibilit" \
@@ -92,7 +98,23 @@ reader_on() {
 	# A service the platform lists as enabled but never binds gives no tree at all, so being listed
 	# is not evidence and is not accepted as any. The first version of this helper did accept it,
 	# printed "the platform lists the service as enabled", and every dump after that said nothing.
-	echo "::error::the reader never came on: the app's accessibility service did not connect, so there is no tree to read."
+	# The app was started through the door with its core deliberately absent, and a process in that
+	# state does not always pick the service up. Force-stopping it and starting it the way a person
+	# does gives it a process that will, which is worth one attempt before calling it a failure.
+	echo "The service did not connect in the first wait. Force-stopping the app and starting it normally, then waiting again."
+	adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+	sleep 2
+	adb shell am start -W -n "$PKG/com.irondonkey.nvidiator.MainActivity" >/dev/null 2>&1 || true
+	i=0
+	while [ "$i" -lt 25 ]; do
+		if adb logcat -d | grep -q "core: accessibility service connected"; then
+			echo "Reader on after a normal start: the app's accessibility service connected."
+			return 0
+		fi
+		i=$((i + 1))
+		sleep 1
+	done
+	echo "::error::the reader never came on: the app's accessibility service did not connect, even after a normal start, so there is no tree to read."
 	echo "  what the platform says about it:"
 	echo "  it was asked for $SELF"
 	adb shell dumpsys accessibility 2>/dev/null | grep -i "nvidiator\|enabled services\|bound" | head -8 | sed 's/^/    /'

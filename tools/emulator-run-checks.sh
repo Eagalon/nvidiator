@@ -146,6 +146,13 @@ run_check() {
 		failed="$failed $name(hung after ${limit}s)"
 	else
 		echo "::error::$name failed with exit $rc after ${secs}s"
+		# The dump the check was looking at, not a sentence about what it could not find: a check
+		# that says "no node was found" when it read an empty file costs more than the bug.
+		for f in /tmp/addon-panel.txt /tmp/settings-a11y.txt; do
+			[ -f "$f" ] || continue
+			echo "  the last tree it read, $f:"
+			sed 's/^/    /' "$f" | head -20
+		done
 		failed="$failed $name(exit $rc)"
 	fi
 	return 1

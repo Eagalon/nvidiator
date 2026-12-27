@@ -272,7 +272,7 @@ reader_on_with_speech() {
 	wait_for_speech 20
 }
 
-reader_on || exit 1
+reader_on_with_speech || exit 1
 built=$(adb logcat -d -s Settings | grep "SETTINGS-BUILT" | tail -1)
 echo "Settings, with the reader on: ${built:-no build line since}"
 

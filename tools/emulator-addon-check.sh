@@ -274,6 +274,14 @@ PY
 	adb logcat -d -s NvidiatorTrampoline Settings | grep -iE "TRAMPOLINE|SETTINGS-BUILT|panel" | tail -8 | sed 's/^/  /'
 	exit 1
 fi
+# The tree that named the panel has to be the tree that gets parsed. A label found in an older
+# dump and a screen that has since changed is how this check came to read the app's own Settings
+# screen and call it the add-on's panel.
+if ! a11y_dump /tmp/addon-panel.txt 6 || ! grep -qi "$LABEL" /tmp/addon-panel.txt; then
+	echo "::error::the tree that named the panel is not the screen now: a fresh dump does not contain '$LABEL'. The dump is at /tmp/addon-panel.txt and its nodes are printed below."
+	sed 's/^/  /' /tmp/addon-panel.txt | head -20
+	exit 1
+fi
 echo "The panel is up. Reading the accessibility tree."
 
 python3 - <<'PY'

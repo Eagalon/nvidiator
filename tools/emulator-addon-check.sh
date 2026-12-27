@@ -25,7 +25,13 @@ LABEL="navigation sounds"
 # buttons and check boxes - so the checks read the tree the reader actually gets.
 a11y_dump() {   # $1 = file to write the lines to, $2 = how many seconds to wait (default 30)
 	wait_s=${2:-30}
-	adb logcat -c
+	# A clear that fails leaves the previous tree in the buffer, and the check then reads an old
+	# screen as if it were the current one. That is how a wedged app looked like a live one.
+	cleared=$(adb logcat -c 2>&1 | tr -d '\r')
+	if [ -n "$cleared" ]; then
+		echo "::error::the device did not clear its log ($cleared), so any tree read now would be an old one. The app is not answering."
+		return 1
+	fi
 	door=$(adb shell am broadcast -a com.irondonkey.nvidiator.DUMP -p "$PKG" 2>&1 | tr -d '\r' | tail -2)
 	i=0
 	while [ "$i" -lt "$wait_s" ]; do
@@ -133,6 +139,19 @@ adb logcat -c
 adb shell am start -W -n "$PKG/$DOOR" --es target setbool --es key welcomeShown --es value true >/dev/null
 echo "Marked the first-run welcome as seen, so it cannot sit on top of the panel."
 
+# If the app stops answering, this is what says so while it is still true: a delayed look at the
+# process, the platform's view of the service, and the app's own last lines. It runs in the
+# background so the wait itself is not changed by it.
+(
+	sleep 60
+	echo "=== sixty seconds into the panel wait, the app looks like this:"
+	echo "  process: $(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')"
+	echo "  enabled services: $(adb shell settings get secure enabled_accessibility_services 2>/dev/null | tr -d '\r')"
+	adb shell dumpsys accessibility 2>/dev/null | grep -i "nvidiator\|bound services\|enabled services" | head -6 | sed 's/^/    /'
+	echo "  the app's own last lines:"
+	adb logcat -d 2>/dev/null | grep -iE "Nvidiator" | tail -20 | sed 's/^/    /'
+) &
+
 echo "Opening the add-on's settings panel."
 # The panel's title has spaces in it, and adb shell splits on them: without the inner quotes the
 # device receives "--es openAddonPanel Navigation Sound Effects" and the title arrives truncated.
@@ -156,7 +175,7 @@ silent=0
 # about a minute. Ninety rounds was therefore about ninety minutes, and eight was still eight -
 # the last run spent the whole 480 second limit in them and was killed before it could print why.
 # A panel that is going to appear is on the screen by the second round.
-while [ "$i" -lt 3 ]; do
+while [ "$i" -lt 2 ]; do
 	if a11y_dump /tmp/addon-panel.txt 6; then
 		silent=0
 		# The app answers the dump with its own reason when the reader is not connected, and that

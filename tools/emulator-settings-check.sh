@@ -251,6 +251,18 @@ if ! has_spinner /tmp/settings-a11y.txt; then
 	echo "The language row is not on this screen, so the section it lives in is opened first."
 	open_section "Speech" /tmp/settings-a11y.txt || true
 fi
+# A section is longer than the screen, and the tree holds what is on the screen: the Speech section
+# opens on the synthesizer row, with the language row below it. So the list is scrolled a screen at
+# a time until the language row comes into sight, three times at most, and the screen it is on is
+# printed whether or not it is found.
+n=0
+while ! has_spinner /tmp/settings-a11y.txt && [ "$n" -lt 3 ]; do
+	n=$((n + 1))
+	echo "The language row is not on the screen yet; scrolling down (round $n of 3)."
+	adb shell input swipe 160 400 160 150
+	sleep 1
+	a11y_dump /tmp/settings-a11y.txt || exit 1
+done
 head -1 /tmp/settings-a11y.txt
 sed -n 's/.*desc="\([^"]*\)".*/  desc: \1/p' /tmp/settings-a11y.txt | grep -v 'desc: $' | head -10
 

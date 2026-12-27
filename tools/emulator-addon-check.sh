@@ -132,10 +132,11 @@ reader_on || exit 1
 found=""
 i=0
 silent=0
-# Thirty rounds, not ninety. A panel that is going to appear is there in the first few; ninety
-# rounds of a six second dump is ten minutes spent to say what round five already knew, and on
-# 27 December 2026 that is exactly what this check did before it was killed at its limit.
-while [ "$i" -lt 30 ]; do
+# Eight rounds, not ninety, and the number is the point: one round of this loop is a dump that
+# itself waits up to thirty seconds for a tree the app is not producing, so ninety rounds was never
+# a wait, it was fifteen minutes. A panel that is going to appear is on the screen by the second or
+# third round; if it is not there in eight, it is not coming and the evidence is what matters.
+while [ "$i" -lt 8 ]; do
 	if a11y_dump /tmp/addon-panel.txt 6; then
 		silent=0
 		if grep -qi "$LABEL" /tmp/addon-panel.txt; then

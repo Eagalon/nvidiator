@@ -400,6 +400,10 @@
     <string name="notif_channel_updates_note">A newer build of Nvidiator is available. Tapping the notice opens the update screen.</string>
     <string name="update_notice_title">Nvidiator %1$s is available</string>
     <string name="update_notice_text">On the %1$s channel. Tap to see what is new and install it.</string>
+    <string name="update_notice_downloaded">Downloaded. Tap to install it.</string>
+    <string name="update_notice_stopped">The download stopped before it finished.</string>
+    <string name="update_notice_retry">Try again</string>
+    <string name="update_notice_test_done">Downloaded and checked, not installed (a test build).</string>
     <string name="notif_title">Nvidiator screen reader</string>
     <string name="notif_text">Tap to open the Nvidiator menu</string>
     <string name="perm_title">Permissions for add-ons</string>
@@ -712,6 +716,7 @@
     <string name="update_skip">Skip this version</string>
     <string name="update_skipped">Skipped %1$s. It will not be offered again; a later version will.</string>
     <string name="update_downloading">Downloading the update...</string>
+    <string name="update_downloading_background">Downloading the update in the background. You can leave this screen; a notification will tell you when it is ready, or if it stopped.</string>
     <string name="update_downloaded">Downloaded. Android\'s installer is opening.</string>
     <string name="update_download_failed">The update could not be downloaded. Try again later.</string>
     <string name="update_install_permission_title">Allow Nvidiator to install apps</string>

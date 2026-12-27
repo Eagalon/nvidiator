@@ -153,6 +153,14 @@ public class UpdateActivity extends Activity {
         installButton.setEnabled(false);
         status.setText(getString(R.string.update_downloading));
         final String version = found.optString("version", "");
+        if (!auto) {
+            // A foreground service, so the download survives this screen closing, the app going to
+            // the background and the phone sleeping, and so its progress and its failure are both
+            // visible from anywhere. A test still runs it here, because the test reads this log.
+            UpdateDownloadService.start(this, url, name, version, false);
+            status.setText(getString(R.string.update_downloading_background));
+            return;
+        }
         new Thread(() -> {
             // A patch first: it is a few MB instead of the whole APK. If anything about it is in
             // doubt - no patch for this build, a checksum that does not match, a signature that is

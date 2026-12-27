@@ -8,6 +8,9 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Installing a downloaded update: Android asks the person to allow this the first time. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- An update download runs in a foreground service so leaving the screen cannot kill it. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <!-- Only adb can grant this; it lets the Exit menu switch straight to TalkBack. -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
@@ -153,6 +156,10 @@
         <activity android:name=".UpdateActivity" android:exported="false"
             android:label="@string/update_title" />
         <!-- Serves the downloaded update APK to Android's package installer, and nothing else. -->
+        <!-- Fetches an update in the background: a patch or the whole APK, then Android's installer. -->
+        <service android:name=".UpdateDownloadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
         <provider android:name=".ApkProvider"
             android:authorities="${applicationId}.apk"
             android:exported="false"

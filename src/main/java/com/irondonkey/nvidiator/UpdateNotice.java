@@ -21,12 +21,12 @@ import android.util.Log;
 final class UpdateNotice {
     private static final String TAG = "NvidiatorUpdate";
     /** Its own channel, so a person can silence update notices without silencing the reader. */
-    private static final String CHANNEL = "updates";
+    static final String CHANNEL = "updates";
     private static final int ID = 4711;
 
     private UpdateNotice() {}
 
-    private static void channel(Context c) {
+    static void channel(Context c) {
         if (Build.VERSION.SDK_INT < 26) return;
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;

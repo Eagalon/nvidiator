@@ -282,6 +282,12 @@ if ! a11y_dump /tmp/addon-panel.txt 6 || ! grep -qi "$LABEL" /tmp/addon-panel.tx
 	sed 's/^/  /' /tmp/addon-panel.txt | head -20
 	exit 1
 fi
+nodes=$(grep -c '^A11Y node' /tmp/addon-panel.txt 2>/dev/null || echo 0)
+if [ "$nodes" -lt 3 ]; then
+	echo "::error::the tree named the panel but held only $nodes node(s), so there is nothing to read. The dump is at /tmp/addon-panel.txt."
+	sed 's/^/  /' /tmp/addon-panel.txt | head -20
+	exit 1
+fi
 echo "The panel is up. Reading the accessibility tree."
 
 python3 - <<'PY'

@@ -54,6 +54,7 @@ and no braille, so build both first.
 export ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/27.2.12479018
 sh tools/build_espeak_android.sh
 sh tools/build_liblouis_android.sh
+python3 tools/build_catalogue_snapshot.py
 ```
 
 The first writes `src/main/jniLibs/arm64-v8a/libespeak-ng.so`, the same for `x86_64`, and
@@ -61,6 +62,13 @@ The first writes `src/main/jniLibs/arm64-v8a/libespeak-ng.so`, the same for `x86
 for both ABIs and `src/main/assets/liblouis-tables.zip`. Each script explains at the top what it
 builds and why, including why the voice data comes from a host build: eSpeak compiles its own data
 by running its own binary, and an Android binary does not run on the machine doing the building.
+
+The third writes `src/main/assets/addonStore/catalogue-en.json`, a trimmed copy of NV Access's
+add-on catalogue, about 300 KB. The app's add-on store reads the live catalogue over the network and
+keeps a copy, so the bundled one is used only on a first run with no connection, where an empty list
+would be the only thing a person met. It is not committed: the build fetches it, and the build fails
+rather than shipping a stale or partial copy. `tests/test_addon_catalogue_snapshot.py` checks what
+it produced.
 
 CI passes `-PrequireEspeak` and `-PrequireBraille` to Gradle, which turns a missing piece into a
 readable build failure instead of an APK that installs and then cannot speak. Use the same flags if

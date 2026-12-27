@@ -21,6 +21,9 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.Locale;
 
 public class OnlineAddonsActivity extends Activity {
@@ -285,8 +288,33 @@ public class OnlineAddonsActivity extends Activity {
         }).start();
     }
 
-    private void load(boolean force) {
-        if (busy) return;
+    /**
+     * Copies the catalogue that shipped inside the APK into the cache, once, and returns it. The
+     * store uses it only when there is no saved copy and no network, which is a first run on a
+     * phone with no connection: without it the person met an empty list and nothing else. The file
+     * may not exist (a developer build that skipped the generator), and then the store behaves as
+     * it did before, so this never fails the screen.
+     */
+    private File bundledCatalogue(File cache, String lang) {
+        File out = new File(cache, "snapshot-" + lang + ".json");
+        if (out.isFile() && out.length() > 0) return out;
+        for (String name : new String[]{"addonStore/catalogue-" + lang + ".json", "addonStore/catalogue-en.json"}) {
+            File tmp = new File(cache, "snapshot.tmp");
+            try (InputStream in = getAssets().open(name); OutputStream os = new FileOutputStream(tmp)) {
+                byte[] buf = new byte[65536];
+                int n;
+                while ((n = in.read(buf)) > 0) os.write(buf, 0, n);
+                os.close();
+                if (!tmp.renameTo(out)) return tmp;
+                return out;
+            } catch (Throwable ignored) {
+                // No snapshot in this build: the store falls back to the network alone.
+            }
+        }
+        return out;
+    }
+
+    private void load(boolean force) {        if (busy) return;
         busy = true;
         say(getString(R.string.online_loading));
         new Thread(() -> {
@@ -296,7 +324,8 @@ public class OnlineAddonsActivity extends Activity {
                 Locale l = Locale.getDefault();
                 String lang = l.getCountry().isEmpty() ? l.getLanguage() : l.getLanguage() + "_" + l.getCountry();
                 File cache = new File(getCacheDir(), "addonStore");
-                json = store().callAttr("loadCatalogueJson", cache.getAbsolutePath(), lang, force).toString();
+                json = store().callAttr("loadCatalogueJson", cache.getAbsolutePath(), lang, force,
+                        bundledCatalogue(cache, lang).getAbsolutePath()).toString();
             } catch (Throwable e) {
                 json = "{\"error\":\"" + getString(R.string.online_failed_start) + "\"}";
             }
@@ -310,6 +339,7 @@ public class OnlineAddonsActivity extends Activity {
                     loaded = true;
                     runSearch();
                     if ("old cache".equals(source)) say(getString(R.string.online_old_copy));
+                    else if ("bundled".equals(source)) say(getString(R.string.online_bundled_copy));
                 });
             } catch (Exception e) {
                 runOnUiThread(() -> { busy = false; say(getString(R.string.online_failed_start)); });

@@ -321,12 +321,19 @@ jobs:
           key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle', 'gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: gradle-${{ runner.os }}-
 
+      # The add-on catalogue that ships in the APK, built here from the live one. Not committed, so
+      # it can never describe an add-on that has left the store; the generator fails the build if it
+      # cannot fetch the catalogue or if any entry cannot be verified. The test below then checks
+      # what this produced, which is why it runs after this step and not before.
+      - name: Build the offline add-on catalogue
+        run: python3 tools/build_catalogue_snapshot.py
+
       # The tests that pass on a clean clone. The rest of tests/ needs bundles from the build
       # machine (/tmp/targets) or add-ons that are not in the tree, so they are not run here
       # rather than being run and ignored.
       - name: Python tests
         run: |
-          for t in test_about test_addon_api_version test_addon_library test_addons test_analysis test_braille_louis test_bridge \
+          for t in test_about test_addon_api_version test_addon_catalogue_snapshot test_addon_library test_addons test_analysis test_braille_louis test_bridge \
                    test_changelog test_console test_displaystring test_emulator_gate test_espeak_files test_exit_codes \
                    test_announcement test_apk_certificate test_fork_pull_requests test_gestures test_patch \
                    test_health test_inbox_gate test_keystores test_menu test_notifications test_own_strings test_package_name \

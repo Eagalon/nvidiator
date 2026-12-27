@@ -197,11 +197,12 @@ def _langCandidates(lang: str) -> list:
 	return out
 
 
-def loadCatalogue(cacheDir: str, lang: str = "en", force: bool = False) -> str:
+def loadCatalogue(cacheDir: str, lang: str = "en", force: bool = False, snapshot: str = "") -> str:
 	"""Loads the catalogue: from the network when the copy is older than six hours (or force), else
 	from the saved copy. If the network fails and an older copy exists, that is used and the answer
-	says so. Returns JSON: {"count": n, "source": "network" | "cache" | "old cache"}. Raises
-	StoreError when there is nothing to show."""
+	says so. If there is no saved copy at all, the snapshot that shipped in the APK is used, and the
+	answer says "bundled". Returns JSON: {"count": n, "source": "network" | "cache" | "old cache" |
+	"bundled"}. Raises StoreError when there is nothing to show at all."""
 	global _catalogue, _catalogueInfo
 	os.makedirs(cacheDir, exist_ok=True)
 	path = _cacheFile(cacheDir, lang)
@@ -246,6 +247,19 @@ def loadCatalogue(cacheDir: str, lang: str = "en", force: bool = False) -> str:
 		_catalogue = saved["addons"]
 		_catalogueInfo = {"count": len(_catalogue), "source": "old cache"}
 		return json.dumps(_catalogueInfo)
+	# Nothing saved and no network. The APK carries a copy of the catalogue for exactly this: a
+	# first run on a phone with no connection, where an empty list would be the only thing the
+	# person met. It is a copy, so the answer says so and the screen says so.
+	if snapshot and os.path.isfile(snapshot):
+		try:
+			with open(snapshot, encoding="utf-8") as f:
+				bundled = json.load(f)
+		except (OSError, ValueError):
+			bundled = None
+		if bundled:
+			_catalogue = bundled
+			_catalogueInfo = {"count": len(_catalogue), "source": "bundled"}
+			return json.dumps(_catalogueInfo)
 	raise lastError or StoreError("Could not load the add-on list.")
 
 
@@ -270,7 +284,9 @@ def search(query: str = "", includePrerelease: bool = False, offset: int = 0, li
 			continue
 		if category and category not in categoriesOf(e):
 			continue
-		hay = " ".join((e["name"], e["id"], e["description"], e["publisher"])).casefold()
+		# The snapshot that ships in the APK carries no descriptions, so every field here is
+		# optional: a search over the bundled copy still works, it just has less to match on.
+		hay = " ".join((e.get("name", ""), e.get("id", ""), e.get("description", ""), e.get("publisher", ""))).casefold()
 		if all(w in hay for w in words):
 			hits.append((e, compatible))
 	if sort == "newest":
@@ -283,7 +299,7 @@ def search(query: str = "", includePrerelease: bool = False, offset: int = 0, li
 		hits.sort(key=lambda h: (h[0]["name"].casefold(), h[0]["channel"]))
 	items = []
 	for e, compatible in hits[max(offset, 0): max(offset, 0) + limit]:
-		item = {k: e[k] for k in ("id", "name", "version", "channel", "publisher", "description")}
+		item = {k: e.get(k, "") for k in ("id", "name", "version", "channel", "publisher", "description")}
 		item["support"] = addonSupport.status(e["id"], e["channel"]) or "partial"
 		item["compatible"] = compatible
 		item["minNVDA"] = e.get("minNVDA", "")
@@ -308,7 +324,7 @@ def suggested() -> str:
 	for want in SUGGESTED:
 		for e in _catalogue:
 			if e["id"] == want and e["channel"] == "stable":
-				item = {k: e[k] for k in ("id", "name", "version", "channel", "publisher", "description")}
+				item = {k: e.get(k, "") for k in ("id", "name", "version", "channel", "publisher", "description")}
 				item["support"] = addonSupport.status(e["id"], e["channel"]) or "partial"
 				items.append(item)
 				break
@@ -453,10 +469,10 @@ def download(addonId: str, channel: str, destDir: str) -> str:
 # --- for the Java side: never raise, always JSON ----------------------------------------------
 
 
-def loadCatalogueJson(cacheDir: str, lang: str = "en", force: bool = False) -> str:
+def loadCatalogueJson(cacheDir: str, lang: str = "en", force: bool = False, snapshot: str = "") -> str:
 	"""loadCatalogue, with a StoreError turned into {"error": message}."""
 	try:
-		return loadCatalogue(cacheDir, lang, force)
+		return loadCatalogue(cacheDir, lang, force, snapshot)
 	except StoreError as e:
 		return json.dumps({"error": str(e)})
 	except Exception:

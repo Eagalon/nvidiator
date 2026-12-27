@@ -340,6 +340,7 @@
     <string name="online_channel">%1$s channel</string>
     <string name="online_downloading">Downloading %1$s</string>
     <string name="online_old_copy">No internet. Showing the list saved earlier.</string>
+    <string name="online_bundled_copy">No internet. Showing the add-on list that came with this build, which may be out of date.</string>
     <string name="online_failed_start">Could not load the add-on list.</string>
     <string name="online_failed_download">The download failed.</string>
     <string name="online_download_site">Download from official site</string>

@@ -20,3 +20,7 @@ src/main/assets/espeak-ng-data.zip
 # Built by tools/build_liblouis_android.sh, for the same reason: the braille library and the
 # tables it needs are rebuilt, never committed.
 src/main/assets/liblouis-tables.zip
+
+# Built by tools/build_catalogue_snapshot.py from the live add-on catalogue, so the copy in the APK
+# can never describe an add-on that is no longer there. Never committed: the build fetches it.
+src/main/assets/addonStore/catalogue-*.json

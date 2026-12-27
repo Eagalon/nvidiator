@@ -126,6 +126,13 @@ echo "Installed: $installed"
 
 adb shell am force-stop "$PKG"
 adb logcat -c
+# The first-run welcome dialog is the window on top whenever a reader connects, so every dump would
+# report that dialog instead of the panel behind it - which is what the run at 1ed4abc showed, in
+# French, because the settings check leaves the language at fr_FR. Its own preference says it has
+# been seen, which is what pressing OK writes, and the door can set it before the reader comes on.
+adb shell am start -W -n "$PKG/$DOOR" --es target setbool --es key welcomeShown --es value true >/dev/null
+echo "Marked the first-run welcome as seen, so it cannot sit on top of the panel."
+
 echo "Opening the add-on's settings panel."
 # The panel's title has spaces in it, and adb shell splits on them: without the inner quotes the
 # device receives "--es openAddonPanel Navigation Sound Effects" and the title arrives truncated.

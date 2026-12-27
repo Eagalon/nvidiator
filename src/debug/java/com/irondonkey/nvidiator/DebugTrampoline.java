@@ -137,6 +137,24 @@ public class DebugTrampoline extends Activity {
             finish();
             return;
         }
+        if ("setbool".equals(target)) {
+            // setpref writes a string, and a preference the app reads with getBoolean cannot be set
+            // through it: SharedPreferences keeps the type, so the app would see a String where it
+            // asks for a boolean. The first-run welcome dialog is exactly that case, and a check
+            // that needs it out of the way has no other way to say so.
+            String key = getIntent().getStringExtra("key");
+            String value = getIntent().getStringExtra("value");
+            if (key == null || key.isEmpty()) {
+                Log.i(TAG, "TRAMPOLINE: setbool needs a key");
+                finish();
+                return;
+            }
+            boolean on = value == null || value.isEmpty() || Boolean.parseBoolean(value);
+            boolean wrote = Prefs.get(this).edit().putBoolean(key, on).commit();
+            Log.i(TAG, "TRAMPOLINE: BOOL-SET " + key + "=" + on + " wrote=" + wrote);
+            finish();
+            return;
+        }
         if ("dumpprefs".equals(target)) {
             String keys = getIntent().getStringExtra("keys");
             for (String k : (keys == null ? "" : keys).split(",")) {

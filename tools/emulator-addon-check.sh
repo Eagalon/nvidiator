@@ -152,9 +152,18 @@ while [ "$i" -lt 3 ]; do
 		# service is not connected" every time, because asking for the add-on's panel had taken the
 		# service down. Retrying that is three more minutes of the same answer.
 		if grep -q "accessibility service is not connected" /tmp/addon-panel.txt; then
-			echo "::error::the reader's own accessibility service dropped when the add-on's settings panel was asked for. The app says so itself:"
+			echo "::error::the reader's own accessibility service is gone by the time the panel is read. The app says so itself:"
 			sed 's/^/  /' /tmp/addon-panel.txt
-			echo "  That is the app's report about itself, not the harness failing to read it."
+			# Which way it went matters: a service the app turned off itself is still listed in the
+			# secure setting, one the platform unbound is not, and a process that died says so in
+			# the crash log. Printing all three is what turns this from a mystery into a cause.
+			echo "  the service the platform is asked for: $(adb shell settings get secure enabled_accessibility_services 2>/dev/null | tr -d '\r')"
+			echo "  accessibility_enabled: $(adb shell settings get secure accessibility_enabled 2>/dev/null | tr -d '\r')"
+			echo "  the app's process: $(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')"
+			echo "  what the platform says about it:"
+			adb shell dumpsys accessibility 2>/dev/null | grep -i "nvidiator\|bound services\|enabled services" | head -8 | sed 's/^/    /'
+			echo "  the app's own last words:"
+			adb logcat -d 2>/dev/null | grep -iE "NvidiatorService|NvidiatorCrash|NvidiatorSpeech|Nvidiator:|No speech" | tail -25 | sed 's/^/    /'
 			exit 1
 		fi
 		if grep -qi "$LABEL" /tmp/addon-panel.txt; then

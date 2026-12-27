@@ -211,7 +211,46 @@ reader_on || exit 1
 built=$(adb logcat -d -s Settings | grep "SETTINGS-BUILT" | tail -1)
 echo "Settings, with the reader on: ${built:-no build line since}"
 
+# The language row is inside the Speech section, and a dump of the top of Settings shows only the
+# section buttons - which is what this check read on 27 December 2026, when it failed with "no node
+# describes itself as the language spinner" while looking at the wrong screen. So the screen is read
+# first, and if the spinner is not on it the section named in the tree is opened and the screen is
+# read again. A check that calls the app broken because it opened the wrong screen is worse than no
+# check: it teaches everyone to ignore red.
+has_spinner() {   # $1 = dump file
+	grep -qi 'desc="[^"]*language' "$1"
+}
+
+open_section() {   # $1 = section to open, $2 = dump file
+	xy=$(python3 - "$1" "$2" <<'PY'
+import re, sys
+section, path = sys.argv[1], sys.argv[2]
+for line in open(path, encoding="utf-8").read().splitlines():
+	m = re.search(r'text="([^"]*)"', line)
+	d = re.search(r'desc="([^"]*)"', line)
+	label = (m.group(1) if m else "") or (d.group(1) if d else "")
+	xy = re.search(r"at=(\d+),(\d+)", line)
+	if label.strip().lower() == section.lower() and xy:
+		print("%s %s" % (xy.group(1), xy.group(2)))
+		break
+PY
+)
+	if [ -z "$xy" ]; then
+		echo "  the '$1' section is not on this screen either, so it could not be opened"
+		return 1
+	fi
+	echo "Opening the '$1' section at $xy: the language row is inside it."
+	adb shell input tap $xy
+	sleep 2
+	a11y_dump "$2" || return 1
+	return 0
+}
+
 a11y_dump /tmp/settings-a11y.txt || exit 1
+if ! has_spinner /tmp/settings-a11y.txt; then
+	echo "The language row is not on this screen, so the section it lives in is opened first."
+	open_section "Speech" /tmp/settings-a11y.txt || true
+fi
 head -1 /tmp/settings-a11y.txt
 sed -n 's/.*desc="\([^"]*\)".*/  desc: \1/p' /tmp/settings-a11y.txt | grep -v 'desc: $' | head -10
 
@@ -226,7 +265,8 @@ for line in lines:
         sp = line
         break
 if sp is None:
-    print("::error::no node describes itself as the language spinner")
+    print("::error::no node describes itself as the language spinner, on the screen this check ended up on")
+    print("  the screen it was on: %s" % (lines[0] if lines else "(nothing was read)"))
     print("  the tree held %d lines; here they are, so the next run knows which window it read:" % len(lines))
     for line in lines[:40]:
         print("    %s" % line)

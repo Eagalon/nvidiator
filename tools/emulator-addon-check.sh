@@ -132,7 +132,10 @@ reader_on || exit 1
 found=""
 i=0
 silent=0
-while [ "$i" -lt 90 ]; do
+# Thirty rounds, not ninety. A panel that is going to appear is there in the first few; ninety
+# rounds of a six second dump is ten minutes spent to say what round five already knew, and on
+# 27 December 2026 that is exactly what this check did before it was killed at its limit.
+while [ "$i" -lt 30 ]; do
 	if a11y_dump /tmp/addon-panel.txt 6; then
 		silent=0
 		if grep -qi "$LABEL" /tmp/addon-panel.txt; then
@@ -152,7 +155,9 @@ while [ "$i" -lt 90 ]; do
 	sleep 1
 done
 if [ -z "$found" ]; then
-	echo "::error::the add-on's settings panel never appeared (no node naming '$LABEL'). Nothing was tested."
+	echo "::error::the add-on's settings panel never appeared (no node naming '$LABEL') after $i rounds of reading the tree. Nothing was tested."
+	echo "  What the app was doing while the door was asked:"
+	adb logcat -d -s NvidiatorTrampoline NvidiatorA11y 2>/dev/null | tail -15 | sed 's/^/    /'
 	a11y_dump /tmp/addon-panel.txt || true
 	python3 - <<'PY'
 import re

@@ -133,7 +133,7 @@ reader_on || exit 1
 # tree never comes back, so waiting the general ninety seconds for it, three times over, is four
 # minutes spent to learn what twenty seconds says. This phase gets its own, shorter bound; the
 # checks before it keep the general one.
-ADB_TIMEOUT=20
+ADB_TIMEOUT=10
 export ADB_TIMEOUT
 
 found=""
@@ -147,6 +147,16 @@ silent=0
 while [ "$i" -lt 3 ]; do
 	if a11y_dump /tmp/addon-panel.txt 6; then
 		silent=0
+		# The app answers the dump with its own reason when the reader is not connected, and that
+		# is the finding, not a slow screen: on 27 December 2026 it said "the app's accessibility
+		# service is not connected" every time, because asking for the add-on's panel had taken the
+		# service down. Retrying that is three more minutes of the same answer.
+		if grep -q "accessibility service is not connected" /tmp/addon-panel.txt; then
+			echo "::error::the reader's own accessibility service dropped when the add-on's settings panel was asked for. The app says so itself:"
+			sed 's/^/  /' /tmp/addon-panel.txt
+			echo "  That is the app's report about itself, not the harness failing to read it."
+			exit 1
+		fi
 		if grep -qi "$LABEL" /tmp/addon-panel.txt; then
 			found="yes"
 			break

@@ -164,6 +164,19 @@ reader_on || exit 1
 # tree never comes back, so waiting the general ninety seconds for it, three times over, is four
 # minutes spent to learn what twenty seconds says. This phase gets its own, shorter bound; the
 # checks before it keep the general one.
+# The add-on's settings open on its own donation prompt the first time, and that prompt is the
+# window the tree reports - so the check sat looking for a panel that was behind it. The owner
+# decided on 26 December that the prompt stays, so the check does what a person does: tick "do not
+# show this again" and close it, and then read the panel it was covering.
+a11y_dump /tmp/addon-panel.txt 6 || true
+if grep -qi 'support navSounds development' /tmp/addon-panel.txt; then
+	tick=$(sed -n 's/.*text="do not show this again".*at=\([0-9]*\),\([0-9]*\).*/\1 \2/p' /tmp/addon-panel.txt | head -1)
+	close_xy=$(sed -n 's/.*text="close".*at=\([0-9]*\),\([0-9]*\).*/\1 \2/p' /tmp/addon-panel.txt | head -1)
+	echo "The add-on's donation prompt is in front of its settings. Ticking it off and closing it the way a person would."
+	if [ -n "$tick" ]; then adb shell input tap $tick; sleep 1; else echo "  no 'do not show this again' box was in the tree"; fi
+	if [ -n "$close_xy" ]; then adb shell input tap $close_xy; sleep 2; else echo "  no close button was in the tree"; fi
+fi
+
 ADB_TIMEOUT=10
 export ADB_TIMEOUT
 

@@ -191,6 +191,20 @@ These need a device. A test would open a page of 60 paragraphs between two headi
 and one with bars fixed to the top and bottom, and check that swipes, H, Shift+H and say all reach the
 last paragraph and come back, that a status message is spoken when a button changes it, and that a
 button that renames itself says its new name once.
+**The emulator job hung, and now cannot.** On 26 December 2026 four runs in a row entered the
+emulator step and never left it, two on dev, one on main and one release run, each cancelled by
+hand after 20 to 70 minutes. The cause was in the checks, not in the emulator: the log of the first
+ends on "Installing the Navigation Sound Effects add-on from the app's own library." and says
+nothing for the next fifty-five minutes. Every check drove the device through `adb` with no
+timeout anywhere, so an `adb shell am start -W` that never returned - or any call against an
+emulator that had died - waited for ever, and the job had no way to tell that from slow work. The
+emulator itself was never the problem: it boots in about ten seconds on the hosted runner, headless,
+with KVM, and `sys.boot_completed` arrives. `tools/emulator-run-checks.sh` now runs every check
+under its own limit and puts every adb call through a shim that kills it after 90 seconds, prints
+what the machine looked like, and marks the check as having lost adb so it cannot pass. A check
+that hangs costs its limit and names itself; the job has a 60 minute backstop above that. Proved by
+`tests/test_emulator_runner.py`, which drives the runner with a fake adb and stub checks.
+
 **Size:** M.
 
 ### 0.14 Split tap

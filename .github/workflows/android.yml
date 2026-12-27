@@ -756,6 +756,10 @@ jobs:
     needs: build
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    # A check that sticks must not hold the run open: the checks have their own limits (see
+    # tools/emulator-run-checks.sh), and this is the backstop above all of them - the per-check
+    # limits add up to 52 minutes in the worst case, so this only catches something outside them.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -781,21 +785,22 @@ jobs:
           target: default
           arch: x86_64
           disable-animations: true
-          # The steps live in tools/emulator-install-check.sh: this action runs a multi-line
-          # script one line at a time, so loops and conditionals have to be in a file.
-          # The install check runs first because it is what installs the app; the update check
-          # starts a screen of the installed app and cannot run before that. Both run, and one
-          # failing does not hide the other's result.
-          # The settings and launch checks come next because neither needs the network or a core:
-          # they stop the app, put it in the state the finding is about, and read the saved
-          # preference from outside it. Running them before the update check also means the app
-          # they find is the one install left behind, not one that has since downloaded 120 MB.
-          # The About check runs before the update check on purpose: the update check pulls a 120 MB
-          # APK through the emulator, and after that the machine is loaded enough that the app's
-          # Python core can take a minute or more to come up, which is a poor moment to photograph a
-          # screen that reports on the core. Both are best effort about the core now: the app itself
-          # waits for it and says so when it cannot, which is the right place for that patience.
-          script: sh tools/emulator-install-check.sh; REPORT=$?; sh tools/emulator-editor-check.sh; EDITOR=$?; sh tools/emulator-settings-check.sh; SETTINGS=$?; sh tools/emulator-addon-check.sh; ADDON=$?; sh tools/emulator-launch-check.sh; LAUNCH=$?; sh tools/emulator-about-check.sh; ABOUT=$?; sh tools/emulator-update-check.sh; UPDATE=$?; sh tools/emulator-crash-check.sh; CRASH=$?; [ "$ABOUT" = "0" ] && [ "$UPDATE" = "0" ] && [ "$REPORT" = "0" ] && [ "$EDITOR" = "0" ] && [ "$SETTINGS" = "0" ] && [ "$ADDON" = "0" ] && [ "$LAUNCH" = "0" ] && [ "$CRASH" = "0" ]
+          # The steps live in tools/emulator-run-checks.sh, which runs each check in
+          # tools/emulator-*-check.sh under its own timeout and fails the job naming the one that
+          # did not pass. This action runs a multi-line script one line at a time, so loops,
+          # conditionals and timeouts have to be in a file.
+          #
+          # The order matters. The install check runs first because it is what installs the app;
+          # the update check starts a screen of the installed app and cannot run before that. The
+          # settings and launch checks come next because neither needs the network or a core: they
+          # stop the app, put it in the state the finding is about, and read the saved preference
+          # from outside it. Running them before the update check also means the app they find is
+          # the one install left behind, not one that has since downloaded 120 MB. The About check
+          # runs before the update check on purpose: the update check pulls a 120 MB APK through
+          # the emulator, and after that the machine is loaded enough that the app's Python core
+          # can take a minute or more to come up, which is a poor moment to photograph a screen
+          # that reports on the core.
+          script: sh tools/emulator-run-checks.sh
 
       # The picture is the point of the About check: a screenshot answers "is this the screen a
       # person gets, in this order", which no assertion in a headless test can. Uploaded on every

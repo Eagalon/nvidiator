@@ -122,15 +122,23 @@ checkTrue("and refuses to guess if the artifact holds anything else",
 checkTrue("and says which file it served", "copied from $APK" in update)
 
 workflow = open(os.path.join(ROOT, ".github", "workflows", "android.yml"), encoding="utf-8").read()
+# The checks are listed in tools/emulator-run-checks.sh now, not in the workflow: it runs each one
+# under its own timeout, so the list, the order and the bound live together.
+runner = open(os.path.join(ROOT, "tools", "emulator-run-checks.sh"), encoding="utf-8").read()
+checkTrue("the job runs the checks through the bounded runner",
+	"script: sh tools/emulator-run-checks.sh" in workflow)
+# The order that matters is the list the runner works through, not the file as a whole: the limits
+# are named in a case statement above it, in no particular order.
+order = runner[runner.index('checks="tools/emulator-install-check.sh'):]
 checkTrue("the About check runs before the update check, which loads the emulator",
-	workflow.index("emulator-about-check.sh") < workflow.index("emulator-update-check.sh"))
+	order.index("emulator-about-check.sh") < order.index("emulator-update-check.sh"))
 # A crash that leaves nothing behind is a bug nobody can find. The harness crashes the app on
-# purpose and reads the file the handler wrote, and its exit code has to fail the job like the
-# other checks do.
+# purpose and reads the file the handler wrote, and its result has to fail the job like the other
+# checks do.
 checkTrue("the emulator crashes the app on purpose and checks what it left",
-	"emulator-crash-check.sh" in workflow)
-checkTrue("and a crash report that was not written fails the run",
-	'"$CRASH" = "0"' in workflow)
+	"emulator-crash-check.sh" in runner)
+checkTrue("and a check that did not pass fails the run",
+	'if [ -n "$failed" ]' in runner and "exit 1" in runner)
 
 # A signed run builds both variants, so the artifact holds a release APK and a debug one. What
 # reaches a release must be decided by the artifact rather than by the order of the steps: the

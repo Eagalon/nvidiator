@@ -1,0 +1,147 @@
+#!/bin/sh
+# Runs the emulator checks with a bound on every wait, so a check that sticks fails the job in
+# minutes with evidence instead of holding the run open until someone cancels it.
+#
+# Why this exists: on 26 December 2026 four runs in a row (two on dev, one on main, one release)
+# entered the emulator step and never left it. The log of the first of them ends on the line
+# "Installing the Navigation Sound Effects add-on from the app's own library." and then says
+# nothing for fifty-five minutes until it was cancelled. Nothing in the checks had a timeout: an
+# `adb shell am start -W` that never returns, or an `adb` call against an emulator that has died,
+# waits for ever, and the job has no way to tell that from slow work.
+#
+# So every adb call in every check goes through a shim that kills it after ADB_TIMEOUT seconds and
+# prints what the machine looked like, and every check as a whole runs under its own timeout. A
+# stuck check now costs at most that limit and names itself in the failure.
+#
+#   sh tools/emulator-run-checks.sh                 # every check, in the order the job needs
+#   sh tools/emulator-run-checks.sh tools/x.sh      # just that one, for working on it
+#
+# EMULATOR_CHECK_LIMIT overrides every per-check limit (the tests use it), ADB_TIMEOUT overrides
+# the bound on one adb call.
+set -u
+
+HERE=$(cd "$(dirname "$0")" && pwd)
+ROOT=$(cd "$HERE/.." && pwd)
+cd "$ROOT" || exit 1
+
+ADB_TIMEOUT=${ADB_TIMEOUT:-90}
+
+REAL_ADB=$(command -v adb || true)
+if [ -z "$REAL_ADB" ]; then
+	echo "::error::no adb on PATH. The emulator cannot be driven, and nothing here is a result about the app."
+	exit 1
+fi
+
+# The shim: every adb call the checks make goes through this, and none of them can wait for ever.
+SHIM=$(mktemp -d)
+trap 'rm -rf "$SHIM"' EXIT
+cat > "$SHIM/adb" <<EOF
+#!/bin/sh
+timeout --kill-after=10 "$ADB_TIMEOUT" "$REAL_ADB" "\$@"
+rc=\$?
+if [ "\$rc" -eq 124 ] || [ "\$rc" -eq 137 ]; then
+	# A check that lost adb is not a pass, whatever its own exit code says: the checks read the
+	# device, and a check that could not read it has proved nothing.
+	: > "$SHIM/adb-killed"
+	echo "::error::adb \$* did not answer within ${ADB_TIMEOUT}s, so it was killed."
+	echo "  adb devices:"; timeout 5 "$REAL_ADB" devices 2>&1 | sed 's/^/    /'
+	echo "  emulator processes:"; ps -ef | grep -i qemu-system | grep -v grep | head -3 | sed 's/^/    /'
+	echo "  the app on the device:"; timeout 5 "$REAL_ADB" shell pidof "\${PKG:-com.irondonkey.nvidiator}" 2>&1 | sed 's/^/    /'
+	exit 1
+fi
+exit \$rc
+EOF
+chmod +x "$SHIM/adb"
+PATH="$SHIM:$PATH"
+export PATH
+
+# The evidence worth having when something hangs: is the device still there, what was the app
+# doing, and is the emulator process alive at all.
+evidence() {
+	echo "--- adb devices"
+	timeout 10 "$REAL_ADB" devices 2>&1 | sed 's/^/  /'
+	echo "--- logcat, last 40 lines"
+	timeout 15 "$REAL_ADB" logcat -d -t 40 2>&1 | sed 's/^/  /'
+	echo "--- emulator processes"
+	ps -ef | grep -i qemu-system | grep -v grep | head -3 | sed 's/^/  /'
+}
+
+# Each check gets the time it needs when it works: the update check pulls a 120 MB APK through the
+# emulator, and the install check builds the app's state from nothing.
+limit_for() {
+	if [ -n "${EMULATOR_CHECK_LIMIT:-}" ]; then
+		echo "$EMULATOR_CHECK_LIMIT"
+		return
+	fi
+	case "$(basename "$1")" in
+		emulator-update-check.sh) echo 900 ;;
+		emulator-addon-check.sh) echo 480 ;;
+		emulator-install-check.sh) echo 420 ;;
+		emulator-about-check.sh|emulator-settings-check.sh) echo 300 ;;
+		*) echo 240 ;;
+	esac
+}
+
+failed=""
+
+run_check() {
+	script=$1
+	name=$(basename "$script" .sh)
+	limit=$(limit_for "$script")
+	echo "=== $name: starting, limit ${limit}s ==="
+	start=$(date +%s)
+	case "$script" in
+		/*) path=$script ;;
+		*) path=$ROOT/$script ;;
+	esac
+	rm -f "$SHIM/adb-killed"
+	timeout --kill-after=30 "$limit" sh "$path"
+	rc=$?
+	secs=$(( $(date +%s) - start ))
+	if [ "$rc" -eq 0 ] && [ -f "$SHIM/adb-killed" ]; then
+		echo "::error::$name lost adb partway through, so it proved nothing even though it ended without an error."
+		failed="$failed $name(lost adb)"
+		return 1
+	fi
+	if [ "$rc" -eq 0 ]; then
+		echo "=== $name: passed in ${secs}s ==="
+		return 0
+	fi
+	if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
+		echo "::error::$name hung: it was still running after ${limit}s and was killed. What the machine looked like:"
+		evidence
+		failed="$failed $name(hung after ${limit}s)"
+	else
+		echo "::error::$name failed with exit $rc after ${secs}s"
+		failed="$failed $name(exit $rc)"
+	fi
+	return 1
+}
+
+if [ "$#" -gt 0 ]; then
+	checks="$*"
+else
+	# The order matters, and the reasons are in the job's own comment: the install check is what
+	# installs the app, the About check runs before the update check because the update pulls a
+	# 120 MB APK through the emulator and the machine is loaded afterwards.
+	checks="tools/emulator-install-check.sh
+tools/emulator-editor-check.sh
+tools/emulator-settings-check.sh
+tools/emulator-addon-check.sh
+tools/emulator-launch-check.sh
+tools/emulator-about-check.sh
+tools/emulator-update-check.sh
+tools/emulator-crash-check.sh"
+fi
+
+for script in $checks; do
+	# One check failing does not hide the next one's result: every check runs, and the job fails
+	# at the end naming all of the ones that did not pass.
+	run_check "$script" || true
+done
+
+if [ -n "$failed" ]; then
+	echo "::error::emulator checks that did not pass:$failed"
+	exit 1
+fi
+echo "All emulator checks passed."

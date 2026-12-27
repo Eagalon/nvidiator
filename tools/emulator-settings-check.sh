@@ -248,8 +248,11 @@ PY
 
 a11y_dump /tmp/settings-a11y.txt || exit 1
 if ! has_spinner /tmp/settings-a11y.txt; then
+	# General, not Speech. The last run opened Speech and the tree it printed showed exactly what
+	# Speech holds: the Synthesizer row and its spinner, and nothing else. The language row is a
+	# general setting, so General is where it is looked for first.
 	echo "The language row is not on this screen, so the section it lives in is opened first."
-	open_section "Speech" /tmp/settings-a11y.txt || true
+	open_section "General" /tmp/settings-a11y.txt || true
 fi
 # A section is longer than the screen, and the tree holds what is on the screen: the Speech section
 # opens on the synthesizer row, with the language row below it. So the list is scrolled a screen at

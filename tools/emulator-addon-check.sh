@@ -132,11 +132,12 @@ reader_on || exit 1
 found=""
 i=0
 silent=0
-# Eight rounds, not ninety, and the number is the point: one round of this loop is a dump that
-# itself waits up to thirty seconds for a tree the app is not producing, so ninety rounds was never
-# a wait, it was fifteen minutes. A panel that is going to appear is on the screen by the second or
-# third round; if it is not there in eight, it is not coming and the evidence is what matters.
-while [ "$i" -lt 8 ]; do
+# Three rounds, not ninety, and the count is the point. One round is not one second: it is a dump
+# that clears the log, asks the app for the tree and reads it back, which on this runner costs
+# about a minute. Ninety rounds was therefore about ninety minutes, and eight was still eight -
+# the last run spent the whole 480 second limit in them and was killed before it could print why.
+# A panel that is going to appear is on the screen by the second round.
+while [ "$i" -lt 3 ]; do
 	if a11y_dump /tmp/addon-panel.txt 6; then
 		silent=0
 		if grep -qi "$LABEL" /tmp/addon-panel.txt; then

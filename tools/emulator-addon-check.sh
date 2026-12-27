@@ -127,14 +127,35 @@ echo "Marked the first-run welcome as seen, so it cannot sit on top of the panel
 	adb logcat -d 2>/dev/null | grep -iE "Nvidiator" | tail -20 | sed 's/^/    /'
 ) &
 
-echo "Opening the add-on's settings panel."
-# The panel's title has spaces in it, and adb shell splits on them: without the inner quotes the
-# device receives "--es openAddonPanel Navigation Sound Effects" and the title arrives truncated.
-adb shell am start -W -n "$PKG/$DOOR" --es target settings --es openAddonPanel "'$PANEL'" >/dev/null
 # A panel is only readable if a reader is on: the descriptions the check is about are the ones the
-# platform hands a screen reader, so the check turns one on the way a person would.
+# platform hands a screen reader, so the check turns one on the way a person would. It also has to
+# be on before the panel is asked for, because the form is drawn by the app's Python, which needs
+# the service.
 ensure_voice
 reader_on || exit 1
+
+echo "Opening the add-on's settings panel."
+# The door asks the bridge for the panel by name and logs what it answered, so the app's own voice
+# is in the log: ok true means the panel opened and anything the check says afterwards is about the
+# check; ok false or an error means the panel did not open and the app is at fault.
+adb shell am start -W -n "$PKG/$DOOR" --es target panelbyname --es title "'$PANEL'" >/dev/null
+i=0
+while [ "$i" -lt 25 ]; do
+	if adb logcat -d -s NvidiatorTrampoline | grep -qE "PANEL-RESULT|PANEL-ERROR"; then
+		break
+	fi
+	i=$((i + 1))
+	sleep 1
+done
+answer=$(adb logcat -d -s NvidiatorTrampoline | grep -E "PANEL-INDEX|PANEL-RESULT|PANEL-ERROR" | tail -3 | tr -d '\r')
+echo "The app's own answer to opening the panel:"
+echo "$answer" | sed 's/^/  /'
+case "$answer" in
+	*PANEL-RESULT*ok*true*) : ;;
+	*PANEL-RESULT*) echo "  The bridge said the panel did not open. That is the app's answer, not the check's." ;;
+	*PANEL-ERROR*) echo "  The bridge threw while opening the panel. That is the app's answer, not the check's." ;;
+	*) echo "  The door never answered: nothing was logged, so the app did not get as far as opening it." ;;
+esac
 
 # The app stops answering while the add-on's panel is asked for: the broadcast that asks it for the
 # tree never comes back, so waiting the general ninety seconds for it, three times over, is four

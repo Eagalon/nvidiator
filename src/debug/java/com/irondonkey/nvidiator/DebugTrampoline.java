@@ -89,6 +89,38 @@ public class DebugTrampoline extends Activity {
             }, "trampoline-a11y").start();
             return;
         }
+        if ("panelbyname".equals(target)) {
+            // Opens one add-on's settings panel exactly the way the app does, and logs what the
+            // bridge answered. A device check cannot tell "the panel did not open" from "the panel
+            // opened and the check read the wrong window"; this is the app's own answer to that.
+            final String title = getIntent().getStringExtra("title");
+            new Thread(() -> {
+                try {
+                    NvdaPy.ensure(getApplicationContext());
+                    String panels = NvdaPy.module("nvidiator.bridge").callAttr("addonSettingsPanels").toString();
+                    org.json.JSONArray a = new org.json.JSONArray(panels == null ? "[]" : panels);
+                    int index = -1;
+                    for (int i = 0; i < a.length(); i++) {
+                        org.json.JSONObject o = a.getJSONObject(i);
+                        if (title != null && title.equalsIgnoreCase(o.optString("title"))) {
+                            index = o.optInt("id", -1);
+                            break;
+                        }
+                    }
+                    Log.i(TAG, "TRAMPOLINE: PANEL-INDEX " + index + " for " + title);
+                    if (index < 0) {
+                        Log.i(TAG, "TRAMPOLINE: PANEL-RESULT no panel is registered under that title");
+                    } else {
+                        Object r = NvdaPy.module("nvidiator.bridge").callAttr("showAddonSettingsPanel", index);
+                        Log.i(TAG, "TRAMPOLINE: PANEL-RESULT " + r);
+                    }
+                } catch (Throwable t) {
+                    Log.i(TAG, "TRAMPOLINE: PANEL-ERROR " + t);
+                }
+            }, "trampoline-panel").start();
+            finish();
+            return;
+        }
         if ("installaddon".equals(target)) {
             // The add-on library is packed into the app, so a device test needs no store and no
             // network to get a real add-on with a real settings panel onto the device.

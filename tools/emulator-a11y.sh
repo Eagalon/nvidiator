@@ -23,6 +23,8 @@
 #   a11y_dump FILE [SECONDS]            read the tree into FILE; non-zero if nothing came back
 #   a11y_window                         the activity and window title in front, one line each
 #   a11y_expect FILE ACTIVITY [SECONDS] dump, and refuse it unless ACTIVITY is the window in front
+#   a11y_door                           work out which way this build's screen can be read, once
+#   a11y_ui_dump FILE                   read the screen with uiautomator, in a11y_dump's shape
 
 # The window the platform says is in front: the resumed activity, and the focused window's title.
 a11y_window() {
@@ -108,13 +110,95 @@ a11y_dump() {
 	return 0
 }
 
+# Which way this build's screen can be read. The app answers a debug dump only in a debug build:
+# a published build is a release build and carries no debug door, so the app cannot be asked for
+# its own tree at all. uiautomator reads any app's screen from outside, which is also the view a
+# person's route has, so it is the fallback rather than a reason to stop.
+a11y_door() {
+	[ -n "${a11y_door_way:-}" ] && return 0
+	adb logcat -c >/dev/null 2>&1 || true
+	adb shell am broadcast -a com.irondonkey.nvidiator.DUMP -p "$PKG" >/dev/null 2>&1 || true
+	a11y_door_i=0
+	while [ "$a11y_door_i" -lt 5 ]; do
+		if adb logcat -d -s NvidiatorA11y 2>/dev/null | grep -q 'A11Y'; then
+			a11y_door_way=app
+			echo "The app answered its own debug dump, so its tree is what this check reads."
+			return 0
+		fi
+		a11y_door_i=$((a11y_door_i + 1))
+		sleep 1
+	done
+	a11y_door_way=uiautomator
+	echo "This build answers no debug dump, as a release build does not. Reading the screen with uiautomator, which is the view a person's route has."
+	return 0
+}
+
+# Reads the screen into $1 in the same shape a11y_dump writes, so a check that parses one parses
+# the other: "A11Y node N dDEPTH CLASS text=... desc=... checked=... at=X,Y".
+a11y_ui_dump() {
+	a11y_ui_file=$1
+	a11y_ui_i=0
+	while [ "$a11y_ui_i" -lt 3 ]; do
+		if adb shell uiautomator dump /sdcard/a11y-ui.xml >/dev/null 2>&1 \
+			&& adb shell cat /sdcard/a11y-ui.xml > /tmp/a11y-ui-raw.xml 2>/dev/null \
+			&& python3 - /tmp/a11y-ui-raw.xml > "$a11y_ui_file" <<'A11YUI'
+import re, sys
+try:
+    doc = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+except OSError:
+    sys.exit(1)
+if "<node" not in doc:
+    sys.exit(1)
+depth = 0
+num = 0
+out = []
+for m in re.finditer(r"<node\b[^>]*?(/?)>|</node>", doc):
+    tok = m.group(0)
+    if tok.startswith("</"):
+        depth = max(0, depth - 1)
+        continue
+    self_closed = m.group(1) == "/"
+    def attr(name):
+        a = re.search(name + r'="([^"]*)"', tok)
+        return a.group(1) if a else ""
+    cls = attr("class").rsplit(".", 1)[-1]
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tok)
+    if b:
+        x1, y1, x2, y2 = map(int, b.groups())
+        at = "%d,%d" % ((x1 + x2) // 2, (y1 + y2) // 2)
+    else:
+        at = "?"
+    num += 1
+    out.append('A11Y node %d d%d %s text="%s" desc="%s" checked=%s at=%s'
+               % (num, depth, cls, attr("text"), attr("content-desc"), attr("checked") or "-", at))
+    if not self_closed:
+        depth += 1
+print("\n".join(out))
+A11YUI
+		then
+			return 0
+		fi
+		a11y_ui_i=$((a11y_ui_i + 1))
+		sleep 2
+	done
+	echo "::error::uiautomator produced no tree after three tries, so there is nothing to read."
+	return 1
+}
+
 # Dumps the tree and vouches for it: the window in front has to be the one the check expects.
 # Everything a failure needs is printed, including what was in front instead.
 a11y_expect() {
 	a11y_file=$1
 	a11y_want=$2
 	a11y_wait=${3:-20}
-	if ! a11y_dump "$a11y_file" "$a11y_wait"; then
+	a11y_door
+	if [ "$a11y_door_way" = "uiautomator" ]; then
+		if ! a11y_ui_dump "$a11y_file"; then
+			echo "  what was in front when it was asked:"
+			a11y_window | sed 's/^/    /'
+			return 1
+		fi
+	elif ! a11y_dump "$a11y_file" "$a11y_wait"; then
 		echo "  what was in front when it was asked:"
 		a11y_window | sed 's/^/    /'
 		return 1

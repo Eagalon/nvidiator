@@ -112,7 +112,9 @@ for it (`patch_check`), because it replaces the installed app with a published b
 published base build's x86_64 APK, checks that the manifest entry was built from exactly those bytes
 and produces exactly the published result, and then drives the app the way a person does: the main
 screen, "Check for updates", "Download and install". A published build is a release build and carries
-no debug door, so there is nothing else to drive it with.
+no debug door, so the screen is read with `uiautomator` - the app's own dump receiver only exists in a
+debug build - and the check refuses a tree that does not belong to the window it expects, as every
+device check does.
 
 It then reads the app's own `UPDATE-PATCHED` line, checks the byte counts against the manifest, and
 hashes the file the app produced, pulled from the device with `adb root`, against the published APK.

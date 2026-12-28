@@ -8,7 +8,10 @@
 # So this check does not use the build it is running beside. It installs the published
 # 0.2.2-dev.1+build.1 x86_64 APK and then drives the app the way a person does, because a published
 # build is a release build and carries no debug door: the main screen, "Check for updates", then
-# "Download and install". The app asks GitHub for the newest release on its channel, finds build 2,
+# "Download and install". The screen it is driving is read with uiautomator, not with the app's own
+# dump, for the same reason - a release build answers no debug dump at all (the receiver lives in
+# src/debug), so on 28 December 2026 this check drove a screen it could not read and stopped there.
+# The app asks GitHub for the newest release on its channel, finds build 2,
 # asks the channel's manifest for a patch from the build it is running, downloads that patch from
 # the real host, applies it to its own installed APK, checks the result against the manifest's
 # resultSha256 and against its own signing key, and stops: the download service never installs by
@@ -149,9 +152,9 @@ reader_on() {
 # after it connected is a service with a voice. Either witness will do; a debug build still gets the
 # app's own line.
 speech_ready() {
-	if voice_wait_for_speech 8 2>/dev/null; then
-		return 0
-	fi
+	# No debug witness is asked for here: this check only ever installs a published release build,
+	# which logs no SPEECH-READY line, and asking for one printed an ::error that read as a fault
+	# when it was the check asking the wrong question.
 	echo "This build logs no SPEECH-READY line, as a release build does not. Asking the platform instead."
 	i=0
 	while [ "$i" -lt 20 ]; do

@@ -128,6 +128,12 @@ reader_on() {
 			echo "Reader on: the app's accessibility service connected."
 			return 0
 		fi
+		# The published build is a release build, and the line above is one the app only writes in
+		# debug. So take the platform's word for it instead: the service it was asked for is bound.
+		if adb shell dumpsys accessibility 2>/dev/null | grep -i 'bound services' | grep -qi nvidiator; then
+			echo "Reader on: the platform has the app's service bound. This build does not log its own line."
+			return 0
+		fi
 		i=$((i + 1))
 		sleep 1
 	done

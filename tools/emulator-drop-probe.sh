@@ -25,10 +25,33 @@ SELF="$PKG/com.irondonkey.nvidiator.NvidiatorService"
 MODES=${1:-setting}
 TRIALS=${2:-12}
 HOLD=${3:-8}
+BUILD=${4:-debug}
 
 DROPS=0
 TRIALS_DONE=0
 FIRST_DROP_AT=""
+
+# The probe runs instead of the checks, so nothing has installed the app: the install check is what
+# normally does that. It installs the variant it is asked for and starts it once, because a freshly
+# installed app does not bind its service until it has been through its own start.
+install_app() {
+	case "$BUILD" in
+	release) APK=$(find apks -type f -name '*x86_64*.apk' ! -name '*debug*' | head -1) ;;
+	*) APK=$(find apks -type f -name '*x86_64*debug*.apk' | head -1) ;;
+	esac
+	if [ -z "$APK" ]; then
+		echo "::error::no $BUILD x86_64 APK in apks/, so there is nothing to probe. What is there:"
+		find apks -type f -name '*.apk' 2>/dev/null | sort | sed 's/^/  /'
+		return 1
+	fi
+	echo "Installing $APK (the $BUILD build)."
+	adb uninstall "$PKG" >/dev/null 2>&1 || true
+	adb install -r "$APK" >/dev/null 2>&1 || { echo "::error::the APK would not install: $APK"; return 1; }
+	adb shell pm list packages | grep -q "$PKG" || { echo "::error::the app is not installed after installing $APK"; return 1; }
+	echo "Installed versionName: $(adb shell dumpsys package "$PKG" | grep -m1 versionName | sed 's/.*versionName=//' | tr -d '\r')"
+	adb shell am start -W -n "$PKG/com.irondonkey.nvidiator.MainActivity" >/dev/null 2>&1 || true
+	sleep 5
+}
 
 bound_now() {
 	adb shell dumpsys accessibility 2>/dev/null | grep -i 'bound services' | grep -qi nvidiator
@@ -103,6 +126,8 @@ capture() {   # $1 = mode, $2 = seconds it lasted
 		adb logcat -d --pid="$app_pid" 2>/dev/null | grep -vE "CCodec|BufferPool|EGL_emulation|Codec2Client|hw-BpHwBinder|MediaCodec" | tail -25 | sed 's/^/    /'
 	fi
 }
+
+install_app || exit 1
 
 for mode in $(echo "$MODES" | tr ',' ' '); do
 	echo "=== drop probe: $mode, $TRIALS trials, watching ${HOLD}s each ==="

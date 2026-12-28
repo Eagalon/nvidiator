@@ -166,6 +166,10 @@ install_app || exit 1
 
 for mode in $(echo "$MODES" | tr ',' ' '); do
 	echo "=== drop probe: $mode, $TRIALS trials, watching ${HOLD}s each ==="
+	# Counted per mode as well as overall: with more than one mode in a run, a running total
+	# makes the second mode's line read as if it had done the first mode's trials too.
+	MODE_DROPS=0
+	MODE_TRIALS=0
 	i=0
 	while [ "$i" -lt "$TRIALS" ]; do
 		adb logcat -c >/dev/null 2>&1 || true
@@ -200,6 +204,7 @@ for mode in $(echo "$MODES" | tr ',' ' '); do
 			continue
 		fi
 		TRIALS_DONE=$((TRIALS_DONE + 1))
+		MODE_TRIALS=$((MODE_TRIALS + 1))
 		survived=0
 		k=0
 		while [ "$k" -lt "$HOLD" ]; do
@@ -212,6 +217,7 @@ for mode in $(echo "$MODES" | tr ',' ' '); do
 		done
 		if [ "$survived" -ne 0 ]; then
 			DROPS=$((DROPS + 1))
+			MODE_DROPS=$((MODE_DROPS + 1))
 			[ -z "$FIRST_DROP_AT" ] && FIRST_DROP_AT="$survived"
 			capture "$mode" "$survived"
 		else
@@ -222,7 +228,7 @@ for mode in $(echo "$MODES" | tr ',' ' '); do
 		fi
 		i=$((i + 1))
 	done
-	echo "=== $mode: $DROPS drops in $TRIALS_DONE enables"
+	echo "=== $mode: $MODE_DROPS drops in $MODE_TRIALS enables"
 done
 
 echo "Drop probe: $DROPS drops in $TRIALS_DONE enables. First drop after ${FIRST_DROP_AT:-no} seconds."

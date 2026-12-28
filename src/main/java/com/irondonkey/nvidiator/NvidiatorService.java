@@ -1984,8 +1984,10 @@ public class NvidiatorService extends AccessibilityService {
 
     private void ensureCommands() {
         if (!commands.isEmpty()) return;
-        commands.put("next", new Cmd(getString(R.string.cmd_next), () -> { if (textMode) moveText(AccessibilityNodeInfo.MOVEMENT_GRANULARITY_CHARACTER, 1); else moveInFlow(1); }));
-        commands.put("previous", new Cmd(getString(R.string.cmd_previous), () -> { if (textMode) moveText(AccessibilityNodeInfo.MOVEMENT_GRANULARITY_CHARACTER, -1); else moveInFlow(-1); }));
+        commands.put("next", new Cmd(getString(R.string.cmd_next), () -> { if (rotorStep(1)) return; if (textMode) moveText(AccessibilityNodeInfo.MOVEMENT_GRANULARITY_CHARACTER, 1); else moveInFlow(1); }));
+        commands.put("previous", new Cmd(getString(R.string.cmd_previous), () -> { if (rotorStep(-1)) return; if (textMode) moveText(AccessibilityNodeInfo.MOVEMENT_GRANULARITY_CHARACTER, -1); else moveInFlow(-1); }));
+        commands.put("rotorNext", new Cmd(getString(R.string.cmd_rotor_next), () -> cycleRotor(1)));
+        commands.put("rotorPrevious", new Cmd(getString(R.string.cmd_rotor_previous), () -> cycleRotor(-1)));
         commands.put("up", new Cmd(getString(R.string.cmd_up), () -> { if (textMode) moveText(AccessibilityNodeInfo.MOVEMENT_GRANULARITY_LINE, -1); else moveToParent(); }));
         commands.put("down", new Cmd(getString(R.string.cmd_down), () -> { if (textMode) moveText(AccessibilityNodeInfo.MOVEMENT_GRANULARITY_LINE, 1); else moveToFirstChild(); }));
         commands.put("top", new Cmd(getString(R.string.cmd_top), this::goTop));
@@ -3842,6 +3844,24 @@ public class NvidiatorService extends AccessibilityService {
             case "formfield": return n.isEditable() || n.isCheckable() || role.equals("COMBOBOX") || role.equals("SLIDER") || role.equals("BUTTON");
             default: return false;
         }
+    }
+
+    /** Turns the rotor dial and says where it landed. */
+    private void cycleRotor(int dir) {
+        String current = Prefs.rotor(this);
+        String chosen = dir > 0 ? Rotor.next(current) : Rotor.previous(current);
+        Prefs.put(this, Prefs.ROTOR, chosen);
+        speakRaw(Rotor.name(chosen), true);
+    }
+
+    /** Moves by the rotor's kind when one is chosen and this is not a text field. False when the
+     *  rotor does not apply, so next and previous keep moving by item as they always did. */
+    private boolean rotorStep(int dir) {
+        if (textMode) return false;
+        String kind = Prefs.rotor(this);
+        if (kind.isEmpty()) return false;
+        quickNav(kind, dir);
+        return true;
     }
 
     private void quickNav(String kind, int dir) {

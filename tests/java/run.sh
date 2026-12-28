@@ -31,6 +31,7 @@ java "$HERE/Compile.java" "$OUT" \
 	"$SRC/TickWord.java" \
 	"$SRC/CellPosition.java" \
 	"$SRC/HistoryTrim.java" \
+	"$SRC/Rotor.java" \
 	"$SRC/PendingSpeech.java" \
 	"$SRC/CoreMode.java" \
 	"$SRC/StartupSpeech.java" \

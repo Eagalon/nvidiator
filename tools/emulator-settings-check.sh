@@ -350,7 +350,12 @@ adb shell input tap $(cat /tmp/spin-xy.txt)
 sleep 2
 a11y_expect /tmp/settings-a11y.txt SettingsActivity || exit 1
 
-SAVED_LANG="$before" python3 - <<'PY'
+# Read again here, not carried from the top of the check: helpers that run in between set variables
+# in this same shell, and one of them used to set "before". A value read immediately before it is
+# used cannot be replaced by anything but the app.
+saved_lang=$(read_pref language)
+echo "The saved language just before choosing a row: ${saved_lang:-nothing}"
+SAVED_LANG="$saved_lang" python3 - <<'PY'
 import os, re, sys
 
 # The row to choose is the one carrying the saved language when the list offers it: choosing the
@@ -395,8 +400,8 @@ adb shell am force-stop "$PKG"
 chosen=$(read_pref language)
 echo "Saved language after choosing a row: $chosen"
 
-if [ "$chosen" != "$before" ]; then
-	echo "::error::choosing a row overwrote the saved language: it was '$before' and it is now '$chosen'"
+if [ "$chosen" != "$saved_lang" ]; then
+	echo "::error::choosing a row overwrote the saved language: it was '$saved_lang' and it is now '$chosen'"
 	echo "  That is the guard's job: a selection that carries the value already saved must change nothing."
 	explain_pref language
 	exit 1

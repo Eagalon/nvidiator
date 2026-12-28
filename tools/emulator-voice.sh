@@ -13,22 +13,28 @@
 #
 # Sourced by tools/emulator-settings-check.sh and tools/emulator-addon-check.sh. Every adb call goes
 # through the runner's shim, so a dead emulator costs a bounded wait here too.
+#
+# Every variable this sets is prefixed voice_. These helpers run in the caller's shell, so a plain
+# name here is a name taken from the check that sourced it: "before" in this file silently replaced
+# the settings check's saved-language variable on 28 December 2026, and the check then reported that
+# choosing a language row had overwritten the language when it had overwritten nothing but a
+# variable. A helper that sets unprefixed names is a bug in the harness, not in the app.
 ensure_voice() {
-	before=$(adb shell settings get secure tts_default_synth 2>/dev/null | tr -d '\r')
-	engine=$(adb shell pm list packages 2>/dev/null | tr -d '\r' | sed 's/^package://' \
+	voice_before=$(adb shell settings get secure tts_default_synth 2>/dev/null | tr -d '\r')
+	voice_engine=$(adb shell pm list packages 2>/dev/null | tr -d '\r' | sed 's/^package://' \
 		| grep -iE 'tts|speech' | grep -viE 'nvidiator|talkback|accessibility' | sort | head -1)
 	# Prefer the Google engine when the image has it: it is the one with voice data on these images.
 	if adb shell pm list packages 2>/dev/null | tr -d '\r' | grep -qx 'package:com.google.android.tts'; then
-		engine=com.google.android.tts
+		voice_engine=com.google.android.tts
 	fi
-	if [ -z "$engine" ]; then
+	if [ -z "$voice_engine" ]; then
 		echo "::error::no text-to-speech engine is installed on this emulator, so the reader will turn itself off fifteen seconds into the check. Nothing here is a result about the app."
 		return 0
 	fi
-	adb shell settings put secure tts_default_synth "$engine" >/dev/null 2>&1
-	after=$(adb shell settings get secure tts_default_synth 2>/dev/null | tr -d '\r')
-	echo "Default speech engine: ${before:-null} -> ${after:-null} (asked for $engine)"
-	if [ "$after" != "$engine" ]; then
-		echo "::error::the default speech engine would not take: asked for $engine, the device still says ${after:-null}. The reader will turn itself off fifteen seconds in."
+	adb shell settings put secure tts_default_synth "$voice_engine" >/dev/null 2>&1
+	voice_after=$(adb shell settings get secure tts_default_synth 2>/dev/null | tr -d '\r')
+	echo "Default speech engine: ${voice_before:-unset} -> ${voice_after:-unset} (asked for $voice_engine)"
+	if [ "$voice_after" != "$voice_engine" ]; then
+		echo "::error::the default speech engine would not take: asked for $voice_engine, the device still says ${voice_after:-unset}. The reader will turn itself off fifteen seconds in."
 	fi
 }

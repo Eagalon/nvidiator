@@ -15,65 +15,70 @@
 # Sourced by tools/emulator-*-check.sh. Every adb call goes through the runner's shim, so a dead
 # device costs a bounded wait here too.
 #
+# Every variable here is prefixed a11y_. These functions run in the caller's shell, so a plain name
+# is a name taken from the check that sourced it: "before" in tools/emulator-voice.sh replaced the
+# settings check's saved-language value on 28 December 2026, and the check then reported an app bug
+# that was a variable. Nothing in a helper may set an unprefixed name.
+#
 #   a11y_dump FILE [SECONDS]            read the tree into FILE; non-zero if nothing came back
 #   a11y_window                         the activity and window title in front, one line each
 #   a11y_expect FILE ACTIVITY [SECONDS] dump, and refuse it unless ACTIVITY is the window in front
 
 # The window the platform says is in front: the resumed activity, and the focused window's title.
 a11y_window() {
-	act=$(adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' \
+	a11y_act=$(adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' \
 		| grep -m1 -E 'ResumedActivity|topResumedActivity' | sed 's/^ *//')
-	win=$(adb shell dumpsys window 2>/dev/null | tr -d '\r' \
+	a11y_win=$(adb shell dumpsys window 2>/dev/null | tr -d '\r' \
 		| grep -m1 'mCurrentFocus' | sed 's/^ *//')
-	echo "activity: ${act:-unknown}"
-	echo "window: ${win:-unknown}"
+	echo "activity: ${a11y_act:-unknown}"
+	echo "window: ${a11y_win:-unknown}"
 }
 
 # Reads the tree into $1. Returns non-zero when the app answered with nothing that is a tree, and
 # says which file it left behind either way.
 a11y_dump() {
-	file=$1
-	wait_s=${2:-20}
-	cleared=$(adb logcat -c 2>&1 | tr -d '\r')
-	if [ -n "$cleared" ]; then
-		echo "::error::the device did not clear its log ($cleared), so any tree read now would be an old one."
+	a11y_file=$1
+	a11y_wait=${2:-20}
+	a11y_cleared=$(adb logcat -c 2>&1 | tr -d '\r')
+	if [ -n "$a11y_cleared" ]; then
+		echo "::error::the device did not clear its log ($a11y_cleared), so any tree read now would be an old one."
 		return 1
 	fi
 	adb shell am broadcast -a com.irondonkey.nvidiator.DUMP -p "$PKG" >/dev/null 2>&1
-	i=0
-	while [ "$i" -lt "$wait_s" ]; do
+	a11y_i=0
+	while [ "$a11y_i" -lt "$a11y_wait" ]; do
 		if adb logcat -d -s NvidiatorA11y | grep -q '^.*A11Y'; then
 			break
 		fi
-		i=$((i + 1))
+		a11y_i=$((a11y_i + 1))
 		sleep 1
 	done
-	adb logcat -d -s NvidiatorA11y | sed 's/^.*NvidiatorA11y: //' | tr -d '\r' > "$file"
+	adb logcat -d -s NvidiatorA11y | sed 's/^.*NvidiatorA11y: //' | tr -d '\r' > "$a11y_file"
 	# logcat writes its own header into the buffer, so a file holding only "--------- beginning of
 	# main" is a dump that produced nothing, not a screen with nothing on it.
-	if [ ! -s "$file" ] || ! grep -q '^A11Y' "$file"; then
-		echo "::error::the dump produced no accessibility lines, so there is nothing to read. The file is $file."
-		sed 's/^/  /' "$file" 2>/dev/null | head -10
+	if [ ! -s "$a11y_file" ] || ! grep -q '^A11Y' "$a11y_file"; then
+		echo "::error::the dump produced no accessibility lines, so there is nothing to read. The file is $a11y_file."
+		sed 's/^/  /' "$a11y_file" 2>/dev/null | head -10
 		return 1
 	fi
 	# The app answers a dump it could not take with a line that is not a tree. A parser that reads
 	# that line as a screen with one node on it is how "the language row is not on this screen" got
 	# reported for a screen nobody could see. One retry, because the connection is re-established
 	# within a second or two; then the truth, with what it takes to find out why.
-	if grep -q 'accessibility service is not connected' "$file"; then
+	if grep -q 'accessibility service is not connected' "$a11y_file"; then
 		sleep 3
 		adb shell am broadcast -a com.irondonkey.nvidiator.DUMP -p "$PKG" >/dev/null 2>&1
-		i=0
-		while [ "$i" -lt 10 ]; do
+		a11y_i=0
+		while [ "$a11y_i" -lt 10 ]; do
 			if adb logcat -d -s NvidiatorA11y | grep -q '^.*A11Y'; then
 				break
 			fi
-			i=$((i + 1))
+			a11y_i=$((a11y_i + 1))
 			sleep 1
 		done
-		adb logcat -d -s NvidiatorA11y | sed 's/^.*NvidiatorA11y: //' | tr -d '\r' > "$file"
+		adb logcat -d -s NvidiatorA11y | sed 's/^.*NvidiatorA11y: //' | tr -d '\r' > "$a11y_file"
 	fi
-	if grep -q 'accessibility service is not connected' "$file"; then
+	if grep -q 'accessibility service is not connected' "$a11y_file"; then
 		echo "::error::the app's accessibility service is not connected, so there is no tree to read - twice, three seconds apart. That is the app's own answer, not a slow screen."
 		echo "  the app's process: $(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')"
 		echo "  the service the platform is asked for: $(adb shell settings get secure enabled_accessibility_services 2>/dev/null | tr -d '\r')"
@@ -87,21 +92,21 @@ a11y_dump() {
 # Dumps the tree and vouches for it: the window in front has to be the one the check expects.
 # Everything a failure needs is printed, including what was in front instead.
 a11y_expect() {
-	file=$1
-	want=$2
-	wait_s=${3:-20}
-	if ! a11y_dump "$file" "$wait_s"; then
+	a11y_file=$1
+	a11y_want=$2
+	a11y_wait=${3:-20}
+	if ! a11y_dump "$a11y_file" "$a11y_wait"; then
 		echo "  what was in front when it was asked:"
 		a11y_window | sed 's/^/    /'
 		return 1
 	fi
-	act=$(a11y_window | sed -n 's/^activity: //p')
-	if ! echo "$act" | grep -q "$want"; then
-		echo "::error::the tree is from the wrong window: the check expected $want and the screen in front was ${act:-unknown}."
+	a11y_act=$(a11y_window | sed -n 's/^activity: //p')
+	if ! echo "$a11y_act" | grep -q "$a11y_want"; then
+		echo "::error::the tree is from the wrong window: the check expected $a11y_want and the screen in front was ${a11y_act:-unknown}."
 		echo "  the window:"
 		a11y_window | sed 's/^/    /'
-		echo "  the tree it read, $file:"
-		sed 's/^/    /' "$file" | head -20
+		echo "  the tree it read, $a11y_file:"
+		sed 's/^/    /' "$a11y_file" | head -20
 		return 1
 	fi
 	return 0

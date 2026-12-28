@@ -228,35 +228,16 @@ ensure_voice
 #
 # So the reader is only used once the app has said speech is possible, and if it never does, the
 # failure says speech rather than the symptom.
-wait_for_speech() {   # $1 = seconds to wait
-	limit=${1:-12}
-	i=0
-	while [ "$i" -lt "$limit" ]; do
-		if adb logcat -d -s Nvidiator | grep -q "SPEECH-READY"; then
-			echo "Speech ready: the app's engine started, so its guard cannot fire."
-			return 0
-		fi
-		if adb logcat -d -s Nvidiator | grep -q "No speech after 15 s"; then
-			echo "::error::speech never became ready: the app's own guard fired (No speech after 15 s). The app is doing what it promises on a device with no usable voice; this is not a dead service."
-			return 1
-		fi
-		i=$((i + 1))
-		sleep 1
-	done
-	echo "::error::speech never became ready within ${limit}s: the app never logged SPEECH-READY, so nothing here is a result about the app."
-	return 1
-}
-
 # The first connect on a cold device can lose the race with the engine. One retry, said out loud,
 # is enough: the engine is warm by the second attempt, and a second failure is reported as a failure.
 reader_on_with_speech() {
 	reader_on || return 1
-	if wait_for_speech 12; then return 0; fi
+	if voice_wait_for_speech 12; then return 0; fi
 	echo "The first connect lost the race with a cold speech engine. Turning the reader off, waiting, and connecting again."
 	reader_off
 	sleep 3
 	reader_on || return 1
-	wait_for_speech 20
+	voice_wait_for_speech 20
 }
 
 reader_on_with_speech || exit 1

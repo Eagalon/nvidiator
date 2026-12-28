@@ -135,7 +135,19 @@ echo "Marked the first-run welcome as seen, so it cannot sit on top of the panel
 # be on before the panel is asked for, because the form is drawn by the app's Python, which needs
 # the service.
 ensure_voice
-reader_on || exit 1
+# The reader is only used once the app says speech is possible: its own guard turns the service off
+# fifteen seconds in otherwise, and that takes the panel with it. One retry, because the first
+# connect on a cold device can lose the race with the engine.
+reader_on_with_speech() {
+	reader_on || return 1
+	if voice_wait_for_speech 12; then return 0; fi
+	echo "The first connect lost the race with a cold speech engine. Turning the reader off, waiting, and connecting again."
+	reader_off
+	sleep 3
+	reader_on || return 1
+	voice_wait_for_speech 20
+}
+reader_on_with_speech || exit 1
 
 echo "Opening the add-on's settings panel."
 # Before asking for a panel, ask the app whether the add-on's plugin is running at all. A panel is
@@ -176,7 +188,16 @@ echo "The app's own answer to opening the panel:"
 echo "$answer" | sed 's/^/  /'
 case "$answer" in
 	*PANEL-RESULT*ok*true*) : ;;
-	*PANEL-RESULT*) echo "  The bridge said the panel did not open. That is the app's answer, not the check's." ;;
+	*PANEL-RESULT*)
+		echo "  The bridge said the panel did not open. That is the app's answer, not the check's."
+		# Unless the reader was already being turned off under it: the app's own guard clears the
+		# service fifteen seconds in when speech never became ready, and a panel cannot open for a
+		# reader that is going away. Say which of the two this is.
+		if adb logcat -d | grep -q "No speech after 15 s"; then
+			echo "  It is the app's own speech guard, not the panel: 'No speech after 15 s, turning off so the phone stays usable' is in the log, so the reader was being turned off as the panel was asked for."
+		fi
+		echo "  the service the platform is asked for: $(adb shell settings get secure enabled_accessibility_services 2>/dev/null | tr -d '\r')"
+		;;
 	*PANEL-ERROR*) echo "  The bridge threw while opening the panel. That is the app's answer, not the check's." ;;
 	*) echo "  The door never answered: nothing was logged, so the app did not get as far as opening it." ;;
 esac

@@ -38,3 +38,34 @@ ensure_voice() {
 		echo "::error::the default speech engine would not take: asked for $voice_engine, the device still says ${voice_after:-unset}. The reader will turn itself off fifteen seconds in."
 	fi
 }
+
+# Waits until the app says speech is possible, and says so in the app's own terms when it never is.
+#
+# The app turns itself off fifteen seconds after its accessibility service connects if no engine has
+# become ready ("No speech after 15 s, turning off so the phone stays usable", NvidiatorService).
+# That is right on a phone and it is what a cold emulator engine does: the service binds, the engine
+# takes longer than fifteen seconds, the guard fires, the platform setting is cleared, and every
+# dump afterwards says "the service is not connected". On 28 December that cost the add-on check a
+# run: it asked for the add-on's panel two seconds before the guard fired, the panel answered
+# {"ok": false} because the reader was already going away, and the check reported it as the app
+# refusing to open a panel it had opened an hour earlier.
+#
+# $1 = seconds to wait. Non-zero when speech never became ready.
+voice_wait_for_speech() {
+	voice_limit=${1:-12}
+	voice_i=0
+	while [ "$voice_i" -lt "$voice_limit" ]; do
+		if adb logcat -d -s Nvidiator | grep -q "SPEECH-READY"; then
+			echo "Speech ready: the app's engine started, so its guard cannot fire."
+			return 0
+		fi
+		if adb logcat -d -s Nvidiator | grep -q "No speech after 15 s"; then
+			echo "::error::speech never became ready: the app's own guard fired (No speech after 15 s). The app is doing what it promises on a device with no usable voice; this is not a dead service and not a panel that refused to open."
+			return 1
+		fi
+		voice_i=$((voice_i + 1))
+		sleep 1
+	done
+	echo "::error::speech never became ready within ${voice_limit}s: the app never logged SPEECH-READY, so nothing here is a result about the app."
+	return 1
+}

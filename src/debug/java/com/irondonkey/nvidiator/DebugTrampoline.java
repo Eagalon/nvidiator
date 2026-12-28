@@ -89,6 +89,23 @@ public class DebugTrampoline extends Activity {
             }, "trampoline-a11y").start();
             return;
         }
+        if ("speech".equals(target)) {
+            // The last things the app said, as text. A device check cannot hear a voice, and the
+            // boundary and wrap lines are speech: this is how a check reads what was said instead
+            // of inferring it from a screen that looks the same either way.
+            try {
+                java.util.List<String> lines = SpeechHistory.snapshot();
+                int from = Math.max(0, lines.size() - 20);
+                for (int i = from; i < lines.size(); i++) {
+                    Log.i(TAG, "SPEECH-LINE: " + lines.get(i));
+                }
+                Log.i(TAG, "SPEECH-LINES: " + lines.size());
+            } catch (Throwable t) {
+                Log.i(TAG, "SPEECH-ERROR: " + t);
+            }
+            finish();
+            return;
+        }
         if ("addons".equals(target)) {
             // What the app knows about its add-ons, in its own words. A missing settings panel has two
             // very different causes - the add-on's plugin never started, or it started and registered

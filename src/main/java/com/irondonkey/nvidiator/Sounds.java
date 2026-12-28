@@ -13,7 +13,10 @@ import java.util.Map;
 public final class Sounds {
     public static final String[] NAMES = {
             "start", "exit", "browseMode", "focusMode", "error", "textError", "suggestionsOpened", "suggestionsClosed",
-            "screenCurtainOn", "screenCurtainOff", "clipboardPush", "clipboardReceive", "connected", "disconnected"};
+            "screenCurtainOn", "screenCurtainOff", "clipboardPush", "clipboardReceive", "connected", "disconnected",
+            // Ours, not NVDA's: the short tone under the boundary and wrap announcements, so the cue
+            // is fast even when the speech is long, and so it still comes when speech is off.
+            "navigationBoundary"};
     private static SoundPool pool;
     private static final Map<String, Integer> ids = new HashMap<>();
     private static final Map<String, Boolean> loaded = new HashMap<>();

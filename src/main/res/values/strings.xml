@@ -452,6 +452,8 @@
     <string name="ovl_exit">Exit Nvidiator</string>
     <string name="ovl_close">Close menu</string>
     <string name="screenshot_unavailable">This Android version does not let the screen reader take screenshots. Screen text is available instead.</string>
+    <string name="boundary_top">Top of screen</string>
+    <string name="boundary_end">End of screen</string>
     <string name="nav_wrap_label">Navigation wrapping</string>
     <string name="nav_wrap_note">At the end of a list or page, move to the first item again (and before the first, to the last). Hinglish: list ke end par wapas pehle item par.</string>
     <string name="stream_label">Use the accessibility volume</string>

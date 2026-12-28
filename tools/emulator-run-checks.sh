@@ -77,6 +77,8 @@ limit_for() {
 	fi
 	case "$(basename "$1")" in
 		emulator-update-check.sh) echo 900 ;;
+		# Up to seventy swipes, each one followed by speech.
+		emulator-boundary-check.sh) echo 600 ;;
 		# A 6.6 MB patch through the emulator, then 118 MB of streaming apply.
 		emulator-patch-check.sh) echo 900 ;;
 		emulator-addon-check.sh) echo 480 ;;
@@ -170,6 +172,7 @@ else
 tools/emulator-editor-check.sh
 tools/emulator-settings-check.sh
 tools/emulator-addon-check.sh
+tools/emulator-boundary-check.sh
 tools/emulator-launch-check.sh
 tools/emulator-about-check.sh
 tools/emulator-update-check.sh

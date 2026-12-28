@@ -1,7 +1,8 @@
 # Licensing
 
 This file says what licence the distributed app is under, and why. It does not replace
-[LICENSE](LICENSE), which is NVDA's own licence text and stays as it is.
+[LICENSE](LICENSE): that file opens with a short statement about this repository, and the rest of it
+is NVDA's own licence text, reproduced unchanged.
 
 ## The short version
 
@@ -39,7 +40,12 @@ eSpeak NG's own licence files are in its source tree (`COPYING`, `COPYING.APACHE
 `src/main/assets/addonLibrary` holds third-party NVDA add-ons, redistributed under the licence
 each of their authors gave them. They are NVDA add-ons and carry their own manifests,
 documentation and copyright headers inside the package. If you redistribute an APK, those
-notices travel with it.
+notices travel with it. `library.json` records each one's licence and source.
+
+`src/main/assets/addons` holds the one add-on written for this project, `youtubeSkip`, built by
+`tools/make_default_addons.py`. It is Nvidiator's own code, so the licence above covers it, and its
+plugin file says so in its header. NVDA's add-on manifest has no field for a licence, which is why
+the statement is in the file rather than in `manifest.ini`.
 
 ## What is not covered
 

@@ -1,3 +1,22 @@
+# Licensing for this repository
+
+This repository is Nvidiator, an unofficial port of NVDA to Android. It is not affiliated with or
+endorsed by NV Access.
+
+Nvidiator's own code, the Java and Python written for this project, is licensed under the GNU General
+Public License, version 2 or later.
+
+Everything from "NVDA License" below is NVDA's own licence document, reproduced unchanged. It is here
+because parts of this project derive from NVDA: those parts carry NVDA's terms, including the two
+special exceptions in the sections "Non-GPL Components in Plugins and Drivers" and "Microsoft
+Distributable Code".
+
+The add-ons bundled in this project are covered by neither licence: each one keeps the licence its
+own author gave it, and carries its own manifest, documentation and copyright headers.
+
+LICENSING.md states the same in more detail, including why a built APK, which contains eSpeak NG
+under the GNU General Public License version 3 or later, is distributed under version 3 or later.
+
 # NVDA License
 
 NVDA is available under the GNU General Public License version 2 or later, with two special exceptions.

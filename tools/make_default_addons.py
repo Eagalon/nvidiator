@@ -22,7 +22,9 @@ description = Presses Skip on a YouTube ad as soon as the Skip button appears, a
 
 PLUGIN = '''\
 # YouTube ad skipper: watches for the Skip button and clicks it the moment it is visible.
-# Part of Nvidiator Android, an unofficial port of NVDA to Android.
+# Part of Nvidiator Android, an unofficial port of NVDA to Android, and licensed under the GNU
+# General Public License version 2 or later, like the rest of Nvidiator's own code. NVDA's add-on
+# manifest has no field for a licence, so it is stated here, inside the package.
 import threading
 import time
 

@@ -152,8 +152,24 @@ dismiss_prompt() {
 	fi
 	return 0
 }
-dismiss_prompt || exit 1
-a11y_expect /tmp/boundary-a11y.txt MainActivity 20 || exit 1
+# The main screen, with an add-on's start-up prompt dismissed if it turns up first. The prompt
+# appears a second or two after the app starts, so looking for it once, before it exists, is how the
+# run at aef99fd read the prompt instead of the screen.
+expect_main() {
+	n=0
+	while [ "$n" -lt 5 ]; do
+		dismiss_prompt || return 1
+		if a11y_expect /tmp/boundary-a11y.txt MainActivity 20; then
+			return 0
+		fi
+		echo "Not the main screen yet; looking again in two seconds."
+		sleep 2
+		n=$((n + 1))
+	done
+	echo "::error::the main screen never came to the front, so nothing here is a result about the app."
+	return 1
+}
+expect_main || exit 1
 
 # Wrapping on, which is the default: the app has to be in that state, and saying so is cheaper than
 # assuming it.
@@ -164,7 +180,7 @@ adb shell am start -W -n "$PKG/com.irondonkey.nvidiator.MainActivity" >/dev/null
 sleep 3
 reader_on || exit 1
 voice_wait_for_speech 20 || exit 1
-dismiss_prompt || exit 1
+expect_main || exit 1
 
 # The top first: moving back until the app says so, then the first item is whatever it said next.
 adb logcat -c
@@ -232,7 +248,7 @@ adb shell am start -W -n "$PKG/com.irondonkey.nvidiator.MainActivity" >/dev/null
 sleep 3
 reader_on || exit 1
 voice_wait_for_speech 20 || exit 1
-dismiss_prompt || exit 1
+expect_main || exit 1
 
 adb logcat -c
 move_until right "End of screen" 40 || exit 1

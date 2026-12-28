@@ -5,7 +5,7 @@ gestures and keyboard commands to a phone, along with NVDA's add-on support and 
 It is not made or endorsed by NV Access.
 
 This page is for someone who has just installed it and has never opened it. It goes screen by
-screen: what you land on, what is there, and what to do next. Everything here describes **0.2.2 dev.1 build 2**, the pre-release on the Releases page.
+screen: what you land on, what is there, and what to do next. Everything here describes **0.2.2 dev.1 build 3**, the pre-release on the Releases page.
 
 Keep your current screen reader installed. Nvidiator is a pre-release and is not yet meant to be
 your only reader.
@@ -123,6 +123,12 @@ The welcome dialog can be opened again at any time from the menu, Help, **Welcom
   double tap** to turn it off, which is worth doing if a resting finger keeps cutting a sentence
   short.
 
+At the end of a screen, the swipe that tries to leave says so: **swipe right** past the last item
+and you hear "End of screen", and the reader stays where it is. A second swipe in the same direction
+wraps round to the first item if wrapping is on, and says "End of screen" again if it is off. At the
+top it is the same in reverse, with "Top of screen". Arriving at the last item says nothing extra,
+so the line always means you tried to go past it.
+
 Then the menu: **swipe down then right**, or **three-finger tap**, or **two-finger double tap**.
 The first of those is a one-finger gesture and works on every Android version. If you ever lose the
 menu, it is the one to remember.
@@ -165,7 +171,9 @@ Menu, Preferences, **Settings...**, or Nvidiator+Ctrl+G on a keyboard. The scree
 - **Braille keyboard**: see [Braille keyboard](#braille-keyboard).
 - **Object Presentation**, **Document formatting**, **Browse Mode**, **Touch Interaction**: what is
   announced while you move around, how touch and lists behave, and which volume Nvidiator speaks on.
-- **Advanced**: explore by touch, audio ducking, and the volume of Nvidiator's own sounds.
+- **Advanced**: explore by touch, audio ducking, the volume of Nvidiator's own sounds, and the two
+  list switches - **Wrap around at the ends of a list**, and **Show the list position**, which puts
+  the item's place in the status bar.
 - **Mouse**: following a connected pointer.
 - **TalkBack**: the one-time permission that lets Exit switch readers.
 - **Add-ons**: automatic add-on updates, the add-on permission screen, and the NVDA folder in your
@@ -407,8 +415,8 @@ If the tracker cannot be reached, the screen says what happened and **Check agai
 Menu, Help, **Check for updates...**, or the button on the main screen. The screen shows the
 installed version and the channel this install follows. The channel comes from the version string,
 not from a setting: a version with a channel marker follows that channel and the quieter ones, and a
-version with no marker counts as stable. This build's version is `0.2.1+build.9`, which has no
-marker, so the line says **stable**. What that means in practice: a stable install takes the stable
+version with no marker counts as stable. This build's version is `0.2.2-dev.1+build.3`, which carries the dev
+marker, so the line says **dev**. What that means in practice: a stable install takes the stable
 builds, which are the ones with no marker in their version, and it refuses a beta or dev build
 however that build is flagged on GitHub. Builds before this one were offered nothing at all while
 every release was flagged as a pre-release, because that flag was being read as a gate on who

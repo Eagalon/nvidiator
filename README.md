@@ -48,6 +48,12 @@ Keep your regular screen reader installed. Test Nvidiator alongside it. Report w
 
 <!-- CHANGELOG:START - generated from CHANGELOG.md by tools/changelog.py --write; do not edit by hand -->
 
+### 0.2.2 dev.1 build 3 - 28 December 2026
+- **A screen says where it ends, and a list can wrap.** Moving off the last item used to happen in silence.
+- **Two switches for that.** Wrapping can be turned off, and the list position can be shown in the status bar.
+- **The app carries two add-ons instead of twenty-four.** Every one of the other 22 is in the NV Access add-on store and can be installed from there, so carrying a copy of each only made the download bigger: the arm64 APK is 33.2 MB smaller.
+- 7 more changes are in CHANGELOG.md.
+
 ### 0.2.2 dev.1 build 2 - 27 December 2026
 - **The app speaks Arabic.** Every one of its own words is translated, in full, and the phone's language setting picks it up like any other.
 - **Say all stops on a page that keeps loading more, and says why.** On a feed that loads another screenful every time it scrolls, say all used to read on with no stopping point and nothing to say it would ever stop.
@@ -59,12 +65,6 @@ Keep your regular screen reader installed. Test Nvidiator alongside it. Report w
 - **A crash leaves something behind.** An uncaught exception is written to a file with its stack, the last log lines and what the build is, and the next start offers to send it through the report screen that already exists.
 - **Help, About says what the build is**, not only which update path it reads: the channel it belongs to, and whether the release you installed was published as a pre-release.
 - 5 more changes are in CHANGELOG.md.
-
-### 0.2.1 build 11 - 25 December 2026
-- **Help, About** is a screen of its own: the version you are running and the name it shows, the update channel this build belongs to, and three buttons for where to find Nvidiator - GitHub releases, the Telegram channel, and the source code.
-- **Check for updates no longer says you are up to date when it could not look.** If the app has just started and its Python side is not up yet, it waits, says it is starting, and then looks; if it still cannot check it says so and asks you to try again in a moment.
-- **A build takes updates from its own channel and the quieter ones below it**, and never from a louder one: a stable build takes stable builds, a release candidate takes release candidates and stable, and so on.
-- 1 more change is in CHANGELOG.md.
 
 The full list, with the date of each build and what was not verified in it, is in [CHANGELOG.md](CHANGELOG.md).
 <!-- CHANGELOG:END -->

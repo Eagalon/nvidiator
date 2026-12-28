@@ -14,6 +14,56 @@ Write the entry in the commit that sets the version, before the tag.
 
 
 
+## [0.2.2-dev.1+build.3] - 2026-12-28, 0.2.2 dev.1 build 3
+
+### Added
+
+- **A screen says where it ends, and a list can wrap.** Moving off the last item used to happen in
+  silence. The first swipe past the end now says "End of screen" and stays where it is; the second
+  wraps to the first item when wrapping is on. At the top it is the same in reverse, with "Top of
+  screen". Arriving at either end says nothing extra, so the line belongs to the swipe that tried to
+  leave, and both ends play their tone with it.
+
+- **Two switches for that.** Wrapping can be turned off, and the list position can be shown in the
+  status bar. Both sit on the Settings screen.
+
+### Changed
+
+- **The app carries two add-ons instead of twenty-four.** Every one of the other 22 is in the NV
+  Access add-on store and can be installed from there, so carrying a copy of each only made the
+  download bigger: the arm64 APK is 33.2 MB smaller. A first run turns Navigation Sounds on and
+  leaves YouTube Skip off.
+
+- **The add-on store lists with no network.** A small copy of the catalogue is inside the APK, so a
+  phone that has never been online still shows what the store has instead of an empty list.
+
+- **An older Nvidiator on the phone is named once.** If the phone still has the original author's
+  com.irondonkey.nvidiator, the app says so once, by that package name, rather than leaving two
+  readers to fight over the same gestures.
+
+- **The update check runs in the background and leaves a notification.** It used to run only from
+  the main screen, so a person who never opened the app never heard about a build. It now runs in
+  the accessibility service, and what it leaves behind is a notification naming the version and the
+  channel rather than a button nobody sees.
+
+- **A download survives leaving the screen.** The download moved into a foreground service, so
+  closing the app no longer kills it, and a download that stops leaves a notification carrying the
+  reason and a Try again action.
+
+- **The repository states its own licence.** A GPL preamble now sits above NVDA's unchanged LICENSE,
+  so what this port is licensed under no longer has to be inferred from a file that belongs to the
+  original project.
+
+### Important
+
+- **This is a dev build.** It is signed with the dev channel's key and carries a higher version
+  number, so it replaces build 2 on a phone that already has it.
+
+- **What was not verified on a device.** The end-of-screen and wrap lines are proved by the Java
+  tests and by reading the code, not on a phone: the emulator check written for them failed nine
+  runs running on the instrument rather than on the app, and was taken out of the run. A person
+  confirming them with a phone is the real test.
+
 ## [0.2.2-dev.1+build.2] - 2026-12-27, 0.2.2 dev.1 build 2
 
 ### Added

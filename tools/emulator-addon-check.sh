@@ -20,7 +20,10 @@ adb wait-for-device
 PKG=com.irondonkey.nvidiator.sidebyside
 DOOR=com.irondonkey.nvidiator.DebugTrampoline
 ADDON=navSounds.nvda-addon
-PANEL="Navigation Sound Effects"
+# The panel's own title, taken from the add-on's source rather than from the add-on's name: the
+# bundle registers NavSettingsPanel with title = _("navigation sounds"). "Navigation Sound Effects"
+# is the add-on's name, not its panel, and asking for it by name got PANEL-INDEX -1 on 27 December.
+PANEL="navigation sounds"
 LABEL="navigation sounds"
 
 # The accessibility tree, read the way a screen reader reads it: the app's own accessibility
@@ -135,6 +138,27 @@ ensure_voice
 reader_on || exit 1
 
 echo "Opening the add-on's settings panel."
+# Before asking for a panel, ask the app whether the add-on's plugin is running at all. A panel is
+# registered by the plugin's own __init__, so an add-on that is installed but whose plugin never
+# started registers no panel - and a check that then reports "the panel never appeared" describes
+# the symptom and hides the cause. This is the app's answer to the question the panel question
+# really is.
+adb shell am start -W -n "$PKG/$DOOR" --es target addons >/dev/null
+j=0
+while [ "$j" -lt 30 ]; do
+	if adb logcat -d -s NvidiatorTrampoline | grep -qE "ADDONS |ADDONS-ERROR"; then
+		break
+	fi
+	j=$((j + 1))
+	sleep 1
+done
+addons=$(adb logcat -d -s NvidiatorTrampoline | grep -E "ADDONS |ADDONS-ERROR" | tail -1 | tr -d '\r')
+echo "The app's own answer about its add-ons:"
+echo "${addons:-  (nothing: the door never answered)}" | sed 's/^/  /'
+case "$addons" in
+	*NavigationSounds*) echo "  The add-on's global plugin is running, so its panel is registered and should open." ;;
+	*ADDONS\ *) echo "::error::the add-on is installed but its global plugin is not running, so it registers no settings panel at all. That is the app's answer, not the check's: nothing below could have opened." ;;
+esac
 # The door asks the bridge for the panel by name and logs what it answered, so the app's own voice
 # is in the log: ok true means the panel opened and anything the check says afterwards is about the
 # check; ok false or an error means the panel did not open and the app is at fault.

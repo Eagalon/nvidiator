@@ -56,6 +56,31 @@ a11y_dump() {
 		sed 's/^/  /' "$file" 2>/dev/null | head -10
 		return 1
 	fi
+	# The app answers a dump it could not take with a line that is not a tree. A parser that reads
+	# that line as a screen with one node on it is how "the language row is not on this screen" got
+	# reported for a screen nobody could see. One retry, because the connection is re-established
+	# within a second or two; then the truth, with what it takes to find out why.
+	if grep -q 'accessibility service is not connected' "$file"; then
+		sleep 3
+		adb shell am broadcast -a com.irondonkey.nvidiator.DUMP -p "$PKG" >/dev/null 2>&1
+		i=0
+		while [ "$i" -lt 10 ]; do
+			if adb logcat -d -s NvidiatorA11y | grep -q '^.*A11Y'; then
+				break
+			fi
+			i=$((i + 1))
+			sleep 1
+		done
+		adb logcat -d -s NvidiatorA11y | sed 's/^.*NvidiatorA11y: //' | tr -d '\r' > "$file"
+	fi
+	if grep -q 'accessibility service is not connected' "$file"; then
+		echo "::error::the app's accessibility service is not connected, so there is no tree to read - twice, three seconds apart. That is the app's own answer, not a slow screen."
+		echo "  the app's process: $(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')"
+		echo "  the service the platform is asked for: $(adb shell settings get secure enabled_accessibility_services 2>/dev/null | tr -d '\r')"
+		echo "  the app's own last words:"
+		adb logcat -d 2>/dev/null | grep -iE "NvidiatorService|NvidiatorCrash|NvidiatorA11y|No speech" | tail -15 | sed 's/^/    /'
+		return 1
+	fi
 	return 0
 }
 

@@ -626,6 +626,41 @@ def addonSettingsPanels() -> str:
 _openPanelHosts = {}
 
 
+def addonStatus() -> str:
+	"""What the app itself knows about its add-ons: what is installed, what is running, what failed.
+
+	A device check can see that an add-on's settings panel is missing but not why. The difference
+	matters: an add-on whose global plugin never started registers no panel at all, and that is the
+	app's answer, not a check that read the wrong screen.
+	"""
+	out = {"installed": [], "plugins": [], "failures": []}
+	try:
+		import addonHandler
+
+		for name, addon in sorted(getattr(addonHandler, "_installed", {}).items()):
+			try:
+				out["installed"].append({
+					"name": name,
+					"version": str(addon.manifest.get("version", "")),
+					"disabled": bool(getattr(addon, "isDisabled", False)),
+					"blocked": str(getattr(addon, "isBlocked", "") or ""),
+				})
+			except Exception as e:
+				out["installed"].append({"name": name, "error": str(e)})
+		for key, value in (getattr(addonHandler, "_failures", {}) or {}).items():
+			out["failures"].append({"name": str(key), "reason": str(value)})
+	except Exception as e:
+		out["failures"].append({"name": "addonHandler", "reason": str(e)})
+	try:
+		import globalPluginHandler
+
+		for plugin in getattr(globalPluginHandler, "runningPlugins", []):
+			out["plugins"].append(type(plugin).__module__)
+	except Exception as e:
+		out["failures"].append({"name": "globalPluginHandler", "reason": str(e)})
+	return json.dumps(out)
+
+
 def showAddonSettingsPanel(index: int) -> str:
 	"""Opens one add-on's settings panel as a dialog (the form screen). OK runs its onSave."""
 	try:

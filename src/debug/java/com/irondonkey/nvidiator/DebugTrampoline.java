@@ -89,6 +89,23 @@ public class DebugTrampoline extends Activity {
             }, "trampoline-a11y").start();
             return;
         }
+        if ("addons".equals(target)) {
+            // What the app knows about its add-ons, in its own words. A missing settings panel has two
+            // very different causes - the add-on's plugin never started, or it started and registered
+            // nothing - and only the app can say which one this is.
+            new Thread(() -> {
+                try {
+                    NvdaPy.ensure(getApplicationContext());
+                    Addons.start(getApplicationContext());
+                    String s = NvdaPy.module("nvidiator.bridge").callAttr("addonStatus").toString();
+                    Log.i(TAG, "TRAMPOLINE: ADDONS " + s);
+                } catch (Throwable t) {
+                    Log.i(TAG, "TRAMPOLINE: ADDONS-ERROR " + t);
+                }
+            }, "trampoline-addons").start();
+            finish();
+            return;
+        }
         if ("panelbyname".equals(target)) {
             // Opens one add-on's settings panel exactly the way the app does, and logs what the
             // bridge answered. A device check cannot tell "the panel did not open" from "the panel

@@ -111,6 +111,18 @@ read_pref() {
 		| sed -n "s#.*<string name=\"$1\">\([^<]*\)</string>.*#\1#p"
 }
 
+# What the file actually holds, for the case where the answer is not what was expected. A value of
+# "null" is not a missing preference: it is the four letters n-u-l-l written into the file, and the
+# difference decides whether the app wrote it or the check invented it.
+explain_pref() {
+	f=$(prefs_file "$1") || {
+		echo "  the preference file has no '$1' entry at all, so nothing was written and nothing is missing."
+		return 0
+	}
+	echo "  what $f holds for '$1':"
+	adb shell run-as "$PKG" cat "$f" 2>/dev/null | tr -d '\r' | grep "name=\"$1\"" | sed 's/^/    /'
+}
+
 write_pref() {
 	adb shell am start -W -n "$PKG/$DOOR" --es target setpref --es key "$1" --es value "$2" >/dev/null
 }
@@ -171,6 +183,7 @@ echo "Saved language after opening Settings: $after"
 if [ "$after" != "$before" ]; then
 	echo "::error::Settings changed a language nobody chose: it was '$before' and it is now '$after'"
 	echo "  The screen looked fine. The preference underneath did not."
+	explain_pref language
 	exit 1
 fi
 
@@ -385,6 +398,7 @@ echo "Saved language after choosing a row: $chosen"
 if [ "$chosen" != "$before" ]; then
 	echo "::error::choosing a row overwrote the saved language: it was '$before' and it is now '$chosen'"
 	echo "  That is the guard's job: a selection that carries the value already saved must change nothing."
+	explain_pref language
 	exit 1
 fi
 

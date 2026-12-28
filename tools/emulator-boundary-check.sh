@@ -103,6 +103,10 @@ reader_on || exit 1
 voice_wait_for_speech 20 || exit 1
 
 echo "Opening the main screen, where the first and last items are known."
+# A fresh process first: the check before this one opens an add-on's settings panel, and that
+# panel's donation prompt was still the window in front on the first run of this check.
+adb shell am force-stop "$PKG" >/dev/null
+sleep 2
 adb shell am start -W -n "$PKG/com.irondonkey.nvidiator.MainActivity" >/dev/null
 sleep 3
 a11y_expect /tmp/boundary-a11y.txt MainActivity 20 || exit 1
@@ -111,7 +115,7 @@ a11y_expect /tmp/boundary-a11y.txt MainActivity 20 || exit 1
 # assuming it.
 adb shell am start -W -n "$PKG/$DOOR" --es target setbool --es key navWrap --es value true >/dev/null
 adb shell am force-stop "$PKG" >/dev/null
-sleep 1
+sleep 2
 adb shell am start -W -n "$PKG/com.irondonkey.nvidiator.MainActivity" >/dev/null
 sleep 3
 reader_on || exit 1
@@ -178,7 +182,7 @@ echo "Staying at the end said nothing more."
 echo "Turning wrapping off."
 adb shell am start -W -n "$PKG/$DOOR" --es target setbool --es key navWrap --es value false >/dev/null
 adb shell am force-stop "$PKG" >/dev/null
-sleep 1
+sleep 2
 adb shell am start -W -n "$PKG/com.irondonkey.nvidiator.MainActivity" >/dev/null
 sleep 3
 reader_on || exit 1

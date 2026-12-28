@@ -36,7 +36,12 @@ FIRST_DROP_AT=""
 # installed app does not bind its service until it has been through its own start.
 install_app() {
 	case "$BUILD" in
-	release) APK=$(find apks -type f -name '*x86_64*.apk' ! -name '*debug*' | head -1) ;;
+	release)
+		# The debug-signed copy is named ...-DEBUG-SIGNED-not-a-release.apk, and a glob is case
+		# sensitive, so "not debug" has to be said case-insensitively or it picks the debug build
+		# and calls it release.
+		APK=$(find apks -type f -name '*x86_64*.apk' ! -iname '*debug*' | head -1)
+		;;
 	*) APK=$(find apks -type f -name '*x86_64*debug*.apk' | head -1) ;;
 	esac
 	if [ -z "$APK" ]; then

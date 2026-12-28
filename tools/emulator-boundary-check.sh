@@ -113,7 +113,11 @@ echo "Opening the main screen, where the first and last items are known."
 # check. Force-stopping after the reader is on instead takes the service away with the process and
 # leaves the app to clear the platform setting, which is what the second run hit.
 adb shell am force-stop "$PKG" >/dev/null
-sleep 2
+# The first-run welcome is a dialog over the main screen, and on a fresh install it is what the
+# swipes go to. Its own preference says it has been seen, which is what pressing OK writes, and the
+# door can set it before the app starts.
+adb shell am start -W -n "$PKG/$DOOR" --es target setbool --es key welcomeShown --es value true >/dev/null
+sleep 1
 adb shell am start -W -n "$PKG/com.irondonkey.nvidiator.MainActivity" >/dev/null
 sleep 3
 reader_on || exit 1

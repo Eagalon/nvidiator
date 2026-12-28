@@ -196,6 +196,14 @@ open_main() {   # $1 = true|false for the wrap setting
 		if a11y_expect /tmp/boundary-a11y.txt MainActivity 10; then
 			clear_the_way || return 1
 			if a11y_window | grep -q MainActivity; then
+				# A tap with touch exploration on moves the navigator to that node and does not
+				# press it. After the prompt has been closed the focus can be left on a node that
+				# is gone, and a swipe from there says nothing at all.
+				xy=$(sed -n 's/.*Button text="[^"]*".*at=\([0-9]*\),\([0-9]*\).*/\1 \2/p' /tmp/boundary-a11y.txt | head -1)
+				if [ -n "$xy" ]; then
+					adb shell input tap $xy
+					sleep 2
+				fi
 				return 0
 			fi
 		fi
@@ -222,16 +230,19 @@ open_main true || exit 1
 
 # Before asserting what the ends of the list say, prove the app hears a swipe at all. Without this,
 # thirty swipes that never arrived look exactly like thirty swipes that arrived and said nothing.
+speech > /tmp/boundary-before.txt
+BEFORE=$(tail -1 /tmp/boundary-before.txt)
 adb logcat -c
 swipe left
-sleep 1
+sleep 2
 speech > /tmp/boundary-first-swipe.txt
-if [ ! -s /tmp/boundary-first-swipe.txt ]; then
-	echo "::error::the app said nothing at all after a swipe, so the gesture is not reaching it and no boundary line could be trusted."
+AFTER=$(tail -1 /tmp/boundary-first-swipe.txt)
+if [ -z "$AFTER" ] || [ "$AFTER" = "$BEFORE" ]; then
+	echo "::error::a swipe said nothing new: before it the app last said '${BEFORE:-nothing}' and after it '${AFTER:-nothing}'. The gesture is not moving the navigator, so no boundary line could be trusted."
 	a11y_window | sed 's/^/  /'
 	exit 1
 fi
-echo "A swipe reaches the app: after one it said '$(tail -1 /tmp/boundary-first-swipe.txt)'." 
+echo "A swipe moves the navigator: it said '${BEFORE:-nothing}' before and '$AFTER' after." 
 
 # The top first: the first backward swipe past the first item says so and stays, so the item read
 # just before that line is the first item.

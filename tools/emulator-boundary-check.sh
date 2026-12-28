@@ -116,8 +116,8 @@ move_until() {   # $1 = right|left, $2 = the line, $3 = most swipes
 # version of this check.
 clear_the_way() {
 	n=0
-	while [ "$n" -lt 10 ]; do
-		a11y_dump /tmp/boundary-way.txt 20 || return 1
+	while [ "$n" -lt 8 ]; do
+		a11y_dump /tmp/boundary-way.txt 6 || return 1
 		if a11y_window | grep -q WelcomeActivity; then
 			xy=$(sed -n 's/.*text="OK".*at=\([0-9]*\),\([0-9]*\).*/\1 \2/p' /tmp/boundary-way.txt | head -1)
 			if [ -z "$xy" ]; then
@@ -151,6 +151,15 @@ clear_the_way() {
 			n=$((n + 1))
 			continue
 		fi
+		# A wxPython window - the add-on's settings panel, usually - left open by an earlier check
+		# sits over the main screen and takes every swipe. Back out of it.
+		if a11y_window | grep -q WxFormActivity; then
+			echo "A wx window from an earlier check is in front. Going back out of it."
+			adb shell input keyevent 4
+			sleep 2
+			n=$((n + 1))
+			continue
+		fi
 		if ! grep -q "A11Y node" /tmp/boundary-way.txt; then
 			echo "The screen is not readable yet; waiting."
 			sleep 2
@@ -176,14 +185,15 @@ open_main() {   # $1 = true|false for the wrap setting
 	reader_on || return 1
 	voice_wait_for_speech 20 || return 1
 	clear_the_way || return 1
-	# With the core loaded the app's own window is WxFormActivity, not the MainActivity door that
-	# starts it, so that is the screen this waits for.
+	# The main screen is MainActivity; WxFormActivity is a wxPython window that sits over it, and
+	# the permissions dialog and the add-on's prompt sit over both. clear_the_way deals with all
+	# three, so what is left when it returns is the main screen itself.
 	n=0
-	while [ "$n" -lt 6 ]; do
+	while [ "$n" -lt 3 ]; do
 		clear_the_way || return 1
-		if a11y_expect /tmp/boundary-a11y.txt WxFormActivity 20; then
+		if a11y_expect /tmp/boundary-a11y.txt MainActivity 10; then
 			clear_the_way || return 1
-			if a11y_window | grep -q WxFormActivity; then
+			if a11y_window | grep -q MainActivity; then
 				return 0
 			fi
 		fi

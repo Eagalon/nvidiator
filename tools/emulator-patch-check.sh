@@ -208,11 +208,14 @@ PY
 		n=$((n + 1))
 		[ "$n" -le "$rounds" ] || break
 		echo "'$label' is not on the screen yet; scrolling down (round $n of $rounds)."
-		adb shell input swipe 160 400 160 200
+		# A long swipe, because the main screen is a page of headings and buttons and a 200px nudge
+		# never reached the update button on 28 December 2026.
+		adb shell input swipe 160 520 160 120 250
 		sleep 1
 	done
 	echo "::error::no control named '$label' on $want after $rounds scrolls."
-	sed -n 's/.*desc="\([^"]*\)".*/  desc: \1/p' /tmp/patch-a11y.txt | grep -v 'desc: $' | head -12
+	echo "  the labels the last tree held:"
+	sed -n 's/.*text="\([^"]*\)" desc="\([^"]*\)".*/  text: \1 | desc: \2/p' /tmp/patch-a11y.txt | grep -vE 'text: \| desc: $' | head -20
 	return 1
 }
 
@@ -226,7 +229,7 @@ if a11y_window | grep -q WelcomeActivity; then
 	tap_label "OK" WelcomeActivity 1 || exit 1
 	sleep 2
 fi
-tap_label "Check for updates" MainActivity 4 || exit 1
+tap_label "Check for updates" MainActivity 8 || exit 1
 
 # The check has to have actually offered build 2, or the download that follows would be about
 # something else. UPDATE-OFFERED is the app's own line for that.

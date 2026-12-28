@@ -59,6 +59,10 @@ on:
         description: "File a real report from the installed app in the emulator job. Off for ordinary runs, so a pull request does not add a ticket to the project's group; on for a release run, where the ticket is the proof."
         type: boolean
         default: false
+      patch_check:
+        description: "Prove a published patch applies on a device: install the published build.1 APK, let it patch itself to the published build.2 from the real host, and stop before Android's installer. Off for ordinary runs because it replaces the installed app with a published one."
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -787,6 +791,9 @@ jobs:
         env:
           # Empty on a push, "true" only when a person ticked it on a dispatch.
           FILE_REPORT: ${{ inputs.file_report }}
+          # The patch check installs a published build over the one this run made, so it runs only
+          # when a person asks for it.
+          PATCH_CHECK: ${{ inputs.patch_check }}
         with:
           api-level: 34
           # google_apis, not default: the default image has no text-to-speech engine, and without

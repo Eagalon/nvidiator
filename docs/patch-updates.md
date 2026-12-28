@@ -105,6 +105,23 @@ does what it always did. The app logs `UPDATE-PATCHED` when a patch was used, an
 `UPDATE-PATCH-SKIPPED` or `UPDATE-PATCH-REJECTED` with the reason when it was not, so an emulator run
 can tell which path happened.
 
+## How a device applying a patch is proved
+
+`tools/emulator-patch-check.sh` is the check for the last step, and it runs only when a dispatch asks
+for it (`patch_check`), because it replaces the installed app with a published build. It installs the
+published base build's x86_64 APK, checks that the manifest entry was built from exactly those bytes
+and produces exactly the published result, and then drives the app the way a person does: the main
+screen, "Check for updates", "Download and install". A published build is a release build and carries
+no debug door, so there is nothing else to drive it with.
+
+It then reads the app's own `UPDATE-PATCHED` line, checks the byte counts against the manifest, and
+hashes the file the app produced, pulled from the device with `adb root`, against the published APK.
+A device that ends up with a file byte-identical to the published one has applied the patch.
+
+What it proves is fetch, apply and verify. What it does not prove is that a person tapped Install on
+a patched APK: the download service never installs by itself and the check stops before the installer
+opens. That step is either a tap a check makes on Android's own dialog or the owner's, on a phone.
+
 ## The patch format
 
 Written down at the top of `tools/make_patch.py`. A header names the base APK by sha256, the result by

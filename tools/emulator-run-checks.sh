@@ -77,6 +77,8 @@ limit_for() {
 	fi
 	case "$(basename "$1")" in
 		emulator-update-check.sh) echo 900 ;;
+		# A 6.6 MB patch through the emulator, then 118 MB of streaming apply.
+		emulator-patch-check.sh) echo 900 ;;
 		emulator-addon-check.sh) echo 480 ;;
 		emulator-install-check.sh) echo 420 ;;
 		emulator-about-check.sh|emulator-settings-check.sh) echo 300 ;;
@@ -172,6 +174,12 @@ tools/emulator-launch-check.sh
 tools/emulator-about-check.sh
 tools/emulator-update-check.sh
 tools/emulator-crash-check.sh"
+	# The patch check replaces the installed app with a published build, so it runs only when asked
+	# for, and last: everything above is about the build this run made.
+	if [ "${PATCH_CHECK:-}" = "true" ]; then
+		checks="$checks
+tools/emulator-patch-check.sh"
+	fi
 fi
 
 for script in $checks; do

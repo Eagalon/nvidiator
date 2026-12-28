@@ -116,10 +116,10 @@ move_until() {   # $1 = right|left, $2 = the line, $3 = most swipes
 # version of this check.
 clear_the_way() {
 	n=0
-	while [ "$n" -lt 8 ]; do
+	while [ "$n" -lt 10 ]; do
+		a11y_dump /tmp/boundary-way.txt 20 || return 1
 		if a11y_window | grep -q WelcomeActivity; then
-			a11y_dump /tmp/boundary-welcome.txt 20 || return 1
-			xy=$(sed -n 's/.*text="OK".*at=\([0-9]*\),\([0-9]*\).*/\1 \2/p' /tmp/boundary-welcome.txt | head -1)
+			xy=$(sed -n 's/.*text="OK".*at=\([0-9]*\),\([0-9]*\).*/\1 \2/p' /tmp/boundary-way.txt | head -1)
 			if [ -z "$xy" ]; then
 				echo "The welcome is in front but its button is not readable yet; waiting."
 				sleep 2
@@ -132,19 +132,28 @@ clear_the_way() {
 			n=$((n + 1))
 			continue
 		fi
-		if a11y_window | grep -q WxFormActivity; then
-			a11y_dump /tmp/boundary-prompt.txt 20 || return 1
-			tick=$(sed -n 's/.*text="do not show this again".*at=\([0-9]*\),\([0-9]*\).*/\1 \2/p' /tmp/boundary-prompt.txt | head -1)
-			close_xy=$(sed -n 's/.*text="close".*at=\([0-9]*\),\([0-9]*\).*/\1 \2/p' /tmp/boundary-prompt.txt | head -1)
-			if [ -z "$tick" ] && [ -z "$close_xy" ]; then
-				echo "An add-on's prompt is in front but its controls are not readable yet; waiting."
-				sleep 2
-				n=$((n + 1))
-				continue
-			fi
+		# The add-ons permission dialog comes up over the main screen the first time the core runs,
+		# and a swipe that lands on it moves nothing.
+		notnow=$(sed -n 's/.*text="Not now".*at=\([0-9]*\),\([0-9]*\).*/\1 \2/p' /tmp/boundary-way.txt | head -1)
+		if [ -n "$notnow" ]; then
+			echo "The add-ons permissions dialog is in front. Pressing Not now."
+			adb shell input tap $notnow
+			sleep 2
+			n=$((n + 1))
+			continue
+		fi
+		tick=$(sed -n 's/.*text="do not show this again".*at=\([0-9]*\),\([0-9]*\).*/\1 \2/p' /tmp/boundary-way.txt | head -1)
+		close_xy=$(sed -n 's/.*text="close".*at=\([0-9]*\),\([0-9]*\).*/\1 \2/p' /tmp/boundary-way.txt | head -1)
+		if [ -n "$tick" ] || [ -n "$close_xy" ]; then
 			echo "An add-on's prompt is in front. Ticking it off and closing it."
 			[ -n "$tick" ] && { adb shell input tap $tick; sleep 1; }
 			[ -n "$close_xy" ] && { adb shell input tap $close_xy; sleep 2; }
+			n=$((n + 1))
+			continue
+		fi
+		if ! grep -q "A11Y node" /tmp/boundary-way.txt; then
+			echo "The screen is not readable yet; waiting."
+			sleep 2
 			n=$((n + 1))
 			continue
 		fi
@@ -167,11 +176,14 @@ open_main() {   # $1 = true|false for the wrap setting
 	reader_on || return 1
 	voice_wait_for_speech 20 || return 1
 	clear_the_way || return 1
+	# With the core loaded the app's own window is WxFormActivity, not the MainActivity door that
+	# starts it, so that is the screen this waits for.
 	n=0
-	while [ "$n" -lt 4 ]; do
-		if a11y_expect /tmp/boundary-a11y.txt MainActivity 20; then
+	while [ "$n" -lt 6 ]; do
+		clear_the_way || return 1
+		if a11y_expect /tmp/boundary-a11y.txt WxFormActivity 20; then
 			clear_the_way || return 1
-			if a11y_window | grep -q MainActivity; then
+			if a11y_window | grep -q WxFormActivity; then
 				return 0
 			fi
 		fi

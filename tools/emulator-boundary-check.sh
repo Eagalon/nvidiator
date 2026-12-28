@@ -94,7 +94,14 @@ move_until() {   # $1 = right|left, $2 = the line expected, $3 = most swipes
 		return 0
 	fi
 	echo "::error::the app never said '$want' after $n swipes $1. What it did say:"
-	adb logcat -d -s Nvidiator | grep "BOUNDARY:" | tail -5 | sed 's/^/  /'
+	echo "  boundary lines it did say:"
+	adb logcat -d -s Nvidiator | grep "BOUNDARY:" | tail -5 | sed 's/^/    /'
+	echo "  the last things it spoke:"
+	speech | tail -8 | sed 's/^/    /'
+	echo "  the screen it was on:"
+	a11y_dump /tmp/boundary-fail.txt 10 >/dev/null 2>&1 || true
+	a11y_window | sed 's/^/    /'
+	sed -n 's/.*desc="\([^"]*\)".*/    desc: \1/p' /tmp/boundary-fail.txt 2>/dev/null | grep -v 'desc: $' | head -12
 	return 1
 }
 

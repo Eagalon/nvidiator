@@ -111,6 +111,27 @@ adb shell am start -W -n "$PKG/com.irondonkey.nvidiator.MainActivity" >/dev/null
 sleep 3
 reader_on || exit 1
 voice_wait_for_speech 20 || exit 1
+
+# An add-on that prompts for a donation does it when it loads, which is at every start, so the
+# prompt is the window in front of the main screen until it is dismissed. Tick "do not show this
+# again" and close it, the way a person would, and then read the screen the check came for.
+dismiss_prompt() {
+	n=0
+	while [ "$n" -lt 3 ]; do
+		if ! a11y_window | grep -q WxFormActivity; then
+			return 0
+		fi
+		a11y_dump /tmp/boundary-prompt.txt 20 || return 1
+		tick=$(sed -n 's/.*text="do not show this again".*at=\([0-9]*\),\([0-9]*\).*/\1 \2/p' /tmp/boundary-prompt.txt | head -1)
+		close_xy=$(sed -n 's/.*text="close".*at=\([0-9]*\),\([0-9]*\).*/\1 \2/p' /tmp/boundary-prompt.txt | head -1)
+		echo "An add-on's prompt is in front. Ticking it off and closing it."
+		[ -n "$tick" ] && { adb shell input tap $tick; sleep 1; }
+		[ -n "$close_xy" ] && { adb shell input tap $close_xy; sleep 2; }
+		n=$((n + 1))
+	done
+	return 0
+}
+dismiss_prompt
 a11y_expect /tmp/boundary-a11y.txt MainActivity 20 || exit 1
 
 # Wrapping on, which is the default: the app has to be in that state, and saying so is cheaper than
@@ -122,6 +143,7 @@ adb shell am start -W -n "$PKG/com.irondonkey.nvidiator.MainActivity" >/dev/null
 sleep 3
 reader_on || exit 1
 voice_wait_for_speech 20 || exit 1
+dismiss_prompt
 
 # The top first: moving back until the app says so, then the first item is whatever it said next.
 adb logcat -c
@@ -189,6 +211,7 @@ adb shell am start -W -n "$PKG/com.irondonkey.nvidiator.MainActivity" >/dev/null
 sleep 3
 reader_on || exit 1
 voice_wait_for_speech 20 || exit 1
+dismiss_prompt
 
 adb logcat -c
 move_until right "End of screen" 40 || exit 1

@@ -144,9 +144,31 @@ reader_on() {
 	echo "  the app's process: $(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')"
 	return 1
 }
+# The published build is a release build and logs nothing about its speech. What it does do is turn
+# its own service off when it has no voice, so a service the platform still has bound twenty seconds
+# after it connected is a service with a voice. Either witness will do; a debug build still gets the
+# app's own line.
+speech_ready() {
+	if voice_wait_for_speech 8 2>/dev/null; then
+		return 0
+	fi
+	echo "This build logs no SPEECH-READY line, as a release build does not. Asking the platform instead."
+	i=0
+	while [ "$i" -lt 20 ]; do
+		if ! adb shell dumpsys accessibility 2>/dev/null | grep -i 'bound services' | grep -qi nvidiator; then
+			echo "::error::the service went away ${i}s after it connected, so the app either has no voice or was turned off. Nothing here is a result about the patch."
+			return 1
+		fi
+		i=$((i + 1))
+		sleep 1
+	done
+	echo "Speech ready: the platform still has the service bound twenty seconds on, so the app has a voice."
+	return 0
+}
+
 ensure_voice
 reader_on || exit 1
-voice_wait_for_speech 20 || exit 1
+speech_ready || exit 1
 
 # Taps a labelled control on the screen the check is holding, and says which window that was. The
 # same rule as every other check: a tap is only made on a tree that belongs to the window the check

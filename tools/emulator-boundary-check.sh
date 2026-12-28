@@ -99,16 +99,18 @@ move_until() {   # $1 = right|left, $2 = the line expected, $3 = most swipes
 }
 
 ensure_voice
-reader_on || exit 1
-voice_wait_for_speech 20 || exit 1
 
 echo "Opening the main screen, where the first and last items are known."
-# A fresh process first: the check before this one opens an add-on's settings panel, and that
-# panel's donation prompt was still the window in front on the first run of this check.
+# A fresh process first, and the reader turned on after it: the check before this one opens an
+# add-on's settings panel, and that panel was still the window in front on the first run of this
+# check. Force-stopping after the reader is on instead takes the service away with the process and
+# leaves the app to clear the platform setting, which is what the second run hit.
 adb shell am force-stop "$PKG" >/dev/null
 sleep 2
 adb shell am start -W -n "$PKG/com.irondonkey.nvidiator.MainActivity" >/dev/null
 sleep 3
+reader_on || exit 1
+voice_wait_for_speech 20 || exit 1
 a11y_expect /tmp/boundary-a11y.txt MainActivity 20 || exit 1
 
 # Wrapping on, which is the default: the app has to be in that state, and saying so is cheaper than

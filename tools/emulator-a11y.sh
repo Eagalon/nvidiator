@@ -87,6 +87,11 @@ a11y_dump() {
 		# A service the platform turned off for crashing says so in the platform's own words, which
 		# is a different cause from one the app turned off itself.
 		adb logcat -d 2>/dev/null | grep -iE "disabling service|accessibility.*(crash|unresponsive)|crash.*accessibility" | tail -6 | sed 's/^/    /'
+		# And the platform's own account, by tag rather than by phrase: the wording changes between
+		# Android versions, and this is the one place that says whether the platform let the
+		# service go or the app did.
+		echo "  the platform's accessibility log:"
+		adb logcat -d -s AccessibilityManagerService 2>/dev/null | tail -12 | sed 's/^/    /'
 
 		# The app's own lines, by process id: filtering the whole log by word matches Google Play
 		# services and the platform talking about unrelated things, which is how a stack in the

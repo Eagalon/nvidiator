@@ -210,7 +210,9 @@ def _importNames(tree) -> tuple:
 PIP_MODULES = frozenset(
 	"requests six typing_extensions numpy lxml pypdf psutil simplejson yaml "
 	"idna urllib3 certifi charset_normalizer PIL markdown bs4 html5lib olefile "
-	"click pygments cryptography OpenSSL h2 hpack trio".split()
+	"click pygments cryptography OpenSSL h2 hpack trio "
+	"chardet fontTools num2words arabic_reshaper bidi soupsieve "
+	"socks monotonic mistune speech_recognition".split()
 )
 
 #: Development-only imports. NVDA does not ship these either, so a working add-on never needs one

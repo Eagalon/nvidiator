@@ -172,6 +172,18 @@ chaquopy {
             install "h2"
             install "hpack"
             install "trio"
+            // Found by scanning the add-on store: imports these add-ons make that the app
+            // did not ship. Pure Python, so they build here without a native toolchain.
+            install "chardet"
+            install "fonttools"
+            install "num2words"
+            install "arabic-reshaper"
+            install "python-bidi"
+            install "soupsieve"
+            install "pysocks"
+            install "monotonic"
+            install "mistune"
+            install "SpeechRecognition"
         }
     }
 }

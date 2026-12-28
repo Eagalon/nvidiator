@@ -75,11 +75,13 @@ for j in order:
 PY
 }
 
+# A swipe a person would make: about two thirds of the screen's width, in 300 ms. A 120 ms flick is
+# a fling, and a fling is not the same input as a swipe, so it can pass the app by.
 swipe() {   # $1 = right or left
 	if [ "$1" = "right" ]; then
-		adb shell input swipe 60 300 270 300 120
+		adb shell input swipe 60 320 260 320 300
 	else
-		adb shell input swipe 270 300 60 300 120
+		adb shell input swipe 260 320 60 320 300
 	fi
 	sleep 1
 }
@@ -217,6 +219,19 @@ echo "Add-on permissions answered, so the dialog that takes a swipe should not c
 
 echo "Wrapping on, which is the default."
 open_main true || exit 1
+
+# Before asserting what the ends of the list say, prove the app hears a swipe at all. Without this,
+# thirty swipes that never arrived look exactly like thirty swipes that arrived and said nothing.
+adb logcat -c
+swipe left
+sleep 1
+speech > /tmp/boundary-first-swipe.txt
+if [ ! -s /tmp/boundary-first-swipe.txt ]; then
+	echo "::error::the app said nothing at all after a swipe, so the gesture is not reaching it and no boundary line could be trusted."
+	a11y_window | sed 's/^/  /'
+	exit 1
+fi
+echo "A swipe reaches the app: after one it said '$(tail -1 /tmp/boundary-first-swipe.txt)'." 
 
 # The top first: the first backward swipe past the first item says so and stays, so the item read
 # just before that line is the first item.

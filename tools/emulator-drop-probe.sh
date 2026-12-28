@@ -71,30 +71,52 @@ setting_off() {
 
 # The row on the Accessibility page, then the switch on the app's own page. A person's route ends
 # with the platform writing the setting itself, which is the difference this mode exists to test.
+# The system Settings screens cannot be read through the app: the tree the checks read is the app's
+# own accessibility service, and on this route it is off by design. uiautomator does not need a
+# reader, so the person's route is driven from that instead.
+ui_nodes() {   # prints "class<TAB>label<TAB>x<TAB>y" for every labelled node on screen
+	adb shell uiautomator dump /sdcard/probe-ui.xml >/dev/null 2>&1 || return 1
+	adb shell cat /sdcard/probe-ui.xml > /tmp/probe-ui.xml 2>/dev/null || return 1
+	python3 - /tmp/probe-ui.xml <<'UIX'
+import re, sys
+try:
+    doc = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+except OSError:
+    sys.exit(1)
+for m in re.finditer(r"<node[^>]*>", doc):
+    n = m.group(0)
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
+    if not b:
+        continue
+    cls = (re.search(r'class="([^"]*)"', n) or [None, ""])[1]
+    text = (re.search(r'text="([^"]*)"', n) or [None, ""])[1]
+    desc = (re.search(r'content-desc="([^"]*)"', n) or [None, ""])[1]
+    label = (text or desc).strip()
+    x1, y1, x2, y2 = map(int, b.groups())
+    print("%s\t%s\t%d\t%d" % (cls.rsplit(".", 1)[-1], label, (x1 + x2) // 2, (y1 + y2) // 2))
+UIX
+}
+
 ui_on() {
 	adb shell am start -a android.settings.ACCESSIBILITY_SETTINGS >/dev/null 2>&1
 	sleep 3
-	a11y_dump /tmp/probe-ui.txt 8 >/dev/null 2>&1 || true
-	row=$(sed -n 's/.*text="[^"]*Nvidiator[^"]*".*at=\([0-9]*\),\([0-9]*\).*/\1 \2/p' /tmp/probe-ui.txt | head -1)
-	if [ -z "$row" ]; then
-		row=$(sed -n 's/.*desc="[^"]*Nvidiator[^"]*".*at=\([0-9]*\),\([0-9]*\).*/\1 \2/p' /tmp/probe-ui.txt | head -1)
-	fi
+	ui_nodes > /tmp/probe-ui.txt || { echo "  uiautomator could not dump the Accessibility page."; return 1; }
+	row=$(awk -F'\t' 'tolower($2) ~ /nvidiator/ {print $3" "$4; exit}' /tmp/probe-ui.txt)
 	if [ -z "$row" ]; then
 		echo "  the Accessibility page shows no Nvidiator row; what it shows:"
-		sed 's/^/    /' /tmp/probe-ui.txt | head -20
+		head -25 /tmp/probe-ui.txt | sed 's/^/    /'
 		return 1
 	fi
 	adb shell input tap $row
 	sleep 3
-	a11y_dump /tmp/probe-ui2.txt 8 >/dev/null 2>&1 || true
-	# The switch on the app's page: a Switch node, or the row that says Off.
-	toggle=$(sed -n 's/.*\(Switch\|CheckBox\).*at=\([0-9]*\),\([0-9]*\).*/\2 \3/p' /tmp/probe-ui2.txt | head -1)
+	ui_nodes > /tmp/probe-ui2.txt || { echo "  uiautomator could not dump the app's accessibility page."; return 1; }
+	toggle=$(awk -F'\t' '$1 == "Switch" {print $3" "$4; exit}' /tmp/probe-ui2.txt)
 	if [ -z "$toggle" ]; then
-		toggle=$(sed -n 's/.*text="Off".*at=\([0-9]*\),\([0-9]*\).*/\1 \2/p' /tmp/probe-ui2.txt | head -1)
+		toggle=$(awk -F'\t' 'tolower($2) ~ /^(off|use nvidiator)/ {print $3" "$4; exit}' /tmp/probe-ui2.txt)
 	fi
 	if [ -z "$toggle" ]; then
 		echo "  the app's accessibility page has no switch the probe can find; what it shows:"
-		sed 's/^/    /' /tmp/probe-ui2.txt | head -20
+		head -25 /tmp/probe-ui2.txt | sed 's/^/    /'
 		return 1
 	fi
 	adb shell input tap $toggle
@@ -102,6 +124,14 @@ ui_on() {
 	adb shell input keyevent 4 >/dev/null 2>&1 || true
 	adb shell input keyevent 4 >/dev/null 2>&1 || true
 	return 0
+}
+
+# The checks that lost the service were both holding a screen of the app's own when they enabled it:
+# the settings check its Settings screen, the add-on check the wx panel. This mode does the same, so
+# "enabled and idle" and "enabled with a screen open" are different trials rather than one guess.
+screen_on() {
+	adb shell am start -W -n "$PKG/com.irondonkey.nvidiator.DebugTrampoline" --es target settings >/dev/null 2>&1 || true
+	sleep 3
 }
 
 ui_off() {
@@ -134,13 +164,22 @@ for mode in $(echo "$MODES" | tr ',' ' '); do
 	i=0
 	while [ "$i" -lt "$TRIALS" ]; do
 		adb logcat -c >/dev/null 2>&1 || true
-		if [ "$mode" = "ui" ]; then
+		case "$mode" in
+		ui)
 			ui_on || { echo "::error::the probe could not enable the service by a person's route, so this mode has no result."; exit 1; }
-		else
+			;;
+		screen)
+			setting_off
+			sleep 2
+			screen_on
+			setting_on
+			;;
+		*)
 			setting_off
 			sleep 2
 			setting_on
-		fi
+			;;
+		esac
 		# It takes a moment to bind; a service that never binds at all is not a drop, it is a
 		# failed enable, and it is counted separately rather than blamed on the app.
 		bound=0

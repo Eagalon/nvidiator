@@ -391,6 +391,7 @@ public class NvidiatorService extends AccessibilityService {
         speech.setDucking(Prefs.b(this, "audioDucking", true));
         main.postDelayed(this::applyTouchExploration, 2500);
         Sounds.setVolume(Prefs.i(this, "soundVolume", 100));
+        Nodes.speakPosition = Prefs.b(this, "listPosition", true);
         applyPointerSpeed(Prefs.i(this, "mouseSpeed", 11));
         int starts = Prefs.i(this, "starts", 0);
         Prefs.get(this).edit().putInt("starts", starts + 1).apply();
@@ -624,6 +625,40 @@ public class NvidiatorService extends AccessibilityService {
     }
 
     /** NVDA-style focus announcement: containers left, containers entered, then the object. */
+    /** The list an item is in, or null when it is not in one. A list is a collection with more than
+     *  one row, or the view class Android uses for lists, found by walking up from the item. */
+    private static AccessibilityNodeInfo listAround(AccessibilityNodeInfo n) {
+        AccessibilityNodeInfo p = n == null ? null : n.getParent();
+        for (int i = 0; i < 8 && p != null; i++, p = p.getParent()) {
+            AccessibilityNodeInfo.CollectionInfo ci = p.getCollectionInfo();
+            if (ci != null && ci.getRowCount() > 1) return p;
+            String cls = Nodes.str(p.getClassName());
+            if (cls.contains("ListView") || cls.contains("RecyclerView")) return p;
+        }
+        return null;
+    }
+
+    /** Whether this item is the last one (dir > 0) or the first (dir < 0) of its list and the list
+     *  cannot go on: the size is known, the item is at the end of it, and the list has no scroll in
+     *  that direction. Unknown size, or a list that can still scroll, is not an end. */
+    private static boolean listExhausted(AccessibilityNodeInfo list, AccessibilityNodeInfo item, int dir) {
+        try {
+            AccessibilityNodeInfo.CollectionInfo ci = list.getCollectionInfo();
+            AccessibilityNodeInfo.CollectionItemInfo cii = item.getCollectionItemInfo();
+            if (ci == null || cii == null) return false;
+            int rows = ci.getRowCount();
+            if (rows <= 0) return false;
+            if (dir > 0) {
+                if (cii.getRowIndex() != rows - 1) return false;
+                return !Nodes.hasAction(list, AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD);
+            }
+            if (cii.getRowIndex() != 0) return false;
+            return !Nodes.hasAction(list, AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
     /** The boundary and wrap cue: one short tone, the same in both directions, and the line. The
      *  tone is played even when speech is off or another reader is speaking, because then it is the
      *  only feedback there is. Logged, so a device check can read what was said without a voice. */
@@ -1495,6 +1530,21 @@ public class NvidiatorService extends AccessibilityService {
             next = idx + dir;
             lastNavIdx = idx;
             lastNavSig = signature(stops.get(idx));
+        }
+        // A list is not a screen: leaving one is its own boundary, and it says so before the item
+        // outside it is read. It is only claimed when the list is genuinely finished - the size is
+        // known, the item is the last row, and the list cannot scroll on to more - because a list
+        // that can still load is not at its end and must not say it is.
+        if (idx >= 0 && next >= 0 && next < stops.size()) {
+            AccessibilityNodeInfo inList = listAround(stops.get(idx));
+            AccessibilityNodeInfo nextList = listAround(stops.get(next));
+            if (inList != null && (nextList == null || !nextList.equals(inList))) {
+                if (dir > 0 && listExhausted(inList, stops.get(idx), 1)) {
+                    boundaryCue(R.string.boundary_end_list);
+                } else if (dir < 0 && listExhausted(inList, stops.get(idx), -1)) {
+                    boundaryCue(R.string.boundary_top_list);
+                }
+            }
         }
         if (allowAutoScroll && idx >= 0 && leavesPage(stops, idx, next) && scrollPage(stops.get(idx), dir, n -> {
             if (n != null) setNavigator(n, true, true);
@@ -4862,6 +4912,8 @@ public class NvidiatorService extends AccessibilityService {
                 Sounds.setVolume(Integer.parseInt(value));
             } else if ("mouseSpeed".equals(key)) {
                 applyPointerSpeed(Integer.parseInt(value));
+            } else if ("listPosition".equals(key)) {
+                Nodes.speakPosition = Boolean.parseBoolean(value);
             }
         } catch (Throwable t) {
             Log.w(TAG, "applyPref", t);

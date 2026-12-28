@@ -250,6 +250,8 @@ public class SettingsActivity extends Activity {
 
         // Navigation wrapping: the end of a list is never a dead end (our addition).
         check(col, getString(R.string.nav_wrap_label), "navWrap", true);
+        // Its own switch, because it is the one line that repeats on every item of a list.
+        check(col, getString(R.string.list_position_label), "listPosition", true);
         Ui.text(this, col, getString(R.string.nav_wrap_note));
 
         // Which volume stream NVDA speaks and plays on (our addition). The change is

@@ -453,6 +453,10 @@
     <string name="ovl_close">Close menu</string>
     <string name="screenshot_unavailable">This Android version does not let the screen reader take screenshots. Screen text is available instead.</string>
     <string name="boundary_top">Top of screen</string>
+    <string name="boundary_end_list">End of list</string>
+    <string name="boundary_top_list">Top of list</string>
+    <string name="list_position_label">List position</string>
+    <string name="list_position_note">Inside a list, say where the item is, for example "12 of 40", when the app knows how many there are.</string>
     <string name="boundary_end">End of screen</string>
     <string name="nav_wrap_label">Navigation wrapping</string>
     <string name="nav_wrap_note">At the end of a list or page, move to the first item again (and before the first, to the last). Hinglish: list ke end par wapas pehle item par.</string>

@@ -334,6 +334,11 @@ public final class Nodes {
         }
     }
 
+    /** Whether an item says where it is in its list ("12 of 40"). Off is a setting: it is the one
+     *  line that repeats on every item of a long list. Read when the node is described, so turning
+     *  it off takes effect on the next item rather than at the next restart. */
+    public static volatile boolean speakPosition = true;
+
     public static List<AccessibilityNodeInfo> stops(AccessibilityNodeInfo root) {
         if (root == null) return new ArrayList<>();
         long now = android.os.SystemClock.uptimeMillis();
@@ -631,7 +636,7 @@ public final class Nodes {
                     pci = parent.getCollectionInfo();
                     if (pci == null) parent = parent.getParent();
                 }
-                if (pci != null) {
+                if (pci != null && speakPosition) {
                     int rows = pci.getRowCount(), cols = pci.getColumnCount();
                     if (cols <= 1 && rows > 0) {
                         o.put("posIndex", cii.getRowIndex() + 1);

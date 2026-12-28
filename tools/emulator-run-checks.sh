@@ -162,6 +162,12 @@ run_check() {
 	return 1
 }
 
+# The drop probe replaces the checks when it is asked for: it is not a check, it is an experiment,
+# and it wants the emulator to itself.
+if [ -n "${DROP_PROBE:-}" ]; then
+	exec sh tools/emulator-drop-probe.sh $DROP_PROBE
+fi
+
 if [ "$#" -gt 0 ]; then
 	checks="$*"
 else

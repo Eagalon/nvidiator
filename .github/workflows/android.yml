@@ -63,6 +63,10 @@ on:
         description: "Prove a published patch applies on a device: install the published build.1 APK, let it patch itself to the published build.2 from the real host, and stop before Android's installer. Off for ordinary runs because it replaces the installed app with a published one."
         type: boolean
         default: false
+      drop_probe:
+        description: "Run the reader-drop probe instead of the checks: enable the app's accessibility service over and over and record how often the platform lets it go. Values are modes - 'setting' (the way the checks enable it), 'ui' (the way a person does), or 'setting,ui' - with an optional trial count and watch time, as in 'setting 20 10'. Leave empty for an ordinary run."
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -794,6 +798,8 @@ jobs:
           # The patch check installs a published build over the one this run made, so it runs only
           # when a person asks for it.
           PATCH_CHECK: ${{ inputs.patch_check }}
+          # Empty on an ordinary run. Set, it runs the reader-drop probe instead of the checks.
+          DROP_PROBE: ${{ inputs.drop_probe }}
         with:
           api-level: 34
           # google_apis, not default: the default image has no text-to-speech engine, and without

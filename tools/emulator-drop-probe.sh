@@ -1,0 +1,161 @@
+#!/bin/sh
+# Forces the reader drop instead of waiting for a pipeline run to catch it.
+#
+# The settings check loses the app's accessibility service now and then, seconds after it connects,
+# with the platform clearing enabled_accessibility_services while the app's process stays alive. It
+# happens often enough to spoil a run and too rarely to study one run at a time, so this probe does
+# one thing: enable, watch, repeat - and when the service goes, print what the platform says about
+# why, before anything else is touched.
+#
+#   sh tools/emulator-drop-probe.sh setting      12 trials, enabled by writing the secure setting
+#   sh tools/emulator-drop-probe.sh ui           12 trials, enabled the way a person does
+#   sh tools/emulator-drop-probe.sh setting,ui    both, in that order
+#   sh tools/emulator-drop-probe.sh setting 20 10   twenty trials, ten seconds of watching each
+#
+# The first number is trials per mode, the second is how long each trial watches before it counts
+# as a service that stayed. A drop is found within a second of happening.
+set -e
+
+. "$(dirname "$0")/emulator-a11y.sh"
+
+adb wait-for-device
+PKG=com.irondonkey.nvidiator.sidebyside
+SELF="$PKG/com.irondonkey.nvidiator.NvidiatorService"
+
+MODES=${1:-setting}
+TRIALS=${2:-12}
+HOLD=${3:-8}
+
+DROPS=0
+TRIALS_DONE=0
+FIRST_DROP_AT=""
+
+bound_now() {
+	adb shell dumpsys accessibility 2>/dev/null | grep -i 'bound services' | grep -qi nvidiator
+}
+
+setting_on() {
+	adb shell settings put secure enabled_accessibility_services "$SELF" >/dev/null 2>&1
+	adb shell settings put secure accessibility_enabled 1 >/dev/null 2>&1
+}
+
+setting_off() {
+	adb shell settings put secure enabled_accessibility_services "" >/dev/null 2>&1
+	adb shell settings put secure accessibility_enabled 0 >/dev/null 2>&1
+}
+
+# The row on the Accessibility page, then the switch on the app's own page. A person's route ends
+# with the platform writing the setting itself, which is the difference this mode exists to test.
+ui_on() {
+	adb shell am start -a android.settings.ACCESSIBILITY_SETTINGS >/dev/null 2>&1
+	sleep 3
+	a11y_dump /tmp/probe-ui.txt 8 >/dev/null 2>&1 || true
+	row=$(sed -n 's/.*text="[^"]*Nvidiator[^"]*".*at=\([0-9]*\),\([0-9]*\).*/\1 \2/p' /tmp/probe-ui.txt | head -1)
+	if [ -z "$row" ]; then
+		row=$(sed -n 's/.*desc="[^"]*Nvidiator[^"]*".*at=\([0-9]*\),\([0-9]*\).*/\1 \2/p' /tmp/probe-ui.txt | head -1)
+	fi
+	if [ -z "$row" ]; then
+		echo "  the Accessibility page shows no Nvidiator row; what it shows:"
+		sed 's/^/    /' /tmp/probe-ui.txt | head -20
+		return 1
+	fi
+	adb shell input tap $row
+	sleep 3
+	a11y_dump /tmp/probe-ui2.txt 8 >/dev/null 2>&1 || true
+	# The switch on the app's page: a Switch node, or the row that says Off.
+	toggle=$(sed -n 's/.*\(Switch\|CheckBox\).*at=\([0-9]*\),\([0-9]*\).*/\2 \3/p' /tmp/probe-ui2.txt | head -1)
+	if [ -z "$toggle" ]; then
+		toggle=$(sed -n 's/.*text="Off".*at=\([0-9]*\),\([0-9]*\).*/\1 \2/p' /tmp/probe-ui2.txt | head -1)
+	fi
+	if [ -z "$toggle" ]; then
+		echo "  the app's accessibility page has no switch the probe can find; what it shows:"
+		sed 's/^/    /' /tmp/probe-ui2.txt | head -20
+		return 1
+	fi
+	adb shell input tap $toggle
+	sleep 2
+	adb shell input keyevent 4 >/dev/null 2>&1 || true
+	adb shell input keyevent 4 >/dev/null 2>&1 || true
+	return 0
+}
+
+ui_off() {
+	ui_on || return 1
+	sleep 1
+	ui_on || return 1
+	return 0
+}
+
+# What the platform said about the service, in its own words, and what the app said around it.
+capture() {   # $1 = mode, $2 = seconds it lasted
+	echo "::warning::THE SERVICE WENT, mode $1, ${2}s after it connected."
+	echo "  the platform's accessibility log:"
+	adb logcat -d -s AccessibilityManagerService 2>/dev/null | tail -25 | sed 's/^/    /'
+	echo "  what the platform says about the service now:"
+	adb shell dumpsys accessibility 2>/dev/null | grep -iE "nvidiator|bound services|enabled services" | head -6 | sed 's/^/    /'
+	echo "  the setting: $(adb shell settings get secure enabled_accessibility_services 2>/dev/null | tr -d '\r')"
+	app_pid=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r' | awk '{print $1}')
+	echo "  the app's process: ${app_pid:-none}"
+	if [ -n "$app_pid" ]; then
+		echo "  the app's own last words:"
+		adb logcat -d --pid="$app_pid" 2>/dev/null | grep -vE "CCodec|BufferPool|EGL_emulation|Codec2Client|hw-BpHwBinder|MediaCodec" | tail -25 | sed 's/^/    /'
+	fi
+}
+
+for mode in $(echo "$MODES" | tr ',' ' '); do
+	echo "=== drop probe: $mode, $TRIALS trials, watching ${HOLD}s each ==="
+	i=0
+	while [ "$i" -lt "$TRIALS" ]; do
+		adb logcat -c >/dev/null 2>&1 || true
+		if [ "$mode" = "ui" ]; then
+			ui_on || { echo "::error::the probe could not enable the service by a person's route, so this mode has no result."; exit 1; }
+		else
+			setting_off
+			sleep 2
+			setting_on
+		fi
+		# It takes a moment to bind; a service that never binds at all is not a drop, it is a
+		# failed enable, and it is counted separately rather than blamed on the app.
+		bound=0
+		k=0
+		while [ "$k" -lt 5 ]; do
+			if bound_now; then bound=1; break; fi
+			k=$((k + 1))
+			sleep 1
+		done
+		if [ "$bound" -eq 0 ]; then
+			echo "  trial $((i + 1)): the service never bound, so this enable is not a trial."
+			i=$((i + 1))
+			continue
+		fi
+		TRIALS_DONE=$((TRIALS_DONE + 1))
+		survived=0
+		k=0
+		while [ "$k" -lt "$HOLD" ]; do
+			k=$((k + 1))
+			sleep 1
+			if ! bound_now; then
+				survived=$k
+				break
+			fi
+		done
+		if [ "$survived" -ne 0 ]; then
+			DROPS=$((DROPS + 1))
+			[ -z "$FIRST_DROP_AT" ] && FIRST_DROP_AT="$survived"
+			capture "$mode" "$survived"
+		else
+			echo "  trial $((i + 1)): still bound after ${HOLD}s."
+		fi
+		if [ "$mode" = "setting" ]; then
+			setting_off
+		fi
+		i=$((i + 1))
+	done
+	echo "=== $mode: $DROPS drops in $TRIALS_DONE enables"
+done
+
+echo "Drop probe: $DROPS drops in $TRIALS_DONE enables. First drop after ${FIRST_DROP_AT:-no} seconds."
+if [ "$DROPS" -gt 0 ]; then
+	RATE=$(awk "BEGIN{printf \"%.0f\", 100*$DROPS/$TRIALS_DONE}")
+	echo "That is $RATE drops per hundred enables."
+fi

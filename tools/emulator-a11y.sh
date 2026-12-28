@@ -82,8 +82,22 @@ a11y_dump() {
 		echo "::error::the app's accessibility service is not connected, so there is no tree to read - twice, three seconds apart. That is the app's own answer, not a slow screen."
 		echo "  the app's process: $(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')"
 		echo "  the service the platform is asked for: $(adb shell settings get secure enabled_accessibility_services 2>/dev/null | tr -d '\r')"
-		echo "  the app's own last words, including anything it threw:"
-		adb logcat -d 2>/dev/null | grep -iE "nvidiator|exception|fatal|AndroidRuntime" | tail -30 | sed 's/^/    /'
+		echo "  what the platform says about the service itself:"
+		adb shell dumpsys accessibility 2>/dev/null | grep -iE "nvidiator|bound services|enabled services|disabled" | head -8 | sed 's/^/    /'
+		# A service the platform turned off for crashing says so in the platform's own words, which
+		# is a different cause from one the app turned off itself.
+		adb logcat -d 2>/dev/null | grep -iE "disabling service|accessibility.*(crash|unresponsive)|crash.*accessibility" | tail -6 | sed 's/^/    /'
+
+		# The app's own lines, by process id: filtering the whole log by word matches Google Play
+		# services and the platform talking about unrelated things, which is how a stack in the
+		# app's speech path got buried under DeadObjectException noise.
+		app_pid=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r' | awk '{print $1}')
+		echo "  the app's own last words, by process ${app_pid:-unknown}, including anything it threw:"
+		if [ -n "$app_pid" ]; then
+			adb logcat -d --pid="$app_pid" 2>/dev/null | tail -40 | sed 's/^/    /'
+		else
+			adb logcat -d 2>/dev/null | grep -E " (W|E|I) (Nvidiator|NvidiatorService|NvidiatorA11y|NvidiatorCrash|AndroidRuntime)" | tail -40 | sed 's/^/    /'
+		fi
 		return 1
 	fi
 	return 0

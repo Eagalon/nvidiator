@@ -114,11 +114,16 @@ fi
 # by are the ones the platform hands a screen reader. It also has to have a voice, or the app turns
 # its service off fifteen seconds in (its own guard, which the shared helper explains).
 reader_on() {
+	# The app is started once first: on a freshly installed release build the service would not bind
+	# until the app had been through its own start, which is what the first run of this check hit
+	# after it installed the published build over the one the run had made.
+	adb shell am start -W -n "$PKG/com.irondonkey.nvidiator.MainActivity" >/dev/null 2>&1 || true
+	sleep 4
 	adb logcat -c
 	adb shell settings put secure enabled_accessibility_services "$SELF" >/dev/null 2>&1
 	adb shell settings put secure accessibility_enabled 1 >/dev/null 2>&1
 	i=0
-	while [ "$i" -lt 30 ]; do
+	while [ "$i" -lt 45 ]; do
 		if adb logcat -d | grep -q "core: accessibility service connected"; then
 			echo "Reader on: the app's accessibility service connected."
 			return 0
@@ -127,6 +132,10 @@ reader_on() {
 		sleep 1
 	done
 	echo "::error::the reader never came on, so no screen could be read. Nothing here is a result about the app."
+	echo "  the service the platform is asked for: $(adb shell settings get secure enabled_accessibility_services 2>/dev/null | tr -d '\r')"
+	echo "  what the platform says about it:"
+	adb shell dumpsys accessibility 2>/dev/null | grep -iE "nvidiator|bound services|enabled services" | head -8 | sed 's/^/    /'
+	echo "  the app's process: $(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')"
 	return 1
 }
 ensure_voice

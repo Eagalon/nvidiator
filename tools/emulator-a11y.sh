@@ -82,8 +82,8 @@ a11y_dump() {
 		echo "::error::the app's accessibility service is not connected, so there is no tree to read - twice, three seconds apart. That is the app's own answer, not a slow screen."
 		echo "  the app's process: $(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')"
 		echo "  the service the platform is asked for: $(adb shell settings get secure enabled_accessibility_services 2>/dev/null | tr -d '\r')"
-		echo "  the app's own last words:"
-		adb logcat -d 2>/dev/null | grep -iE "NvidiatorService|NvidiatorCrash|NvidiatorA11y|No speech" | tail -15 | sed 's/^/    /'
+		echo "  the app's own last words, including anything it threw:"
+		adb logcat -d 2>/dev/null | grep -iE "nvidiator|exception|fatal|AndroidRuntime" | tail -30 | sed 's/^/    /'
 		return 1
 	fi
 	return 0

@@ -124,21 +124,35 @@ voice_wait_for_speech 20 || exit 1
 # again" and close it, the way a person would, and then read the screen the check came for.
 dismiss_prompt() {
 	n=0
-	while [ "$n" -lt 3 ]; do
+	while [ "$n" -lt 8 ]; do
 		if ! a11y_window | grep -q WxFormActivity; then
 			return 0
 		fi
+		# The window is up before its controls are: on the run at e5774bb the tree held six nodes
+		# and no descriptions, so there was nothing to tap and the check moved on to read a screen
+		# that was not the one it expected. Wait for the controls, then tap them.
 		a11y_dump /tmp/boundary-prompt.txt 20 || return 1
 		tick=$(sed -n 's/.*text="do not show this again".*at=\([0-9]*\),\([0-9]*\).*/\1 \2/p' /tmp/boundary-prompt.txt | head -1)
 		close_xy=$(sed -n 's/.*text="close".*at=\([0-9]*\),\([0-9]*\).*/\1 \2/p' /tmp/boundary-prompt.txt | head -1)
+		if [ -z "$tick" ] && [ -z "$close_xy" ]; then
+			echo "The add-on's prompt is in front but its controls are not readable yet; waiting."
+			sleep 2
+			n=$((n + 1))
+			continue
+		fi
 		echo "An add-on's prompt is in front. Ticking it off and closing it."
 		[ -n "$tick" ] && { adb shell input tap $tick; sleep 1; }
 		[ -n "$close_xy" ] && { adb shell input tap $close_xy; sleep 2; }
 		n=$((n + 1))
 	done
+	if a11y_window | grep -q WxFormActivity; then
+		echo "::error::an add-on's prompt is in front of the main screen and its controls could not be read, so the screen this check came for is not the one it would read. What was on it:"
+		sed 's/^/  /' /tmp/boundary-prompt.txt | head -12
+		return 1
+	fi
 	return 0
 }
-dismiss_prompt
+dismiss_prompt || exit 1
 a11y_expect /tmp/boundary-a11y.txt MainActivity 20 || exit 1
 
 # Wrapping on, which is the default: the app has to be in that state, and saying so is cheaper than
@@ -150,7 +164,7 @@ adb shell am start -W -n "$PKG/com.irondonkey.nvidiator.MainActivity" >/dev/null
 sleep 3
 reader_on || exit 1
 voice_wait_for_speech 20 || exit 1
-dismiss_prompt
+dismiss_prompt || exit 1
 
 # The top first: moving back until the app says so, then the first item is whatever it said next.
 adb logcat -c
@@ -218,7 +232,7 @@ adb shell am start -W -n "$PKG/com.irondonkey.nvidiator.MainActivity" >/dev/null
 sleep 3
 reader_on || exit 1
 voice_wait_for_speech 20 || exit 1
-dismiss_prompt
+dismiss_prompt || exit 1
 
 adb logcat -c
 move_until right "End of screen" 40 || exit 1

@@ -206,6 +206,15 @@ open_main() {   # $1 = true|false for the wrap setting
 
 ensure_voice
 
+# The add-ons permission dialog comes up over the main screen until the three permissions behind it
+# are answered, and it comes back after every "Not now" once the app is force-stopped. Answering them
+# here is setup, not the subject of this check: what is under test is what the navigator says at the
+# ends of the list.
+for perm in android.permission.RECORD_AUDIO android.permission.BLUETOOTH_CONNECT android.permission.POST_NOTIFICATIONS; do
+	adb shell pm grant "$PKG" "$perm" >/dev/null 2>&1 || true
+done
+echo "Add-on permissions answered, so the dialog that takes a swipe should not come up."
+
 echo "Wrapping on, which is the default."
 open_main true || exit 1
 

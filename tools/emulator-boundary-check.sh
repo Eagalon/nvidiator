@@ -117,6 +117,9 @@ adb shell am force-stop "$PKG" >/dev/null
 # swipes go to. Its own preference says it has been seen, which is what pressing OK writes, and the
 # door can set it before the app starts.
 adb shell am start -W -n "$PKG/$DOOR" --es target setbool --es key welcomeShown --es value true >/dev/null
+# Two preferences decide it: the welcome has been seen, and NVDA's own "show at startup" checkbox,
+# which a previous run may have left ticked. Both are set.
+adb shell am start -W -n "$PKG/$DOOR" --es target setbool --es key showWelcomeDialogAtStartup --es value false >/dev/null
 sleep 1
 adb shell am start -W -n "$PKG/com.irondonkey.nvidiator.MainActivity" >/dev/null
 sleep 3
@@ -159,9 +162,24 @@ dismiss_prompt() {
 # The main screen, with an add-on's start-up prompt dismissed if it turns up first. The prompt
 # appears a second or two after the app starts, so looking for it once, before it exists, is how the
 # run at aef99fd read the prompt instead of the screen.
+# The welcome is a screen of its own with one OK button; if it is in front, it is dismissed.
+dismiss_welcome() {
+	if a11y_window | grep -q WelcomeActivity; then
+		a11y_dump /tmp/boundary-welcome.txt 20 || return 1
+		xy=$(sed -n 's/.*text="OK".*at=\([0-9]*\),\([0-9]*\).*/\1 \2/p' /tmp/boundary-welcome.txt | head -1)
+		if [ -n "$xy" ]; then
+			echo "The welcome screen is in front. Pressing OK."
+			adb shell input tap $xy
+			sleep 2
+		fi
+	fi
+	return 0
+}
+
 expect_main() {
 	n=0
 	while [ "$n" -lt 5 ]; do
+		dismiss_welcome || return 1
 		dismiss_prompt || return 1
 		if a11y_expect /tmp/boundary-a11y.txt MainActivity 20; then
 			return 0

@@ -35,13 +35,15 @@ bound_now() {
 }
 
 setting_on() {
-	adb shell settings put secure enabled_accessibility_services "$SELF" >/dev/null 2>&1
-	adb shell settings put secure accessibility_enabled 1 >/dev/null 2>&1
+	adb shell settings put secure enabled_accessibility_services "$SELF" >/dev/null 2>&1 || true
+	adb shell settings put secure accessibility_enabled 1 >/dev/null 2>&1 || true
 }
 
+# Deleting the row is what turns it off; writing an empty value through adb shell passes no
+# argument at all, and the first probe died on exactly that.
 setting_off() {
-	adb shell settings put secure enabled_accessibility_services "" >/dev/null 2>&1
-	adb shell settings put secure accessibility_enabled 0 >/dev/null 2>&1
+	adb shell settings delete secure enabled_accessibility_services >/dev/null 2>&1 || true
+	adb shell settings put secure accessibility_enabled 0 >/dev/null 2>&1 || true
 }
 
 # The row on the Accessibility page, then the switch on the app's own page. A person's route ends

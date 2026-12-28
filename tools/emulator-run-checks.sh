@@ -172,11 +172,15 @@ else
 tools/emulator-editor-check.sh
 tools/emulator-settings-check.sh
 tools/emulator-addon-check.sh
-tools/emulator-boundary-check.sh
 tools/emulator-launch-check.sh
 tools/emulator-about-check.sh
 tools/emulator-update-check.sh
 tools/emulator-crash-check.sh"
+	# The boundary check is out of the list until the owner settles whether the line comes on arrival
+	# or on the swipe past it: that answer changes what it asserts, and it is not worth polishing an
+	# assertion that is about to change. The check and the feature are both still here; put
+	# tools/emulator-boundary-check.sh back in this list when the answer is in, and make it assert
+	# the version he picked.
 	# The patch check replaces the installed app with a published build, so it runs only when asked
 	# for, and last: everything above is about the build this run made.
 	if [ "${PATCH_CHECK:-}" = "true" ]; then

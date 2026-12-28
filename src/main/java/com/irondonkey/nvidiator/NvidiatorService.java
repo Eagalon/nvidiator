@@ -73,10 +73,11 @@ public class NvidiatorService extends AccessibilityService {
     private AccessibilityNodeInfo focus;
     private List<AccessibilityNodeInfo> lastContainers = new ArrayList<>();
     private boolean textMode = false;           // NVDA's touch modes: object or text
-    // Whether the boundary at each end of the screen has already been said on this visit. Set when
-    // the navigator arrives at the first or last item by moving, cleared when it leaves, so sitting
-    // at the end and re-reading the same item does not say it again.
-    private boolean boundaryTopSaid, boundaryEndSaid;
+    // The edge the person has already been told about, and which way they were going: the boundary
+    // line is tied to the gesture, so the first swipe past the end says the line and stays, and the
+    // second wraps. Any move that lands somewhere resets it, so a person who leaves the edge and
+    // comes back is told again.
+    private int edgeSaidDir;
     private boolean passThrough = false;        // NVDA's focus mode for quick navigation keys
     private boolean inEditField = false;
     private boolean inputHelp = false;
@@ -1563,34 +1564,27 @@ public class NvidiatorService extends AccessibilityService {
             // bar), in both directions.
             AccessibilityNodeInfo across = neighbourWindowStop(root, dir);
             if (across != null) { setNavigator(across, true, true); return; }
-            if (Prefs.b(this, "navWrap", true)) {
-                // Wrap: after the last item comes the first one again (and before the first,
-                // the last), so a list is never a dead end. It is said out loud, because a wrap is
-                // the one movement that changes where the person is without the screen moving
-                // under them: without it, reaching the end, wrapping and the app jumping are the
-                // same experience. The line comes first and the item is queued behind it.
-                boundaryCue(dir > 0 ? R.string.boundary_top : R.string.boundary_end);
-                setNavigator(stops.get(dir > 0 ? 0 : stops.size() - 1), true, false);
-                boundaryTopSaid = dir > 0;
-                boundaryEndSaid = dir < 0;
+            // The boundary is tied to the gesture, not to arriving. The first swipe past the end
+            // says which end it is and stays there: nothing moves, so the line is the whole answer.
+            // The second swipe in the same direction wraps, if wrapping is on, and reads the item
+            // at the other end; with wrapping off it says the line again and stays, because that
+            // is the only thing left to say. The tone goes with every one of them.
+            if (edgeSaidDir != dir) {
+                boundaryCue(dir > 0 ? R.string.boundary_end : R.string.boundary_top);
+                edgeSaidDir = dir;
                 return;
             }
-            // No wrapping: the screen stops here, and the boundary line is what says so. It is
-            // said on every attempt to move past the edge, because that is the only feedback there
-            // is, and it replaces "no next", which said the same thing in a different voice.
-            boundaryCue(dir > 0 ? R.string.boundary_end : R.string.boundary_top);
+            if (!Prefs.b(this, "navWrap", true)) {
+                boundaryCue(dir > 0 ? R.string.boundary_end : R.string.boundary_top);
+                return;
+            }
+            Sounds.play("navigationBoundary");
+            setNavigator(stops.get(dir > 0 ? 0 : stops.size() - 1), true, false);
+            edgeSaidDir = 0;
             return;
         }
-        // Arriving at either end by moving says which end it is, once per visit: a person who sits
-        // on the last item and re-reads it must not hear it again, and one who arrives there must
-        // hear it before the item, not instead of it.
-        boolean last = next == stops.size() - 1, first = next == 0;
-        boolean said = false;
-        if (last && !boundaryEndSaid) { boundaryCue(R.string.boundary_end); boundaryEndSaid = true; said = true; }
-        if (first && !last && !boundaryTopSaid) { boundaryCue(R.string.boundary_top); boundaryTopSaid = true; said = true; }
-        if (!last) boundaryEndSaid = false;
-        if (!first) boundaryTopSaid = false;
-        setNavigator(stops.get(next), true, !said);
+        edgeSaidDir = 0;
+        setNavigator(stops.get(next), true, true);
     }
 
     /** The next item is not the page's next one: the page ends here, or goes on out of sight. */

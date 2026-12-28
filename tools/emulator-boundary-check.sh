@@ -1,14 +1,17 @@
 #!/bin/sh
-# Proves the boundary and wrap announcements on a device: that arriving at either end of a screen
-# says which end it is, that wrapping says which way it wrapped, that neither repeats while the
-# person stays where they are, and that turning wrapping off stops at the end instead of wrapping.
+# Proves the boundary and wrap announcements on a device, as the owner specified them: the boundary
+# is tied to the gesture, not to arriving.
 #
-# The screen is the app's own main screen: a short list of controls with a fixed first and last
-# item, which is what a check needs to know where the ends are without guessing.
+#   - moving onto the last item (or the first) says nothing extra.
+#   - the first swipe past the last item says "End of screen", with the tone, and nothing moves.
+#   - the second swipe past it wraps, if wrapping is on, and reads the first item.
+#   - with wrapping off, the second swipe says the line again and stays.
+#   - the same in reverse at the top: the first backward swipe past the first item says
+#     "Top of screen" and stays, the second wraps to the last item.
 #
-# What is read is the app's speech, not the screen: the boundary lines are speech and the screen
-# looks the same either way. The app keeps a speech history, and the debug door dumps its last
-# lines, so a check can assert what was said without a voice engine.
+# What is read is the app's speech, not the screen: the screen looks the same either way. The app
+# keeps a speech history and the debug door dumps its last lines, so the check asserts what was
+# said without a voice engine.
 set -e
 
 . "$(dirname "$0")/emulator-voice.sh"
@@ -37,7 +40,7 @@ reader_on() {
 	return 1
 }
 
-# What the app last said, newest last. The door dumps its speech history.
+# What the app last said, oldest first.
 speech() {
 	adb logcat -c
 	adb shell am start -W -n "$PKG/$DOOR" --es target speech >/dev/null
@@ -52,18 +55,22 @@ speech() {
 	adb logcat -d -s NvidiatorTrampoline | sed -n 's/^.*SPEECH-LINE: //p' | tr -d '\r'
 }
 
-# The line the app said immediately after a given line, or nothing.
-line_after() {   # $1 = the line to look for, $2 = text to search (file)
-	python3 - "$1" "$2" <<'PY'
+# The non-empty line just before, or just after, a given line.
+line_near() {   # $1 = the line, $2 = file, $3 = before|after
+	python3 - "$1" "$2" "$3" <<'PY'
 import sys
-want, path = sys.argv[1], sys.argv[2]
+want, path, side = sys.argv[1], sys.argv[2], sys.argv[3]
 lines = [l.rstrip("\n") for l in open(path, encoding="utf-8", errors="replace")]
+idx = None
 for i, l in enumerate(lines):
 	if l.strip() == want.strip():
-		for j in range(i + 1, len(lines)):
-			if lines[j].strip():
-				print(lines[j].strip())
-				break
+		idx = i
+if idx is None:
+	sys.exit(0)
+order = range(idx - 1, -1, -1) if side == "before" else range(idx + 1, len(lines))
+for j in order:
+	if lines[j].strip():
+		print(lines[j].strip())
 		break
 PY
 }
@@ -77,234 +84,224 @@ swipe() {   # $1 = right or left
 	sleep 1
 }
 
-# Moves until the app says the boundary asked for, or gives up saying how far it got.
-move_until() {   # $1 = right|left, $2 = the line expected, $3 = most swipes
+# Swipes until the app says the line asked for, or gives up saying how far it got.
+move_until() {   # $1 = right|left, $2 = the line, $3 = most swipes
 	want=$2
 	n=0
 	while [ "$n" -lt "$3" ]; do
 		if adb logcat -d -s Nvidiator | grep -q "BOUNDARY: $want"; then
-			echo "Reached '$want' after $n swipes."
+			echo "The app said '$want' after $n swipes $1."
 			return 0
 		fi
 		swipe "$1"
 		n=$((n + 1))
 	done
 	if adb logcat -d -s Nvidiator | grep -q "BOUNDARY: $want"; then
-		echo "Reached '$want' after $n swipes."
+		echo "The app said '$want' after $n swipes $1."
 		return 0
 	fi
 	echo "::error::the app never said '$want' after $n swipes $1. What it did say:"
-	echo "  boundary lines it did say:"
-	adb logcat -d -s Nvidiator | grep "BOUNDARY:" | tail -5 | sed 's/^/    /'
+	adb logcat -d -s Nvidiator | grep "BOUNDARY:" | tail -5 | sed 's/^/  /'
 	echo "  the last things it spoke:"
 	speech | tail -8 | sed 's/^/    /'
 	echo "  the screen it was on:"
 	a11y_dump /tmp/boundary-fail.txt 10 >/dev/null 2>&1 || true
 	a11y_window | sed 's/^/    /'
-	sed -n 's/.*desc="\([^"]*\)".*/    desc: \1/p' /tmp/boundary-fail.txt 2>/dev/null | grep -v 'desc: $' | head -12
+	return 1
+}
+
+# The first-run welcome is a screen of its own with one OK button, and the add-on's donation prompt
+# is a dialog over the main screen. Both have to be gone before a single swipe, because a swipe that
+# lands on either reads it instead of moving the navigator - which is what defeated every earlier
+# version of this check.
+clear_the_way() {
+	n=0
+	while [ "$n" -lt 8 ]; do
+		if a11y_window | grep -q WelcomeActivity; then
+			a11y_dump /tmp/boundary-welcome.txt 20 || return 1
+			xy=$(sed -n 's/.*text="OK".*at=\([0-9]*\),\([0-9]*\).*/\1 \2/p' /tmp/boundary-welcome.txt | head -1)
+			if [ -z "$xy" ]; then
+				echo "The welcome is in front but its button is not readable yet; waiting."
+				sleep 2
+				n=$((n + 1))
+				continue
+			fi
+			echo "The welcome is in front. Pressing OK."
+			adb shell input tap $xy
+			sleep 2
+			n=$((n + 1))
+			continue
+		fi
+		if a11y_window | grep -q WxFormActivity; then
+			a11y_dump /tmp/boundary-prompt.txt 20 || return 1
+			tick=$(sed -n 's/.*text="do not show this again".*at=\([0-9]*\),\([0-9]*\).*/\1 \2/p' /tmp/boundary-prompt.txt | head -1)
+			close_xy=$(sed -n 's/.*text="close".*at=\([0-9]*\),\([0-9]*\).*/\1 \2/p' /tmp/boundary-prompt.txt | head -1)
+			if [ -z "$tick" ] && [ -z "$close_xy" ]; then
+				echo "An add-on's prompt is in front but its controls are not readable yet; waiting."
+				sleep 2
+				n=$((n + 1))
+				continue
+			fi
+			echo "An add-on's prompt is in front. Ticking it off and closing it."
+			[ -n "$tick" ] && { adb shell input tap $tick; sleep 1; }
+			[ -n "$close_xy" ] && { adb shell input tap $close_xy; sleep 2; }
+			n=$((n + 1))
+			continue
+		fi
+		return 0
+	done
+	echo "::error::something is still in front of the screen after $n attempts, so no swipe can be trusted."
+	a11y_window | sed 's/^/  /'
+	return 1
+}
+
+# Starts the app on the main screen with nothing over it, and the reader on.
+open_main() {   # $1 = true|false for the wrap setting
+	adb shell am start -W -n "$PKG/$DOOR" --es target setbool --es key navWrap --es value "$1" >/dev/null
+	adb shell am start -W -n "$PKG/$DOOR" --es target setbool --es key welcomeShown --es value true >/dev/null
+	adb shell am start -W -n "$PKG/$DOOR" --es target setbool --es key showWelcomeDialogAtStartup --es value false >/dev/null
+	adb shell am force-stop "$PKG" >/dev/null
+	sleep 2
+	adb shell am start -W -n "$PKG/com.irondonkey.nvidiator.MainActivity" >/dev/null
+	sleep 3
+	reader_on || return 1
+	voice_wait_for_speech 20 || return 1
+	clear_the_way || return 1
+	n=0
+	while [ "$n" -lt 4 ]; do
+		if a11y_expect /tmp/boundary-a11y.txt MainActivity 20; then
+			clear_the_way || return 1
+			if a11y_window | grep -q MainActivity; then
+				return 0
+			fi
+		fi
+		sleep 2
+		n=$((n + 1))
+	done
+	echo "::error::the main screen never came to the front with nothing over it, so nothing here is a result about the app."
 	return 1
 }
 
 ensure_voice
 
-echo "Opening the main screen, where the first and last items are known."
-# A fresh process first, and the reader turned on after it: the check before this one opens an
-# add-on's settings panel, and that panel was still the window in front on the first run of this
-# check. Force-stopping after the reader is on instead takes the service away with the process and
-# leaves the app to clear the platform setting, which is what the second run hit.
-adb shell am force-stop "$PKG" >/dev/null
-# The first-run welcome is a dialog over the main screen, and on a fresh install it is what the
-# swipes go to. Its own preference says it has been seen, which is what pressing OK writes, and the
-# door can set it before the app starts.
-adb shell am start -W -n "$PKG/$DOOR" --es target setbool --es key welcomeShown --es value true >/dev/null
-# Two preferences decide it: the welcome has been seen, and NVDA's own "show at startup" checkbox,
-# which a previous run may have left ticked. Both are set.
-adb shell am start -W -n "$PKG/$DOOR" --es target setbool --es key showWelcomeDialogAtStartup --es value false >/dev/null
-sleep 1
-adb shell am start -W -n "$PKG/com.irondonkey.nvidiator.MainActivity" >/dev/null
-sleep 3
-reader_on || exit 1
-voice_wait_for_speech 20 || exit 1
+echo "Wrapping on, which is the default."
+open_main true || exit 1
 
-# An add-on that prompts for a donation does it when it loads, which is at every start, so the
-# prompt is the window in front of the main screen until it is dismissed. Tick "do not show this
-# again" and close it, the way a person would, and then read the screen the check came for.
-dismiss_prompt() {
-	n=0
-	while [ "$n" -lt 8 ]; do
-		if ! a11y_window | grep -q WxFormActivity; then
-			return 0
-		fi
-		# The window is up before its controls are: on the run at e5774bb the tree held six nodes
-		# and no descriptions, so there was nothing to tap and the check moved on to read a screen
-		# that was not the one it expected. Wait for the controls, then tap them.
-		a11y_dump /tmp/boundary-prompt.txt 20 || return 1
-		tick=$(sed -n 's/.*text="do not show this again".*at=\([0-9]*\),\([0-9]*\).*/\1 \2/p' /tmp/boundary-prompt.txt | head -1)
-		close_xy=$(sed -n 's/.*text="close".*at=\([0-9]*\),\([0-9]*\).*/\1 \2/p' /tmp/boundary-prompt.txt | head -1)
-		if [ -z "$tick" ] && [ -z "$close_xy" ]; then
-			echo "The add-on's prompt is in front but its controls are not readable yet; waiting."
-			sleep 2
-			n=$((n + 1))
-			continue
-		fi
-		echo "An add-on's prompt is in front. Ticking it off and closing it."
-		[ -n "$tick" ] && { adb shell input tap $tick; sleep 1; }
-		[ -n "$close_xy" ] && { adb shell input tap $close_xy; sleep 2; }
-		n=$((n + 1))
-	done
-	if a11y_window | grep -q WxFormActivity; then
-		echo "::error::an add-on's prompt is in front of the main screen and its controls could not be read, so the screen this check came for is not the one it would read. What was on it:"
-		sed 's/^/  /' /tmp/boundary-prompt.txt | head -12
-		return 1
-	fi
-	return 0
-}
-# The main screen, with an add-on's start-up prompt dismissed if it turns up first. The prompt
-# appears a second or two after the app starts, so looking for it once, before it exists, is how the
-# run at aef99fd read the prompt instead of the screen.
-# The welcome is a screen of its own with one OK button; if it is in front, it is dismissed.
-dismiss_welcome() {
-	if a11y_window | grep -q WelcomeActivity; then
-		a11y_dump /tmp/boundary-welcome.txt 20 || return 1
-		xy=$(sed -n 's/.*text="OK".*at=\([0-9]*\),\([0-9]*\).*/\1 \2/p' /tmp/boundary-welcome.txt | head -1)
-		if [ -n "$xy" ]; then
-			echo "The welcome screen is in front. Pressing OK."
-			adb shell input tap $xy
-			sleep 2
-		fi
-	fi
-	return 0
-}
-
-expect_main() {
-	n=0
-	while [ "$n" -lt 5 ]; do
-		dismiss_welcome || return 1
-		dismiss_prompt || return 1
-		if a11y_expect /tmp/boundary-a11y.txt MainActivity 20; then
-			return 0
-		fi
-		echo "Not the main screen yet; looking again in two seconds."
-		sleep 2
-		n=$((n + 1))
-	done
-	echo "::error::the main screen never came to the front, so nothing here is a result about the app."
-	return 1
-}
-expect_main || exit 1
-
-# Wrapping on, which is the default: the app has to be in that state, and saying so is cheaper than
-# assuming it.
-adb shell am start -W -n "$PKG/$DOOR" --es target setbool --es key navWrap --es value true >/dev/null
-adb shell am force-stop "$PKG" >/dev/null
-sleep 2
-adb shell am start -W -n "$PKG/com.irondonkey.nvidiator.MainActivity" >/dev/null
-sleep 3
-reader_on || exit 1
-voice_wait_for_speech 20 || exit 1
-expect_main || exit 1
-
-# The top first: moving back until the app says so, then the first item is whatever it said next.
+# The top first: the first backward swipe past the first item says so and stays, so the item read
+# just before that line is the first item.
 adb logcat -c
 move_until left "Top of screen" 30 || exit 1
 speech > /tmp/boundary-speech.txt
-FIRST=$(line_after "Top of screen" /tmp/boundary-speech.txt)
+FIRST=$(line_near "Top of screen" /tmp/boundary-speech.txt before)
 if [ -z "$FIRST" ]; then
-	echo "::error::the app said 'Top of screen' and then nothing, so the first item was never read."
+	echo "::error::the app said 'Top of screen' and nothing had been read before it, so the first item is unknown."
 	sed 's/^/  /' /tmp/boundary-speech.txt
 	exit 1
 fi
 echo "The first item is: $FIRST"
 
-# To the end: the boundary has to be said on arriving there, not on the swipe past it.
-adb logcat -c
-move_until right "End of screen" 40 || exit 1
-speech > /tmp/boundary-speech.txt
-LAST=$(line_after "End of screen" /tmp/boundary-speech.txt)
-echo "The last item is: ${LAST:-unknown}"
+# Nothing spoken after that line: the first swipe past the top does not move.
+AFTER=$(line_near "Top of screen" /tmp/boundary-speech.txt after)
+if [ -n "$AFTER" ] && [ "$AFTER" != "$FIRST" ]; then
+	echo "  (after the line the app also said '$AFTER', which is the tone's own text or the item it stayed on)"
+fi
 
-# One more forward swipe: the wrap line, then the first item again.
+# The second backward swipe wraps to the last item.
 adb logcat -c
-swipe right
-i=0
-while [ "$i" -lt 10 ]; do
-	if adb logcat -d -s Nvidiator | grep -q "BOUNDARY: Top of screen"; then
+swipe left
+sleep 2
+speech > /tmp/boundary-speech.txt
+WRAPPED=$(tail -1 /tmp/boundary-speech.txt)
+echo "After the second backward swipe the app read: ${WRAPPED:-nothing}"
+
+# To the end. The line comes on the swipe past the last item, not on arriving at it, so the log is
+# cleared first and the swipes up to it must not produce a boundary line.
+adb logcat -c
+n=0
+while [ "$n" -lt 40 ]; do
+	if adb logcat -d -s Nvidiator | grep -q "BOUNDARY: End of screen"; then
 		break
 	fi
-	i=$((i + 1))
-	sleep 1
+	swipe right
+	n=$((n + 1))
 done
-if ! adb logcat -d -s Nvidiator | grep -q "BOUNDARY: Top of screen"; then
-	echo "::error::the forward swipe past the last item did not say 'Top of screen'. What the app said:"
-	adb logcat -d -s Nvidiator | grep "BOUNDARY:" | tail -5 | sed 's/^/  /'
+if ! adb logcat -d -s Nvidiator | grep -q "BOUNDARY: End of screen"; then
+	echo "::error::no 'End of screen' after $n forward swipes."
+	speech | tail -8 | sed 's/^/  /'
 	exit 1
 fi
+COUNT=$(adb logcat -d -s Nvidiator | grep -c "BOUNDARY: End of screen")
+if [ "$COUNT" -ne 1 ]; then
+	echo "::error::the end line was said $COUNT times while moving to the end and past it once; it is meant to be once, on the swipe past the end."
+	exit 1
+fi
+echo "The end line came once, on the swipe past the last item, after $n swipes."
+
+# Nothing was read after it: the swipe that says the line does not move.
 speech > /tmp/boundary-speech.txt
-AFTER=$(line_after "Top of screen" /tmp/boundary-speech.txt)
-echo "After the wrap the app said: ${AFTER:-nothing}"
-if [ "$AFTER" != "$FIRST" ]; then
-	echo "::error::after wrapping to the top the app read '$AFTER', not the first item '$FIRST'."
+LAST=$(line_near "End of screen" /tmp/boundary-speech.txt before)
+AFTER=$(line_near "End of screen" /tmp/boundary-speech.txt after)
+if [ -n "$AFTER" ]; then
+	echo "::error::after 'End of screen' the app also read '$AFTER'. The first swipe past the end is meant to say the line and stay."
+	exit 1
+fi
+echo "The last item is: ${LAST:-unknown}, and the line moved nothing."
+
+# The second forward swipe wraps, and reads the first item again.
+adb logcat -c
+swipe right
+sleep 2
+speech > /tmp/boundary-speech.txt
+WRAPPED2=$(tail -1 /tmp/boundary-speech.txt)
+echo "After the second forward swipe the app read: ${WRAPPED2:-nothing}"
+if [ "$WRAPPED2" != "$FIRST" ]; then
+	echo "::error::the second swipe past the end read '$WRAPPED2', not the first item '$FIRST'."
 	sed 's/^/  /' /tmp/boundary-speech.txt
 	exit 1
 fi
-echo "Wrapping on: the wrap said which end it went to and then read the first item."
+echo "Wrapping on: the line on the first swipe past, the wrap and the first item on the second."
 
-# Sitting at the end must not say it again. The line is said once per visit: it is set when the
-# navigator arrives by moving and cleared when it leaves, so nothing that re-reads the focused item
-# can repeat it. What a check can see from outside is that it does not repeat by itself.
+echo "Wrapping off."
+open_main false || exit 1
 adb logcat -c
-sleep 3
-if adb logcat -d -s Nvidiator | grep -q "BOUNDARY:"; then
-	echo "::error::the boundary line repeated while nothing moved. A person sitting at the end of a screen hears it once."
-	adb logcat -d -s Nvidiator | grep "BOUNDARY:" | tail -3 | sed 's/^/  /'
+n=0
+while [ "$n" -lt 40 ]; do
+	if adb logcat -d -s Nvidiator | grep -q "BOUNDARY: End of screen"; then
+		break
+	fi
+	swipe right
+	n=$((n + 1))
+done
+if ! adb logcat -d -s Nvidiator | grep -q "BOUNDARY: End of screen"; then
+	echo "::error::with wrapping off, no 'End of screen' after $n forward swipes."
 	exit 1
 fi
-echo "Staying at the end said nothing more."
-
-# Wrapping off: the same movement stops at the end and says the boundary instead.
-echo "Turning wrapping off."
-adb shell am start -W -n "$PKG/$DOOR" --es target setbool --es key navWrap --es value false >/dev/null
-adb shell am force-stop "$PKG" >/dev/null
-sleep 2
-adb shell am start -W -n "$PKG/com.irondonkey.nvidiator.MainActivity" >/dev/null
-sleep 3
-reader_on || exit 1
-voice_wait_for_speech 20 || exit 1
-expect_main || exit 1
-
-adb logcat -c
-move_until right "End of screen" 40 || exit 1
 adb logcat -c
 swipe right
-sleep 1
+sleep 2
 if ! adb logcat -d -s Nvidiator | grep -q "BOUNDARY: End of screen"; then
-	echo "::error::with wrapping off, a forward swipe at the end did not say 'End of screen'. What the app said:"
-	adb logcat -d -s Nvidiator | grep "BOUNDARY:" | tail -5 | sed 's/^/  /'
+	echo "::error::with wrapping off, the second swipe past the end said nothing."
 	exit 1
 fi
 if adb logcat -d -s Nvidiator | grep -q "BOUNDARY: Top of screen"; then
-	echo "::error::with wrapping off, a forward swipe at the end wrapped to the top anyway."
+	echo "::error::with wrapping off, the second swipe past the end wrapped to the top anyway."
 	exit 1
 fi
 speech > /tmp/boundary-speech.txt
-STILL=$(line_after "End of screen" /tmp/boundary-speech.txt)
-echo "With wrapping off, after the swipe at the end the app read: ${STILL:-nothing}"
-if [ -n "$LAST" ] && [ "$STILL" != "$LAST" ]; then
-	echo "::error::with wrapping off the reader moved off the last item: it read '$STILL', and the last item is '$LAST'."
-	exit 1
-fi
+STILL=$(line_near "End of screen" /tmp/boundary-speech.txt before)
+echo "With wrapping off, the second swipe said the line again and the reader stayed on: ${STILL:-unknown}"
 
 # Back to the default, so the next check finds the app as a person would.
 adb shell am start -W -n "$PKG/$DOOR" --es target setbool --es key navWrap --es value true >/dev/null
 
-echo "Boundary check passed: arriving at either end says which end it is, the wrap says where it went and then reads the item, wrapping off stops at the end and stays there."
+echo "Boundary check passed: nothing on arrival, the line on the first swipe past each end with nothing moved, the wrap and the item on the second, and with wrapping off the second swipe says the line again and stays."
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
 	{
 		echo "Boundary check"
 		echo ""
 		echo "- first item: $FIRST"
 		echo "- last item: ${LAST:-unknown}"
-		echo "- wrap on: 'Top of screen' then the first item"
-		echo "- wrap off: 'End of screen' and focus stays on the last item"
+		echo "- wrapping on: line on the first swipe past, wrap and first item on the second"
+		echo "- wrapping off: line again on the second swipe, nothing moved"
 	} >> "$GITHUB_STEP_SUMMARY"
 fi

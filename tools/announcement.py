@@ -186,7 +186,7 @@ def bulletsOfNotes(path):
 	return items
 
 
-def render(tag, url, prerelease=None, notes=None, changelog=CHANGELOG, template=TEMPLATE):
+def render(tag, url, prerelease=None, notes=None, changelog=CHANGELOG, template=TEMPLATE, date=None):
 	"""The announcement for a release tag, as the bot will post it.
 
 	The channel is the one the app would work out for this release: the version's own marker, and -
@@ -213,6 +213,15 @@ def render(tag, url, prerelease=None, notes=None, changelog=CHANGELOG, template=
 	rest = len(items) - MAX_CHANGES
 	if rest > 0:
 		changes += "\n- %d more change%s in the release notes." % (rest, "" if rest == 1 else "s")
+	# The date the announcement carries is the day the release is published, given by whoever
+	# publishes it. It used to be the changelog entry's date, which is the day the entry was written:
+	# build 3's entry was written on 28 December and the release went out on the 29th, so every
+	# announcement named a day that was not the day it appeared.
+	if not date:
+		raise SystemExit("::error::the announcement needs the date the release is published, "
+			"--date YYYY-MM-DD. The changelog's date is the day its entry was written, not the day "
+			"the release went out, and build 3's announcement said 28 December for a release "
+			"published on the 29th.")
 	with open(template, encoding="utf-8") as f:
 		text = f.read()
 	words = CHANNELS[wording]
@@ -222,7 +231,7 @@ def render(tag, url, prerelease=None, notes=None, changelog=CHANGELOG, template=
 		"{{channel_line}}": words["line"] % core if "%s" in words["line"] else words["line"],
 		"{{changes}}": changes,
 		"{{install_line}}": words["install"],
-		"{{date}}": dateLabel(entry["date"]),
+		"{{date}}": dateLabel(date),
 		"{{url}}": url,
 		"{{update_line}}": words["update"],
 		"{{switch_line}}": SWITCH_LINE,
@@ -249,10 +258,12 @@ def main(argv=None):
 	ap.add_argument("--notes", help="the release notes file to put the announcement after")
 	ap.add_argument("--out", help="write the release body here (notes plus the announcement)")
 	ap.add_argument("--prerelease", help="true or false, the GitHub flag, for the disagreement check")
+	ap.add_argument("--date", required=True,
+		help="the date this release is published, YYYY-MM-DD, in UTC: what the announcement says")
 	ap.add_argument("--check", action="store_true", help="render and validate, but write nothing")
 	args = ap.parse_args(argv)
 	flag = None if args.prerelease is None else args.prerelease.strip().lower() == "true"
-	channel, text = render(args.tag, args.url, prerelease=flag, notes=args.notes)
+	channel, text = render(args.tag, args.url, prerelease=flag, notes=args.notes, date=args.date)
 	if flag is not None:
 		# The version decides the channel: it is what the app reads, and it is what the signing key
 		# belongs to. The only disagreement that is wrong is a build on a channel being shown as a

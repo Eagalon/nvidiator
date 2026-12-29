@@ -710,7 +710,13 @@ jobs:
           # The wording lives in docs/release-announcement-template.md in this repository, so the bot
           # stays repo-agnostic; tools/announcement.py fills it from the channel and the notes.
           BODY="$RUNNER_TEMP/release-body.md"
-          python3 tools/announcement.py --tag "$TAG" --notes "$NOTES_FILE" \
+          # The announcement says the day this release is published, so it is read here, from the
+          # clock, at the moment the release is created - not from the changelog, whose date is the
+          # day its entry was written. Build 3's entry was written on 28 December and the release went
+          # out on the 29th, and the announcement named the day it was not published.
+          PUBLISHED_DATE=$(date -u +%F)
+          echo "This release is being published on $PUBLISHED_DATE (UTC)."
+          python3 tools/announcement.py --tag "$TAG" --notes "$NOTES_FILE" --date "$PUBLISHED_DATE" \
             --url "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}" \
             --prerelease "$PRERELEASE" --out "$BODY"
           NOTES_ARGS=(--notes-file "$BODY")

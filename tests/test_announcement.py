@@ -55,33 +55,33 @@ plain_cl = changelogWith("0.2.1+build.10")
 # --- the channel comes from the version ---------------------------------------------------------
 
 check("a stable version is announced as stable",
-	announcement.render("v0.3.0", "https://x.invalid/1", changelog=cl)[0], "stable")
+	announcement.render("v0.3.0", "https://x.invalid/1", changelog=cl, date="2026-12-25")[0], "stable")
 check("an rc version is announced as rc",
-	announcement.render("v0.3.0-rc.1", "https://x.invalid/1", changelog=rc_cl)[0], "rc")
+	announcement.render("v0.3.0-rc.1", "https://x.invalid/1", changelog=rc_cl, date="2026-12-25")[0], "rc")
 check("a beta version is announced as beta",
-	announcement.render("v0.3.0-beta.2", "https://x.invalid/1", changelog=beta_cl)[0], "beta")
+	announcement.render("v0.3.0-beta.2", "https://x.invalid/1", changelog=beta_cl, date="2026-12-25")[0], "beta")
 check("a dev version is announced as dev",
-	announcement.render("v0.3.0-dev.5", "https://x.invalid/1", changelog=dev_cl)[0], "dev")
+	announcement.render("v0.3.0-dev.5", "https://x.invalid/1", changelog=dev_cl, date="2026-12-25")[0], "dev")
 # He settled on 25 December 2026 that the flag gates receipt rather than naming a channel, and that
 # the words must not call a markerless build a release candidate: it is a pre-release of the version
 # it carries, on the channel that version names.
 check("a flagged release on the stable line is still on the stable channel",
-	announcement.render("v0.2.1+build.10", "https://x.invalid/1", prerelease=True, changelog=plain_cl)[0], "stable")
-flagged_text = announcement.render("v0.2.1+build.10", "https://x.invalid/1", prerelease=True, changelog=plain_cl)[1]
+	announcement.render("v0.2.1+build.10", "https://x.invalid/1", prerelease=True, changelog=plain_cl, date="2026-12-25")[0], "stable")
+flagged_text = announcement.render("v0.2.1+build.10", "https://x.invalid/1", prerelease=True, changelog=plain_cl, date="2026-12-25")[1]
 checkTrue("and it says it is a pre-release of its version", "This is a pre-release of 0.2.1, not a full release." in flagged_text)
 checkTrue("and says promotion is what makes it the stable build", "when it is promoted" in flagged_text)
 checkTrue("and never calls it a release candidate", "release candidate" not in flagged_text)
 checkTrue("nor names an rc channel", "rc channel" not in flagged_text and "release candidate channel" not in flagged_text)
 check("the same release unflagged is stable",
-	announcement.render("v0.2.1+build.10", "https://x.invalid/1", prerelease=False, changelog=plain_cl)[0], "stable")
+	announcement.render("v0.2.1+build.10", "https://x.invalid/1", prerelease=False, changelog=plain_cl, date="2026-12-25")[0], "stable")
 check("the version wins when the flag disagrees",
-	announcement.render("v0.3.0-dev.5", "https://x.invalid/1", prerelease=False, changelog=dev_cl)[0], "dev")
+	announcement.render("v0.3.0-dev.5", "https://x.invalid/1", prerelease=False, changelog=dev_cl, date="2026-12-25")[0], "dev")
 
 # --- what a person reads ------------------------------------------------------------------------
 
-stable_text = announcement.render("v0.3.0", "https://x.invalid/stable", changelog=cl)[1]
-rc_text = announcement.render("v0.3.0-rc.1", "https://x.invalid/rc", changelog=rc_cl)[1]
-dev_text = announcement.render("v0.3.0-dev.5", "https://x.invalid/dev", changelog=dev_cl)[1]
+stable_text = announcement.render("v0.3.0", "https://x.invalid/stable", changelog=cl, date="2026-12-25")[1]
+rc_text = announcement.render("v0.3.0-rc.1", "https://x.invalid/rc", changelog=rc_cl, date="2026-12-25")[1]
+dev_text = announcement.render("v0.3.0-dev.5", "https://x.invalid/dev", changelog=dev_cl, date="2026-12-25")[1]
 
 checkTrue("a stable announcement says it is a full release", "This is a full release, not a pre-release." in stable_text)
 checkTrue("an rc announcement says it is a pre-release", "a pre-release, not a full release" in rc_text)
@@ -94,6 +94,18 @@ checkTrue("the same for an rc", "menu, Check for updates" in rc_text)
 checkTrue("the link is the release's own", "https://x.invalid/stable" in stable_text)
 checkTrue("what changed is in it", "A thing changed" in stable_text)
 checkTrue("the version and the date are in it", "Version 0.3.0, published 25 December 2026" in stable_text)
+
+# The date is the day the release is published, which the publisher gives, and not the changelog
+# entry's date: build 3's entry was written on 28 December and the release went out on the 29th, and
+# the announcement named the wrong day.
+late_text = announcement.render("v0.3.0", "https://x.invalid/stable", changelog=cl, date="2026-12-29")[1]
+checkTrue("a release published later says the day it was published", "published 29 December 2026" in late_text)
+checkTrue("and not the day its changelog entry was written", "28 December" not in late_text and "25 December" not in late_text)
+try:
+	announcement.render("v0.3.0", "https://x.invalid/stable", changelog=cl)
+	checkTrue("an announcement with no publish date is refused", False)
+except SystemExit:
+	checkTrue("an announcement with no publish date is refused", True)
 
 # Each channel has its own signing key, so changing channel is an uninstall and a fresh install.
 # Saying otherwise in an announcement would send people to a screen that cannot do it.
@@ -116,13 +128,13 @@ checkTrue("a real announcement is well inside the bot's limit",
 # --- a release that cannot be announced is refused, not guessed at -------------------------------
 
 try:
-	announcement.render("v9.9.9", "https://x.invalid/9", changelog=cl)
+	announcement.render("v9.9.9", "https://x.invalid/9", changelog=cl, date="2026-12-25")
 	check("a version with no changelog entry is refused", False, True)
 except SystemExit as e:
 	checkTrue("a version with no changelog entry is refused", "no entry for 9.9.9" in str(e))
 
 try:
-	announcement.render("v-not-a-version", "https://x.invalid/9", changelog=cl)
+	announcement.render("v-not-a-version", "https://x.invalid/9", changelog=cl, date="2026-12-25")
 	check("something that is not a version is refused", False, True)
 except SystemExit as e:
 	checkTrue("something that is not a version is refused", "not a version" in str(e))

@@ -427,6 +427,11 @@ installed by hand.
 and install** and **Skip this version**. Android asks once to allow Nvidiator to install apps before
 it can hand the download to the installer. A skipped version is not offered again; the next one is.
 
+An update usually downloads only what changed: on the pair that was measured, about 6 MB against
+about 115 MB for the whole app. The first install is always the full size, and when no patch applies
+the app downloads the whole thing instead, so a large download after a skipped version is expected
+rather than something going wrong.
+
 ## Getting out
 
 Three ways, in order of how much you want to keep:

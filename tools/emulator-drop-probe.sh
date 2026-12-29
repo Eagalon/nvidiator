@@ -19,6 +19,11 @@
 #
 #   sh tools/emulator-drop-probe.sh dump,quiet 3 20   the clean experiment, both arms
 #
+# And the same two arms with a freshly restarted process behind each enable, which is what a check
+# does before it runs and what a person's first enable after a reboot looks like:
+#
+#   sh tools/emulator-drop-probe.sh fresh,freshdump 6 20
+#
 # The first number is trials per mode, the second is how long each trial watches before it counts
 # as a service that stayed. A drop is found within a second of happening.
 set -e
@@ -147,6 +152,17 @@ screen_on() {
 	sleep 3
 }
 
+# What the runner does to the app before every check (reset_language in emulator-run-checks.sh): stop
+# it, write a preference through the debug door, stop it again. The check then enables the reader in a
+# process that has just been restarted, which is the one thing the probe's other arms never do.
+fresh_process() {
+	adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+	adb shell am start -W -n "$PKG/com.irondonkey.nvidiator.DebugTrampoline" --es target setpref \
+		--es key language --es value en >/dev/null 2>&1 || true
+	sleep 1
+	adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+}
+
 ui_off() {
 	ui_on || return 1
 	sleep 1
@@ -191,6 +207,13 @@ for mode in $(echo "$MODES" | tr ',' ' '); do
 			sleep 2
 			setting_on
 			;;
+		fresh|freshdump)
+			fresh_process
+			ensure_voice
+			setting_off
+			sleep 1
+			setting_on
+			;;
 		screen)
 			setting_off
 			sleep 2
@@ -221,14 +244,14 @@ for mode in $(echo "$MODES" | tr ',' ' '); do
 		MODE_TRIALS=$((MODE_TRIALS + 1))
 		# The checks wait for speech before they read a tree, and so does this: the two arms have to
 		# differ in the broadcast and in nothing else.
-		if [ "$mode" = "dump" ] || [ "$mode" = "quiet" ]; then
+		case "$mode" in dump|quiet|fresh|freshdump)
 			voice_wait_for_speech 30 >/dev/null 2>&1 || echo "  trial $((i + 1)): the app never said SPEECH-READY; watching anyway, which is the same for both arms."
-		fi
+		esac
 		survived=0
 		k=0
 		while [ "$k" -lt "$HOLD" ]; do
 			k=$((k + 1))
-			if [ "$mode" = "dump" ]; then
+			if [ "$mode" = "dump" ] || [ "$mode" = "freshdump" ]; then
 				adb shell am broadcast -a com.irondonkey.nvidiator.DUMP -p "$PKG" >/dev/null 2>&1 || true
 			fi
 			sleep 1

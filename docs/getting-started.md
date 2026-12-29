@@ -447,9 +447,10 @@ TalkBack before you start, so getting back is one gesture you already know.
 
 ## When something goes wrong
 
-**No speech at all.** If no speech engine starts within 15 seconds of turning Nvidiator on, it plays
-an error sound and turns itself off, so touch works normally again. Turn TalkBack back on with the
-volume keys and check that a text-to-speech engine is installed.
+**No speech at all.** If no speech engine starts, Nvidiator plays an error sound and turns itself
+off, so touch works normally again. It gives an engine that is still starting a minute before it does
+that, and it does not do it at all while the phone is locked, because the engine cannot start there.
+Turn TalkBack back on with the volume keys and check that a text-to-speech engine is installed.
 
 **It says it is in core mode.** Core mode means NVDA's Python part did not start, usually right after
 a reboot before the first unlock. Navigation and speech keep working with the built-in eSpeak voice

@@ -190,11 +190,11 @@ case "$answer" in
 	*PANEL-RESULT*ok*true*) : ;;
 	*PANEL-RESULT*)
 		echo "  The bridge said the panel did not open. That is the app's answer, not the check's."
-		# Unless the reader was already being turned off under it: the app's own guard clears the
-		# service fifteen seconds in when speech never became ready, and a panel cannot open for a
-		# reader that is going away. Say which of the two this is.
-		if adb logcat -d | grep -q "No speech after 15 s"; then
-			echo "  It is the app's own speech guard, not the panel: 'No speech after 15 s, turning off so the phone stays usable' is in the log, so the reader was being turned off as the panel was asked for."
+		# Unless the reader was already being turned off under it: the app's own safety net takes the
+		# service away when there is no voice at all, and a panel cannot open for a reader that is
+		# going away. Say which of the two this is.
+		if adb logcat -d | grep -qE 'No speech after [0-9]+ s, turning off|The speech engine cannot start, turning off'; then
+			echo "  It is the app's own speech net, not the panel: its line about turning off is in the log, so the reader was being taken away as the panel was asked for."
 		fi
 		echo "  the service the platform is asked for: $(adb shell settings get secure enabled_accessibility_services 2>/dev/null | tr -d '\r')"
 		;;

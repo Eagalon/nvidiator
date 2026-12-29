@@ -220,11 +220,11 @@ sleep 2
 # keeps the core from starting in the process the service joins, so turning the reader on does not
 # fill it. Without a reader there is no tree, and without a tree there is nothing to choose.
 ensure_voice
-# The app turns itself off fifteen seconds after its accessibility service connects if no speech
-# engine has become ready ("No speech after 15 s, turning off so the phone stays usable"). That is
-# right on a phone and it is what a cold emulator engine does: the service binds, the engine takes
-# longer than fifteen seconds, the guard fires, and every dump afterwards says "the service is not
-# connected" - which reads like a dead app and is not one.
+# The app has a safety net that takes its accessibility service off when it has no voice at all: an
+# engine that answers "I cannot start" is a verdict at fifteen seconds, and one that never answers
+# gets a minute. That is right on a phone and it is what a cold emulator engine used to do: the
+# service binds, the engine takes longer than the net allows, the net fires, and every dump
+# afterwards says "the service is not connected" - which reads like a dead app and is not one.
 #
 # So the reader is only used once the app has said speech is possible, and if it never does, the
 # failure says speech rather than the symptom.

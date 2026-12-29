@@ -84,6 +84,9 @@ limit_for() {
 		emulator-addon-check.sh) echo 480 ;;
 		emulator-install-check.sh) echo 420 ;;
 		emulator-about-check.sh|emulator-settings-check.sh) echo 300 ;;
+		# Up to a hundred seconds with no voice at all, then the engine back and the reader watched
+		# twenty-five seconds to prove the net leaves a working reader alone.
+		emulator-speech-net-check.sh) echo 420 ;;
 		*) echo 240 ;;
 	esac
 }
@@ -181,7 +184,8 @@ tools/emulator-addon-check.sh
 tools/emulator-launch-check.sh
 tools/emulator-about-check.sh
 tools/emulator-update-check.sh
-tools/emulator-crash-check.sh"
+tools/emulator-crash-check.sh
+tools/emulator-speech-net-check.sh"
 	# The boundary check is out of the list, and stays out until someone asks for it. It ran nine
 	# times and every single failure was the instrument, not the app: the add-ons permission dialog
 	# swallowing the swipes, a 120 ms flick the app reads as a fling rather than a swipe, the

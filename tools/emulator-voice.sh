@@ -1,12 +1,12 @@
 #!/bin/sh
 # Gives the emulator a default speech engine before a check turns the reader on.
 #
-# Why: the app turns its accessibility service off fifteen seconds after connecting if no speech
-# engine ever becomes ready (NvidiatorService, "No speech after 15 s, turning off so the phone stays
-# usable"). That is right on a phone. On the emulator the google_apis image ships an engine but
-# leaves tts_default_synth unset, so speech never becomes ready and the guard ends every check that
-# needs a reader for longer than fifteen seconds - which is how the run at 52103481180 lost both the
-# settings and the add-on checks: "speech engine: null; engines installed: 1".
+# Why: the app has a safety net that takes the reader off when it has no voice at all
+# (NvidiatorService, speechNetCheck; the judgement is in SpeechNet). That is right on a phone. On the
+# emulator the google_apis image ships an engine but leaves tts_default_synth unset, so speech never
+# becomes ready and the guard ends every check that needs a reader for longer than a minute - which
+# is how the run at 52103481180 lost both the settings and the add-on checks: "speech engine: null;
+# engines installed: 1".
 #
 # So set it explicitly, named by the package the image actually has, and read it back: a check that
 # fails with a default set is then a real result about the app, not a device with no voice.
@@ -41,12 +41,13 @@ ensure_voice() {
 
 # Waits until the app says speech is possible, and says so in the app's own terms when it never is.
 #
-# The app turns itself off fifteen seconds after its accessibility service connects if no engine has
-# become ready ("No speech after 15 s, turning off so the phone stays usable", NvidiatorService).
-# That is right on a phone and it is what a cold emulator engine does: the service binds, the engine
-# takes longer than fifteen seconds, the guard fires, the platform setting is cleared, and every
+# The app has a safety net that takes its accessibility service off when it has no voice at all: an
+# engine that answers "I cannot start" is a verdict at fifteen seconds, and an engine that never
+# answers at all gets a minute (NvidiatorService, speechNetCheck; SpeechNet holds the judgement).
+# That is right on a phone and it is what a cold emulator engine used to do: the service binds, the
+# engine takes longer than the net allows, the net fires, the platform setting is cleared, and every
 # dump afterwards says "the service is not connected". On 28 December that cost the add-on check a
-# run: it asked for the add-on's panel two seconds before the guard fired, the panel answered
+# run: it asked for the add-on's panel two seconds before the net fired, the panel answered
 # {"ok": false} because the reader was already going away, and the check reported it as the app
 # refusing to open a panel it had opened an hour earlier.
 #
@@ -59,8 +60,8 @@ voice_wait_for_speech() {
 			echo "Speech ready: the app's engine started, so its guard cannot fire."
 			return 0
 		fi
-		if adb logcat -d -s Nvidiator | grep -q "No speech after 15 s"; then
-			echo "::error::speech never became ready: the app's own guard fired (No speech after 15 s). The app is doing what it promises on a device with no usable voice; this is not a dead service and not a panel that refused to open."
+		if adb logcat -d | grep -qE 'No speech after [0-9]+ s, turning off|The speech engine cannot start, turning off'; then
+			echo "::error::speech never became ready: the app's own safety net fired. The app is doing what it promises on a device with no usable voice; this is not a dead service and not a panel that refused to open."
 			return 1
 		fi
 		voice_i=$((voice_i + 1))

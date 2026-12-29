@@ -313,6 +313,7 @@ public class DecisionTests {
 		pendingSpeech();
 		directBootVoice();
 		coreMode();
+		speechNet();
 		startupSpeech();
 		notificationSpeech();
 		reportText();
@@ -1163,6 +1164,62 @@ public class DecisionTests {
 		check("a frozen core stays in it", CoreMode.leave(true, true, true), false);
 		check("nothing to leave", CoreMode.leave(false, true, false), false);
 		check("no core yet, so no change", CoreMode.leave(true, false, false), false);
+	}
+
+	static void speechNet() {
+		// The net that takes the reader away when it has no voice at all. Regression, 29 December
+		// 2026: it looked once, fifteen seconds after the service connected, so a phone whose
+		// engine was merely slow or cold lost its reader and got it back only by hand.
+		long first = SpeechNet.FIRST_MS;
+		long step = SpeechNet.STEP_MS;
+		long giveUp = SpeechNet.GIVE_UP_MS;
+
+		// A normal fast start: the engine is up before the net's first look, and it stays up.
+		check("a working engine is left alone",
+				SpeechNet.decide(true, false, false, false, false, first), SpeechNet.Step.WAIT);
+		check("and is left alone a minute in",
+				SpeechNet.decide(true, false, false, false, false, giveUp + 60000), SpeechNet.Step.WAIT);
+
+		// A slow engine: still starting at the moment the old net gave up.
+		check("an engine still starting at fifteen seconds is waited for",
+				SpeechNet.decide(false, true, false, false, false, first), SpeechNet.Step.WAIT);
+		check("and at the last moment before the deadline",
+				SpeechNet.decide(false, true, false, false, false, giveUp - 1), SpeechNet.Step.WAIT);
+		check("a cold engine that answered at twenty seconds",
+				SpeechNet.decide(true, false, false, false, false, 20000), SpeechNet.Step.WAIT);
+
+		// An engine that never answers at all: still a net, at the deadline.
+		check("an engine that never answers is given a minute",
+				SpeechNet.decide(false, true, false, false, false, giveUp - step), SpeechNet.Step.WAIT);
+		check("and then the reader is taken away",
+				SpeechNet.decide(false, true, false, false, false, giveUp), SpeechNet.Step.OFF_TIMEOUT);
+
+		// An engine that answered that it cannot start is a verdict, not a slow start: the reader
+		// goes at the same fifteen seconds as before.
+		check("an engine that cannot start is a verdict",
+				SpeechNet.decide(false, false, true, false, false, first), SpeechNet.Step.OFF_NO_ENGINE);
+		check("and is not waited for",
+				SpeechNet.decide(false, false, true, false, false, first + step), SpeechNet.Step.OFF_NO_ENGINE);
+
+		// A chosen engine that failed and is being retried with the phone's engine has not answered
+		// yet: the retry gets its answer before the net calls it.
+		check("a failed engine being started again is waited for",
+				SpeechNet.decide(false, true, true, false, false, first), SpeechNet.Step.WAIT);
+
+		// Locked: the engine cannot start while the user data is encrypted, so the net does not fire
+		// and does not count the time. It used to stop for good instead, so a phone locked at
+		// fifteen seconds never had the net run at all.
+		check("a locked phone is not turned off",
+				SpeechNet.decide(false, true, false, true, false, first), SpeechNet.Step.WAIT_LOCKED);
+		check("nor ten minutes in",
+				SpeechNet.decide(false, false, true, true, false, 600000), SpeechNet.Step.WAIT_LOCKED);
+
+		// The bundled voice is a voice: a reader speaking through it is not a reader with no speech,
+		// which is the third case in the audit of 28 December.
+		check("a reader speaking through the bundled voice is left alone",
+				SpeechNet.decide(false, false, true, false, true, first), SpeechNet.Step.WAIT);
+		check("even when the phone's engine cannot start at all",
+				SpeechNet.decide(false, false, true, false, true, 600000), SpeechNet.Step.WAIT);
 	}
 
 	static void aboutLinks() {

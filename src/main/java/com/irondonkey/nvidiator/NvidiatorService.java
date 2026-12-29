@@ -134,6 +134,9 @@ public class NvidiatorService extends AccessibilityService {
 
     // Misc.
     private int lastProgress = -1;
+    /** When the speech safety net last started counting. It counts unlocked time only; see
+     *  SpeechNet and speechNetCheck(). */
+    private long speechNetFrom = 0;
     private String lastLive = "";
     private long lastLiveTime = 0;
     private String lastStateSpoken = "";
@@ -322,17 +325,51 @@ public class NvidiatorService extends AccessibilityService {
                 }
             });
         });
-        // Safety net: if no speech engine ever starts, turn ourselves off so touch works normally again.
-        // Not before the first unlock: the phone's engine cannot start while the user data is
+        // Safety net: if the reader has no voice at all, turn ourselves off so touch works normally
+        // again. Not before the first unlock: the phone's engine cannot start while the user data is
         // still encrypted, so a silent reader at the boot screen is one waiting for the unlock,
         // and turning it off there would leave the user with no reader at all.
-        main.postDelayed(() -> {
-            if (speech != null && !speech.ready() && !lockedNow()) {
-                Log.e(TAG, "No speech after 15 s, turning off so the phone stays usable");
-                Sounds.play("error");
-                main.postDelayed(this::disableSelfSafely, 1500);
-            }
-        }, 15000);
+        //
+        // It asks again rather than asking once. A single look fifteen seconds after connecting
+        // took the reader away from a phone whose engine was merely slow or cold, which is the one
+        // thing a net like this must not do: see SpeechNet for what ends it now.
+        speechNetFrom = SystemClock.uptimeMillis();
+        main.postDelayed(this::speechNetCheck, SpeechNet.FIRST_MS);
+    }
+
+    /**
+     * The safety net, asked again every couple of seconds. SpeechNet holds the judgement; this
+     * holds the clock, the log line and the act of turning the reader off.
+     */
+    private void speechNetCheck() {
+        if (speech == null) return;
+        // The bundled voice counts as a voice when it is working: a reader speaking through it in
+        // core mode is not a reader with no speech, and turning it off was the third case in the
+        // audit of 28 December.
+        boolean bundled = isInCoreMode() && !espeakDead;
+        SpeechNet.Step step = SpeechNet.decide(speech.ready(), speech.starting(), speech.failed(),
+                lockedNow(), bundled, SystemClock.uptimeMillis() - speechNetFrom);
+        if (step == SpeechNet.Step.WAIT) {
+            // A voice, or one still coming. Keep asking while there is still no voice, so an
+            // engine that answers late is not read as one that never will.
+            if (!speech.ready() && !bundled) main.postDelayed(this::speechNetCheck, SpeechNet.STEP_MS);
+            return;
+        }
+        if (step == SpeechNet.Step.WAIT_LOCKED) {
+            // Locked time does not count: the engine cannot start there. Restarting the clock also
+            // gives the engine a full countdown from the unlock, which is when it can first answer.
+            speechNetFrom = SystemClock.uptimeMillis();
+            main.postDelayed(this::speechNetCheck, SpeechNet.STEP_MS);
+            return;
+        }
+        if (step == SpeechNet.Step.OFF_NO_ENGINE) {
+            Log.e(TAG, "The speech engine cannot start, turning off so the phone stays usable");
+        } else {
+            Log.e(TAG, "No speech after " + ((SystemClock.uptimeMillis() - speechNetFrom) / 1000)
+                    + " s, turning off so the phone stays usable");
+        }
+        Sounds.play("error");
+        main.postDelayed(this::disableSelfSafely, 1500);
     }
 
     /**
@@ -373,9 +410,9 @@ public class NvidiatorService extends AccessibilityService {
 
     private void onSpeechReady() {
         // Said once, in the log, so a device check can tell "speech is ready" from "the service
-        // connected". They are not the same thing: the app turns itself off fifteen seconds after
-        // connecting if no engine ever became ready, which on an emulator with a cold engine can
-        // happen even though the service bound cleanly.
+        // connected". They are not the same thing: a service that binds and then has no voice takes
+        // itself off, and the net that decides that waits a minute for an engine that has not
+        // answered rather than fifteen seconds. See SpeechNet.
         if (speech != null && speech.ready()) {
             Log.i(TAG, "SPEECH-READY: engine started, speech is possible");
         }

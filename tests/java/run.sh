@@ -18,6 +18,7 @@ java "$HERE/Compile.java" "$OUT" \
 	"$SRC/GestureMap.java" \
 	"$SRC/KeyMap.java" \
 	"$SRC/SpeechWatch.java" \
+	"$SRC/SpeechNet.java" \
 	"$SRC/ScriptGate.java" \
 	"$SRC/RestartGesture.java" \
 	"$SRC/DirectBootVoice.java" \

@@ -54,6 +54,16 @@ Write the entry in the commit that sets the version, before the tag.
   so what this port is licensed under no longer has to be inferred from a file that belongs to the
   original project.
 
+### Fixed
+
+- **The reader no longer turns itself off when the phone's speech engine is slow to start.** Fifteen
+  seconds after the service connected, one look decided that speech had failed and switched the
+  reader off, so a phone that had just booted, or whose engine was still coming up, lost its reader
+  until it was turned back on by hand. The app now keeps asking: an engine that has not answered
+  gets a minute, an engine that says it cannot start still turns the reader off at fifteen seconds,
+  a locked phone is waited for instead of being given up on, and a reader speaking through the
+  built-in eSpeak voice in core mode is left alone.
+
 ### Important
 
 - **This is a dev build.** It is signed with the dev channel's key and carries a higher version

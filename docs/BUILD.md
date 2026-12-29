@@ -206,8 +206,14 @@ The scripts below use that door, and CI runs them on an emulator for every build
 - `tools/emulator-voice.sh` gives the emulator a default speech engine before a check turns the
   reader on, named by the package the image has and read back so the log shows it took. The image
   ships an engine but leaves `tts_default_synth` unset, and the app then does what it promises: no
-  speech after fifteen seconds, so it turns its accessibility service off. That is right on a phone
-  and fatal to a check, and it is what made two checks look like the app was dropping its service.
+  voice at all, so it takes its accessibility service off. That is right on a phone and fatal to a
+  check, and it is what made two checks look like the app was dropping its service.
+- `tools/emulator-speech-net-check.sh` proves that net both ways on a device: it disables the phone's
+  engine, turns the reader on, and asserts the app takes itself off and says why in its log; then it
+  puts the engine back and asserts the reader comes on, has speech, and is still bound twenty-five
+  seconds later. A slow or cold engine cannot be made on an emulator and a locked start is not
+  reachable from these checks, so those two paths are covered by the JVM tests in `tests/java`
+  instead, and the check's own header says so.
 - `tools/emulator-warm-up.sh` leaves the app closed and then running with its core up, because a
   check that drives a screen needs the app in a known state first: a screen left open swallows the
   next intent instead of opening the door.

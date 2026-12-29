@@ -27,6 +27,10 @@ public final class Speech {
     private final Handler main = new Handler(Looper.getMainLooper());
     private TextToSpeech tts;
     private volatile boolean ready = false;
+    /** True from the moment an engine is asked to start until it answers, either way. The speech
+     *  safety net waits for that answer rather than reading a start that is still in flight as a
+     *  failure; see SpeechNet. */
+    private volatile boolean starting = false;
     /** Real audio ducking: while NVDA speaks, other audio gets quieter, and comes back
      *  when the utterance ends. Toggled from Advanced settings. */
     private volatile boolean ducking = false;
@@ -46,6 +50,7 @@ public final class Speech {
 
     public boolean ready() { return ready; }
     public boolean failed() { return failed; }
+    public boolean starting() { return starting; }
 
     public void setCallback(UtteranceCallback cb) { callback = cb; }
 
@@ -58,12 +63,14 @@ public final class Speech {
 
     public void start(Runnable onReadyCb) {
         onReady = onReadyCb;
+        starting = true;
         String engine = Prefs.s(ctx, Prefs.ENGINE, "");
         if (!engine.isEmpty()) voice.chose(engine);
         // A chosen engine that died this session is not asked again: the phone's own engine
         // speaks until the next start, which tries the user's choice again.
         if (voice.usingFallback()) engine = "";
         TextToSpeech.OnInitListener l = status -> main.post(() -> {
+            starting = false;
             if (status == TextToSpeech.SUCCESS) {
                 ready = true;
                 // A start that answered is not a failure. A start that failed before the first
@@ -480,6 +487,7 @@ public final class Speech {
 
     public void shutdown() {
         ready = false;
+        starting = false;
         if (tts != null) {
             try { tts.stop(); tts.shutdown(); } catch (Exception ignored) {}
             tts = null;

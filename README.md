@@ -52,7 +52,7 @@ Keep your regular screen reader installed. Test Nvidiator alongside it. Report w
 - **A screen says where it ends, and a list can wrap.** Moving off the last item used to happen in silence.
 - **Two switches for that.** Wrapping can be turned off, and the list position can be shown in the status bar.
 - **The app carries two add-ons instead of twenty-four.** Every one of the other 22 is in the NV Access add-on store and can be installed from there, so carrying a copy of each only made the download bigger: the arm64 APK is 33.2 MB smaller.
-- 7 more changes are in CHANGELOG.md.
+- 8 more changes are in CHANGELOG.md.
 
 ### 0.2.2 dev.1 build 2 - 27 December 2026
 - **The app speaks Arabic.** Every one of its own words is translated, in full, and the phone's language setting picks it up like any other.

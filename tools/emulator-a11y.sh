@@ -41,6 +41,12 @@ a11y_window() {
 a11y_dump() {
 	a11y_file=$1
 	a11y_wait=${2:-20}
+	# The log is cleared below so the tree that comes back is this dump's and not an older one. That
+	# clear also takes away whatever the app said just before, which on 29 December 2026 was the one
+	# thing that would have explained why the reader had gone: the service was alive and answering at
+	# 01:03:44.7, the app entered core mode at 01:03:45.5, and by 01:03:46.2 there was no service to
+	# ask. Keep the last few hundred lines first, so a failure can still print them.
+	adb logcat -d -t 600 > /tmp/a11y-prelog.txt 2>/dev/null || true
 	a11y_cleared=$(adb logcat -c 2>&1 | tr -d '\r')
 	if [ -n "$a11y_cleared" ]; then
 		echo "::error::the device did not clear its log ($a11y_cleared), so any tree read now would be an old one."
@@ -95,6 +101,14 @@ a11y_dump() {
 		echo "  the platform's accessibility log:"
 		adb logcat -d -s AccessibilityManagerService 2>/dev/null | tail -12 | sed 's/^/    /'
 
+		# And what the app said just before this dump, which the dump's own log clear took away: the
+		# line that says why the service went is usually written a second or two earlier.
+		if [ -s /tmp/a11y-prelog.txt ]; then
+			echo "  the app's own lines from just before this dump, kept before the log was cleared:"
+			grep -E ' (W|E|I) (Nvidiator|NvidiatorService|NvidiatorA11y|NvidiatorCrash|AndroidRuntime)' /tmp/a11y-prelog.txt \
+				| tail -20 | sed 's/^/    /'
+		fi
+
 		# The app's own lines, by process id: filtering the whole log by word matches Google Play
 		# services and the platform talking about unrelated things, which is how a stack in the
 		# app's speech path got buried under DeadObjectException noise.
@@ -119,15 +133,31 @@ a11y_door() {
 	adb logcat -c >/dev/null 2>&1 || true
 	adb shell am broadcast -a com.irondonkey.nvidiator.DUMP -p "$PKG" >/dev/null 2>&1 || true
 	a11y_door_i=0
+	a11y_door_no_reader=0
 	while [ "$a11y_door_i" -lt 5 ]; do
-		if adb logcat -d -s NvidiatorA11y 2>/dev/null | grep -q 'A11Y'; then
+		# A tree, not just any A11Y line: the app answers a dump it could not take with "the app's
+		# accessibility service is not connected", which also begins A11Y. Counting that as an
+		# answer made the door say the app had answered while the reader was already gone, and it
+		# hid the moment a reader disappeared on 29 December 2026.
+		if adb logcat -d -s NvidiatorA11y 2>/dev/null | grep -qE 'A11Y: [0-9]+ nodes|A11Y node '; then
 			a11y_door_way=app
 			echo "The app answered its own debug dump, so its tree is what this check reads."
 			return 0
 		fi
+		if adb logcat -d -s NvidiatorA11y 2>/dev/null | grep -q 'accessibility service is not connected'; then
+			a11y_door_no_reader=1
+			break
+		fi
 		a11y_door_i=$((a11y_door_i + 1))
 		sleep 1
 	done
+	if [ "$a11y_door_no_reader" -eq 1 ]; then
+		# The build has the door and the reader is off. That is a different fault from a build
+		# with no door, and it is the one a dump should report rather than route around.
+		a11y_door_way=app
+		echo "The app has the debug door and answered that its accessibility service is not connected: the reader is off, which the dump below will say in the app's own words."
+		return 0
+	fi
 	a11y_door_way=uiautomator
 	echo "This build answers no debug dump, as a release build does not. Reading the screen with uiautomator, which is the view a person's route has."
 	return 0

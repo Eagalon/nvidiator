@@ -21,7 +21,7 @@ how you use the phone and how you get your old reader back.
   so the app does not offer them.
 - **A 64-bit phone.** The APK is built for arm64 phones; a phone that is 32-bit only cannot run it.
 - **It is a big app.** NVDA's Python core and the eSpeak voice are inside the APK: the arm64 build
-  is about 115 MB, and the universal one about 120 MB. The first start takes a while.
+  is about 86 MB, and the universal one about 91 MB. The first start takes a while.
 - **It is debug-signed.** If you have an older build signed with a different key, Android will
   refuse to install over it. Uninstalling the old build first works, but its settings go with it.
 - **The published APK is the side-by-side build.** Its package name is different from the original
@@ -427,10 +427,11 @@ installed by hand.
 and install** and **Skip this version**. Android asks once to allow Nvidiator to install apps before
 it can hand the download to the installer. A skipped version is not offered again; the next one is.
 
-An update usually downloads only what changed: a few megabytes rather than the whole app, about
-6 MB on the pair that was measured. The first install is always the full size, and when no patch
-applies the app downloads the whole thing instead, so a large download after a skipped version is
-expected rather than something going wrong.
+An update downloads only what changed rather than the whole app: it is a fraction of the
+download, and how big a fraction depends on how much changed. The update to this build was about
+31 MB of the 86 MB app, so a bit more than a third, and one that changes less is smaller. The first
+install is always the full size, and when no patch applies the app downloads the whole thing
+instead, so a large download after a skipped version is expected rather than something going wrong.
 
 ## Getting out
 

@@ -175,8 +175,12 @@ esac
 # is in the log: ok true means the panel opened and anything the check says afterwards is about the
 # check; ok false or an error means the panel did not open and the app is at fault.
 adb shell am start -W -n "$PKG/$DOOR" --es target panelbyname --es title "'$PANEL'" >/dev/null
+# A minute, not twenty-five seconds. On 29 December 2026 the app answered "PANEL-RESULT {"ok": true}"
+# forty-one seconds after the ask - the panel really did open - and the check had stopped waiting at
+# twenty-five and then reported that the panel never appeared. The app's answer, when it comes, is
+# the thing to wait for; guessing at it is what produced a red run about nothing.
 i=0
-while [ "$i" -lt 25 ]; do
+while [ "$i" -lt 60 ]; do
 	if adb logcat -d -s NvidiatorTrampoline | grep -qE "PANEL-RESULT|PANEL-ERROR"; then
 		break
 	fi

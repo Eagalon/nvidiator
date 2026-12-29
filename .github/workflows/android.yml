@@ -64,7 +64,7 @@ on:
         type: boolean
         default: false
       drop_probe:
-        description: "Run the reader-drop probe instead of the checks: enable the app's accessibility service over and over and record how often the platform lets it go. Values are modes - 'setting' (the way the checks enable it), 'ui' (the way a person does), or 'setting,ui' - with an optional trial count and watch time, as in 'setting 20 10'. Leave empty for an ordinary run."
+        description: "Run the reader-drop probe instead of the checks: enable the app's accessibility service over and over and record how often the platform lets it go. Values are modes - 'setting' (the way the checks enable it), 'ui' (the way a person does), 'dump' (enabled and left alone, with the app asked for its tree once a second) or 'quiet' (the same, with nothing asked) - with an optional trial count and watch time, as in 'setting 20 10' or 'dump,quiet 3 20'. Leave empty for an ordinary run."
         type: string
         default: ""
 

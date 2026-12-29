@@ -12,11 +12,19 @@
 #   sh tools/emulator-drop-probe.sh setting,ui    both, in that order
 #   sh tools/emulator-drop-probe.sh setting 20 10   twenty trials, ten seconds of watching each
 #
+# Two more modes exist to test one thing: whether asking the app for its own accessibility tree is
+# what takes the service away. In both the reader is enabled the way the checks enable it and left
+# alone; the only difference is that `dump` sends the app's DUMP broadcast once a second while it
+# watches and `quiet` sends nothing.
+#
+#   sh tools/emulator-drop-probe.sh dump,quiet 3 20   the clean experiment, both arms
+#
 # The first number is trials per mode, the second is how long each trial watches before it counts
 # as a service that stayed. A drop is found within a second of happening.
 set -e
 
 . "$(dirname "$0")/emulator-a11y.sh"
+. "$(dirname "$0")/emulator-voice.sh"
 
 adb wait-for-device
 PKG=com.irondonkey.nvidiator.sidebyside
@@ -177,6 +185,12 @@ for mode in $(echo "$MODES" | tr ',' ' '); do
 		ui)
 			ui_on || { echo "::error::the probe could not enable the service by a person's route, so this mode has no result."; exit 1; }
 			;;
+		dump|quiet)
+			ensure_voice
+			setting_off
+			sleep 2
+			setting_on
+			;;
 		screen)
 			setting_off
 			sleep 2
@@ -205,10 +219,18 @@ for mode in $(echo "$MODES" | tr ',' ' '); do
 		fi
 		TRIALS_DONE=$((TRIALS_DONE + 1))
 		MODE_TRIALS=$((MODE_TRIALS + 1))
+		# The checks wait for speech before they read a tree, and so does this: the two arms have to
+		# differ in the broadcast and in nothing else.
+		if [ "$mode" = "dump" ] || [ "$mode" = "quiet" ]; then
+			voice_wait_for_speech 30 >/dev/null 2>&1 || echo "  trial $((i + 1)): the app never said SPEECH-READY; watching anyway, which is the same for both arms."
+		fi
 		survived=0
 		k=0
 		while [ "$k" -lt "$HOLD" ]; do
 			k=$((k + 1))
+			if [ "$mode" = "dump" ]; then
+				adb shell am broadcast -a com.irondonkey.nvidiator.DUMP -p "$PKG" >/dev/null 2>&1 || true
+			fi
 			sleep 1
 			if ! bound_now; then
 				survived=$k

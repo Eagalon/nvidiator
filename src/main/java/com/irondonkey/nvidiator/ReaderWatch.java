@@ -93,8 +93,11 @@ final class ReaderWatch {
     }
 
     /** The window the accessibility service last saw, from its own events. */
-    static void noteForeground(String pkg) {
-        if (pkg != null && !pkg.isEmpty()) lastForeground = pkg;
+    static void noteForeground(CharSequence pkg) {
+        if (pkg == null) return;
+        String name = pkg.toString();
+        if (name.isEmpty() || name.equals(lastForeground)) return;
+        lastForeground = name;
     }
 
     /** Whether a package is an installed system app. Permission-free: the package manager answers

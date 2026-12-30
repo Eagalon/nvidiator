@@ -132,7 +132,8 @@ checkTrue("the service remembers the window it last saw",
 checkTrue("and remembers it before it handles the event",
 	service.index("ReaderWatch.noteForeground(e.getPackageName())") <
 	service.index("handleEvent(e);", service.index("public void onAccessibilityEvent")))
-checkTrue("only a package name is kept, nothing about the content", "static void noteForeground(String pkg)" in watch)
+checkTrue("only a package name is kept, nothing about the content",
+	"static void noteForeground(CharSequence pkg)" in watch)
 checkTrue("the watch asks the rule whether that window was the system Settings",
 	"ReaderGuard.looksLikeSystemSettings(lastForeground" in watch)
 # Settings is recognised by being a system app, not by its name: every vendor renames it.

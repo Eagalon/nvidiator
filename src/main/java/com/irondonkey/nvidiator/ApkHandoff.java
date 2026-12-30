@@ -32,8 +32,9 @@ final class ApkHandoff {
         Uri uri = ApkProvider.uriFor(apk);
         Intent i = new Intent(Intent.ACTION_VIEW)
                 .setDataAndType(uri, MIME)
-                .setClipData(ClipData.newRawUri(apk.getName(), uri))
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+        // Not chained: setClipData returns void.
+        i.setClipData(ClipData.newRawUri(apk.getName(), uri));
         return i;
     }
 }

@@ -17,8 +17,16 @@
 # resultSha256 and against its own signing key, and stops: the download service never installs by
 # itself, and the installer only opens when a person taps it.
 #
-# What it proves: fetch, apply and verify, on a device, against published bytes. What it does not
-# prove, and must not be described as proving: that a person tapped Install on a patched APK.
+# Then it goes one step further, because stopping here is what let a real phone fail on
+# 30 December 2026: the app built the file, handed it to Android's installer, and the installer said
+# it could not parse the package. The file was the published APK, byte for byte - so the gap was
+# between the file and the installer, and nothing in this repository had ever crossed it.
+#
+# So the last part taps the installer the way a person does and then asks the device what it now has
+# installed: the versionName must be the result build's and the versionCode must have moved. That is
+# the only evidence that a patched APK installs, and a run that stops before it proves half a update.
+#
+# What it proves: fetch, apply, verify, and install, on a device, against published bytes.
 #
 #   sh tools/emulator-patch-check.sh
 #
@@ -168,6 +176,13 @@ speech_ready() {
 	echo "Speech ready: the platform still has the service bound twenty seconds on, so the app has a voice."
 	return 0
 }
+
+# Android will not install an update from an app that has not been allowed to, and this build asks
+# before it hands the file over. The allow is what a person grants once in Settings; the check grants
+# it the same way, so what is tested below is the handoff and not a permission dialog.
+adb shell appops set "$PKG" REQUEST_INSTALL_PACKAGES allow >/dev/null 2>&1 || true
+BASE_CODE=$(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -m1 -o 'versionCode=[0-9]*' | cut -d= -f2)
+echo "The installed versionCode before the update: ${BASE_CODE:-unknown}."
 
 ensure_voice
 reader_on || exit 1
@@ -321,7 +336,120 @@ if [ "$PULLED_SHA" != "$RESULT_SHA" ]; then
 	exit 1
 fi
 
-echo "Patch check passed: a device running $BASE_VERSION downloaded the published $PATCH_BYTES byte patch, applied it, and produced a file byte-identical to the published $RESULT_VERSION APK. It stopped before Android's installer, so this proves fetch, apply and verify, not that a person installed it."
+# --- through the installer ------------------------------------------------------------------------
+#
+# The file on the device is the published APK, so everything from here is the handoff. A build
+# without the background service starts the installer itself as soon as the file is ready, which is
+# what the phone that failed on 30 December 2026 was running; a build with the service puts an
+# Install action on its notification instead, and a person taps that. Both end on the same screen.
+
+# Taps the first control on whatever screen is in front whose text or description is one of the
+# given labels, and says which window that was. The platform's installer is not our app, so it
+# cannot be read with the app's own dump.
+installer_tap() {   # $1.. = labels, in the order to prefer them
+	adb shell uiautomator dump /sdcard/installer-ui.xml >/dev/null 2>&1 || true
+	adb shell cat /sdcard/installer-ui.xml > /tmp/installer-ui.xml 2>/dev/null || true
+	xy=$(python3 - "$@" <<'R7QXPY'
+import re, sys
+wants = [w.lower() for w in sys.argv[1:]]
+try:
+	text = open("/tmp/installer-ui.xml", encoding="utf-8", errors="replace").read()
+except OSError:
+	sys.exit(0)
+best = None
+for node in re.finditer(r'<node[^>]*>', text):
+	tag = node.group(0)
+	label = ""
+	for attr in ("text", "content-desc"):
+		m = re.search(attr + r'="([^"]*)"', tag)
+		if m and m.group(1).strip():
+			label = m.group(1).strip()
+			break
+	if not label or label.lower() not in wants:
+		continue
+	m = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
+	if not m:
+		continue
+	x1, y1, x2, y2 = (int(v) for v in m.groups())
+	rank = wants.index(label.lower())
+	if best is None or rank < best[0]:
+		best = (rank, (x1 + x2) // 2, (y1 + y2) // 2, label)
+if best:
+	print("%d %d %s" % (best[1], best[2], best[3]))
+R7QXPY
+)
+	if [ -z "$xy" ]; then
+		return 1
+	fi
+	set -- $xy
+	echo "Tapping '$3' at $1,$2 on the installer."
+	adb shell input tap "$1" "$2"
+	sleep 3
+	return 0
+}
+
+echo "=== through the installer: the step a person takes and no check had taken ==="
+echo "What is in front: $(a11y_window | tr '\n' ' ')"
+
+i=0
+while [ "$i" -lt 45 ]; do
+	FRONT=$(a11y_window)
+	if echo "$FRONT" | grep -qi 'packageinstaller\|PackageInstaller'; then
+		echo "Android's installer is in front, as it is after the app hands the file over."
+		break
+	fi
+	if [ "$i" -eq 6 ] && echo "$FRONT" | grep -qi 'UpdateActivity'; then
+		echo "The app is still on its own update screen; its log says:"
+		adb logcat -d -s NvidiatorUpdate | grep -E 'UPDATE-(PATCH|DOWNLOAD|READY|CHANNEL)' | tail -4 | sed 's/^/  /'
+	fi
+	i=$((i + 1))
+	sleep 1
+done
+if ! a11y_window | grep -qi 'packageinstaller\|PackageInstaller'; then
+	echo "::error::the app produced the published APK and Android's installer never opened, so the handoff did not happen at all. What was in front:"
+	a11y_window | sed 's/^/  /'
+	echo "  the app's log:"
+	adb logcat -d -s NvidiatorUpdate | tail -12 | sed 's/^/  /'
+	exit 1
+fi
+
+# The installer shows the app it is about to install and a button that finishes it. The button says
+# Update when something is already installed, Install when nothing is.
+if ! installer_tap "Update" "Install" "Update anyway"; then
+	echo "::error::the installer was open but had no Update or Install control on it, so it could not be driven. Its tree:"
+	sed -n 's/.*text="\([^"]*\)".*/  text: \1/p' /tmp/installer-ui.xml | grep -v 'text: $' | head -20
+	exit 1
+fi
+
+INSTALLED_NOW=""
+i=0
+while [ "$i" -lt 60 ]; do
+	NOW_VERSION=$(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -m1 versionName | sed 's/.*versionName=//')
+	if [ "$NOW_VERSION" = "$RESULT_VERSION" ]; then
+		INSTALLED_NOW="$NOW_VERSION"
+		break
+	fi
+	i=$((i + 1))
+	sleep 1
+done
+
+NOW_CODE=$(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -m1 -o 'versionCode=[0-9]*' | cut -d= -f2)
+echo "After the installer: versionName ${INSTALLED_NOW:-unknown}, versionCode ${NOW_CODE:-unknown} (it was ${BASE_CODE:-unknown})."
+
+if [ -z "$INSTALLED_NOW" ]; then
+	echo "::error::the installer was driven and the device still has $BASE_VERSION, not $RESULT_VERSION. What the platform said:"
+	adb logcat -d 2>/dev/null | grep -iE 'PackageInstaller|INSTALL_FAILED|parsing the package|PackageManager.*(parse|install)' | tail -15 | sed 's/^/  /'
+	echo "  the installer's screen, as it was left:"
+	adb shell uiautomator dump /sdcard/installer-ui.xml >/dev/null 2>&1 || true
+	adb shell cat /sdcard/installer-ui.xml 2>/dev/null | sed -n 's/.*text="\([^"]*\)".*/  text: \1/p' | grep -v 'text: $' | head -15
+	exit 1
+fi
+if [ -n "$BASE_CODE" ] && [ -n "$NOW_CODE" ] && [ "$NOW_CODE" -le "$BASE_CODE" ]; then
+	echo "::error::the versionName says $RESULT_VERSION but the versionCode did not move: $BASE_CODE -> $NOW_CODE."
+	exit 1
+fi
+
+echo "Patch check passed: a device running $BASE_VERSION downloaded the published $PATCH_BYTES byte patch, applied it, produced a file byte-identical to the published $RESULT_VERSION APK, handed it to Android's installer, and the device now runs $RESULT_VERSION (versionCode ${BASE_CODE:-?} -> ${NOW_CODE:-?})."
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
 	{
 		echo "Patch check: $BASE_VERSION -> $RESULT_VERSION on $ABI"
@@ -331,6 +459,6 @@ if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
 		echo "- result produced by the device: $PULLED_BYTES bytes, sha256 $PULLED_SHA"
 		echo "- the published APK: $RESULT_BYTES bytes, sha256 $RESULT_SHA (identical)"
 		echo "- the app reported no signature rejection"
-		echo "- stopped before Android's installer: fetch, apply and verify proved, install not proved"
+		echo "- through Android's installer: the device now runs $INSTALLED_NOW, versionCode ${BASE_CODE:-?} -> ${NOW_CODE:-?}"
 	} >> "$GITHUB_STEP_SUMMARY"
 fi

@@ -60,7 +60,7 @@ on:
         type: boolean
         default: false
       patch_check:
-        description: "Prove a published patch applies on a device: install the published build.1 APK, let it patch itself to the published build.2 from the real host, and stop before Android's installer. Off for ordinary runs because it replaces the installed app with a published one."
+        description: "Prove a published patch applies AND installs on a device: install the published build.1 APK, let it patch itself to the published build.2 from the real host, then drive Android's installer and require the device to end up running build.2. Off for ordinary runs because it replaces the installed app with a published one."
         type: boolean
         default: false
       drop_probe:

@@ -80,7 +80,9 @@ limit_for() {
 		# Up to seventy swipes, each one followed by speech.
 		emulator-boundary-check.sh) echo 600 ;;
 		# A 6.6 MB patch through the emulator, then 118 MB of streaming apply.
-		emulator-patch-check.sh) echo 900 ;;
+		# Nine minutes: the patch itself, then the installer and up to a minute for the device to
+		# report the new build as installed.
+		emulator-patch-check.sh) echo 1020 ;;
 		emulator-addon-check.sh) echo 480 ;;
 		emulator-install-check.sh) echo 420 ;;
 		emulator-about-check.sh|emulator-settings-check.sh) echo 300 ;;
@@ -198,8 +200,9 @@ tools/emulator-reader-guard-check.sh"
 	# second - is one a person checks on a phone in seconds. Put it back only when someone takes on
 	# making the emulator deliver a gesture the app acts on every time; until then run it by name:
 	#   tools/emulator-run-checks.sh tools/emulator-boundary-check.sh
-	# The patch check replaces the installed app with a published build, so it runs only when asked
-	# for, and last: everything above is about the build this run made.
+	# The patch check replaces the installed app with a published build, and finishes by installing
+	# a second published build over it, so it runs only when asked for, and last: everything above is
+	# about the build this run made.
 	if [ "${PATCH_CHECK:-}" = "true" ]; then
 		checks="$checks
 tools/emulator-patch-check.sh"

@@ -39,13 +39,15 @@ SERVICE=com.irondonkey.nvidiator.NvidiatorService
 SELF="$PKG/$SERVICE"
 ABI=x86_64
 
-# The base is build 1, not build 11, because the channels are what they are: build 11 is a stable
-# build and build 2 is on the dev line, so a build 11 install is not offered build 2 at all. Build 1
-# and build 2 are both dev, which is the pair a device can actually be driven through.
-BASE_TAG=${BASE_TAG:-v0.2.2-dev.1+build.1}
-BASE_VERSION=${BASE_VERSION:-0.2.2-dev.1+build.1}
-RESULT_TAG=${RESULT_TAG:-v0.2.2-dev.1+build.2}
-RESULT_VERSION=${RESULT_VERSION:-0.2.2-dev.1+build.2}
+# The pair is the two newest published dev builds, because a build is only offered the newest release
+# on its channel: a base that is two builds behind is offered the newest one and there is no patch for
+# that jump, so the app correctly falls back to the whole APK. Keep these two lines pointing at the
+# newest published pair, and at the pair whose handoff needs proving - build 2 to build 3 is the pair
+# a real phone failed on, which is why it is the one here.
+BASE_TAG=${BASE_TAG:-v0.2.2-dev.1+build.2}
+BASE_VERSION=${BASE_VERSION:-0.2.2-dev.1+build.2}
+RESULT_TAG=${RESULT_TAG:-v0.2.2-dev.1+build.3}
+RESULT_VERSION=${RESULT_VERSION:-0.2.2-dev.1+build.3}
 MANIFEST=${MANIFEST:-https://ttbot.cinovasoft.com/nvidiator-updates/dev/manifest.json}
 
 . "$(dirname "$0")/emulator-voice.sh"

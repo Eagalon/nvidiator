@@ -345,12 +345,16 @@ fi
 # what the phone that failed on 30 December 2026 was running; a build with the service puts an
 # Install action on its notification instead, and a person taps that. Both end on the same screen.
 
-# Taps the first control on whatever screen is in front whose text or description is one of the
-# given labels, and says which window that was. The platform's installer is not our app, so it
-# cannot be read with the app's own dump.
-installer_tap() {   # $1.. = labels, in the order to prefer them
+# Reads whatever screen is in front into /tmp/installer-ui.xml. The platform's installer is not our
+# app, so it cannot be read with the app's own dump.
+installer_dump() {
 	adb shell uiautomator dump /sdcard/installer-ui.xml >/dev/null 2>&1 || true
 	adb shell cat /sdcard/installer-ui.xml > /tmp/installer-ui.xml 2>/dev/null || true
+}
+
+# Taps the first control on the dumped screen whose text or description is one of the given labels,
+# preferring the ones named first.
+installer_tap_ready() {   # $1.. = labels, in the order to prefer them
 	xy=$(python3 - "$@" <<'R7QXPY'
 import re, sys
 wants = [w.lower() for w in sys.argv[1:]]
@@ -390,6 +394,21 @@ R7QXPY
 	return 0
 }
 
+installer_tap() {   # $1.. = labels
+	installer_dump
+	installer_tap_ready "$@"
+}
+
+# What the installer says when it will not take the file. Its wording varies by version and vendor,
+# so the shapes are matched rather than one sentence.
+installer_refused() {
+	grep -qiE 'problem parsing|parse error|could not be parsed|not a valid package|invalid package|cannot be installed' /tmp/installer-ui.xml
+}
+
+installer_screen_text() {
+	sed -n 's/.*text="\([^"]*\)".*/  \1/p' /tmp/installer-ui.xml | grep -v '^  $' | head -12
+}
+
 echo "=== through the installer: the step a person takes and no check had taken ==="
 echo "What is in front: $(a11y_window | tr '\n' ' ')"
 
@@ -406,7 +425,7 @@ notification_install() {
 		return 0
 	fi
 	echo "The shade had no Install action for the app. What it held:"
-	sed -n 's/.*text="\([^"]*\)".*/  text: \1/p' /tmp/installer-ui.xml | grep -v 'text: $' | head -12
+	installer_screen_text
 	adb shell cmd statusbar collapse >/dev/null 2>&1 || true
 	return 1
 }
@@ -438,11 +457,34 @@ if ! a11y_window | grep -qi 'packageinstaller\|PackageInstaller'; then
 	exit 1
 fi
 
-# The installer shows the app it is about to install and a button that finishes it. The button says
-# Update when something is already installed, Install when nothing is.
-if ! installer_tap "Update" "Install" "Update anyway"; then
-	echo "::error::the installer was open but had no Update or Install control on it, so it could not be driven. Its tree:"
-	sed -n 's/.*text="\([^"]*\)".*/  text: \1/p' /tmp/installer-ui.xml | grep -v 'text: $' | head -20
+# The installer stages the file before it offers the button: InstallStaging is the screen while it
+# reads and verifies what it was handed, which for a file this size is a few seconds. So the button
+# is waited for rather than expected at once, and a screen that says the file will not parse is
+# caught the moment it appears instead of being waited out.
+tapped=""
+i=0
+while [ "$i" -lt 30 ]; do
+	installer_dump
+	if installer_refused; then
+		echo "::error::Android's installer refused the file the app built. What its screen says:"
+		installer_screen_text
+		echo "  what the platform logged about it:"
+		adb logcat -d 2>/dev/null | grep -iE 'PackageInstaller|INSTALL_FAILED|PackageManager.*(parse|install)' | tail -20 | sed 's/^/    /'
+		exit 1
+	fi
+	if installer_tap_ready "Update" "Install" "Update anyway"; then
+		tapped=1
+		break
+	fi
+	[ "$i" -eq 8 ] && echo "Still waiting for the installer's button; in front: $(a11y_window | tr '\n' ' ')"
+	i=$((i + 1))
+	sleep 2
+done
+if [ -z "$tapped" ]; then
+	echo "::error::the installer was open for a minute and never offered Update or Install, so it could not be driven. Its last screen:"
+	installer_screen_text
+	echo "  what the platform logged about it:"
+	adb logcat -d 2>/dev/null | grep -iE 'PackageInstaller|INSTALL_FAILED|PackageManager.*(parse|install)' | tail -15 | sed 's/^/    /'
 	exit 1
 fi
 

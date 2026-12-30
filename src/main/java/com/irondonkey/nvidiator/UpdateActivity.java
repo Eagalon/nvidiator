@@ -301,12 +301,8 @@ public class UpdateActivity extends Activity {
                     .show();
             return;
         }
-        Uri uri = ApkProvider.uriFor(apk);
-        Intent i = new Intent(Intent.ACTION_VIEW)
-                .setDataAndType(uri, "application/vnd.android.package-archive")
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
         try {
-            startActivity(i);
+            startActivity(ApkHandoff.intent(this, apk));
             status.setText(getString(R.string.update_install_opened));
         } catch (Exception e) {
             status.setText(getString(R.string.update_install_failed));

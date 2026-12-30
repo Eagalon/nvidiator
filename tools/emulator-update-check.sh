@@ -13,6 +13,9 @@
 # owner's decision, not a test's.
 set -e
 
+. "$(dirname "$0")/emulator-a11y.sh"
+. "$(dirname "$0")/emulator-installer.sh"
+
 # The build offered by the feed has to be newer than the one installed, and the installed version
 # changes with every release, so it is worked out from build.gradle rather than hard-coded: the
 # next patch, on the stable path, which every channel can see.
@@ -25,6 +28,7 @@ PY
 )
 echo "Installed $INSTALLED; the feed will offer $NEXT."
 
+PKG=com.irondonkey.nvidiator.sidebyside
 PORT=8099
 FEED_DIR=$(mktemp -d)
 # The APK served as the "update" has to be the variant the emulator installed, because the app
@@ -112,6 +116,126 @@ if [ -z "$DOWNLOADED" ]; then
 	exit 1
 fi
 echo "Downloaded: $DOWNLOADED (the served APK is $SIZE bytes)"
+
+# --- through the installer ------------------------------------------------------------------------
+#
+# The part that was never proved, and the part a real phone failed on: the app hands the file it
+# downloaded to Android's installer, and the installer either takes it or says it cannot parse it.
+# The run above stopped at "downloaded" on purpose, which is exactly how a broken handoff stayed
+# invisible for two releases.
+#
+# This part runs with autoupdate off, so it takes the production route: the download goes to the
+# foreground service and the install comes from that service's notification, which is what a person
+# taps. The feed serves this same build, so the installer replaces the app with itself: what is being
+# proved is the handoff, not a version change - a version change needs two published builds, and that
+# is what the patch check does.
+echo "=== through the installer: the app's own handoff, which no check had driven ==="
+adb shell appops set "$PKG" REQUEST_INSTALL_PACKAGES allow >/dev/null 2>&1 || true
+CODE_BEFORE=$(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -m1 -o 'versionCode=[0-9]*' | cut -d= -f2)
+echo "The installed versionCode before the handoff: ${CODE_BEFORE:-unknown}."
+
+adb logcat -c
+adb shell am start -W -n \
+	"$PKG/com.irondonkey.nvidiator.DebugTrampoline" \
+	--es target update \
+	--es feed "http://10.0.2.2:$PORT/releases" \
+	--ez autoupdate false >/dev/null
+sleep 4
+echo "What is in front: $(a11y_window | tr '\n' ' ')"
+
+# The screen offers the update; the button is the same one the run above pressed with autoupdate on.
+inst_dump
+if ! inst_tap "Download and install"; then
+	echo "::error::the update screen did not offer the button this time, so the handoff could not be driven. Its screen:"
+	inst_screen_text
+	exit 1
+fi
+
+# The service downloads it and puts the install on its notification, which is the production route.
+DOWNLOADED2=""
+i=0
+while [ "$i" -lt 60 ]; do
+	DOWNLOADED2=$(adb logcat -d -s NvidiatorUpdate | grep -o 'UPDATE-DOWNLOAD: bytes=[0-9]*' | head -1 || true)
+	[ -n "$DOWNLOADED2" ] && break
+	i=$((i + 1))
+	sleep 3
+done
+if [ -z "$DOWNLOADED2" ]; then
+	echo "::error::the background download never finished, so there was nothing to hand over. Its log:"
+	adb logcat -d -s NvidiatorUpdate | tail -12 | sed 's/^/  /'
+	exit 1
+fi
+echo "The service downloaded it: $DOWNLOADED2"
+
+if ! inst_shade_tap "Download and install" "Install"; then
+	echo "::error::the notification carried no install action, so a person would have no way to finish the update."
+	exit 1
+fi
+
+if ! inst_wait_for_installer 90; then
+	echo "  the app's log:"
+	adb logcat -d -s NvidiatorUpdate | tail -10 | sed 's/^/    /'
+	exit 1
+fi
+
+# The installer stages the file before it offers its button, so the button is waited for, and a
+# screen that says the file will not parse is caught the moment it appears.
+tapped=""
+i=0
+while [ "$i" -lt 40 ]; do
+	inst_dump
+	if inst_refused; then
+		echo "::error::Android's installer will not take the file the app handed it. Its screen says:"
+		inst_screen_text || true
+		echo "  its tree:"
+		head -c 2000 /tmp/installer-ui.xml | sed 's/^/    /' || true
+		echo "  the platform's log, by tag:"
+		adb logcat -d -s InstallStaging:V PackageInstaller:V PackageManager:V NvidiatorApk:V 2>/dev/null | tail -25 | sed 's/^/    /' || true
+		exit 1
+	fi
+	if inst_tap "Update" "Install" "Reinstall"; then
+		tapped=1
+		break
+	fi
+	i=$((i + 1))
+	sleep 2
+done
+if [ -z "$tapped" ]; then
+	echo "::error::the installer never offered a button to finish the install. Its screen:"
+	inst_screen_text || true
+	adb logcat -d -s InstallStaging:V PackageInstaller:V 2>/dev/null | tail -15 | sed 's/^/  /' || true
+	exit 1
+fi
+
+# Done means the installer has finished with it: no installer window in front, and the app still
+# installed at the version it had. The version does not change here, on purpose - this is the same
+# build replacing itself - so the proof is that the installer took the file at all.
+i=0
+finished=""
+while [ "$i" -lt 90 ]; do
+	if ! a11y_window | grep -qi 'packageinstaller\|PackageInstaller'; then
+		finished=1
+		break
+	fi
+	i=$((i + 1))
+	sleep 1
+done
+CODE_AFTER=$(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -m1 -o 'versionCode=[0-9]*' | cut -d= -f2)
+echo "After the installer: the app is at versionCode ${CODE_AFTER:-missing} (it was ${CODE_BEFORE:-unknown}), installer window gone: ${finished:-no}."
+echo "  what the platform logged, by tag:"
+adb logcat -d -s PackageInstaller:V PackageInstallerSession:V NvidiatorApk:V 2>/dev/null | tail -12 | sed 's/^/    /' || true
+
+if [ -z "$finished" ]; then
+	echo "::error::the installer was still on screen ninety seconds after the button was pressed."
+	exit 1
+fi
+if [ "$CODE_AFTER" != "$CODE_BEFORE" ]; then
+	echo "::error::the app came back at versionCode ${CODE_AFTER:-nothing} and went in as ${CODE_BEFORE:-nothing}; this check serves the same build, so something else was installed."
+	exit 1
+fi
+
+echo "Update check passed: the app was offered a newer build from a feed, downloaded it, handed it to Android's installer through its own notification, and the installer took it - the app is still installed at versionCode ${CODE_AFTER}."
 if [ -n "$GITHUB_STEP_SUMMARY" ]; then
 	echo "Update check: offered $OFFERED and $DOWNLOADED from a feed serving a 0.2.2 build" >> "$GITHUB_STEP_SUMMARY"
+	echo "- through the installer: the file was taken and the app is still at versionCode $CODE_AFTER" >> "$GITHUB_STEP_SUMMARY"
 fi

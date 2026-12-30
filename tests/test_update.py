@@ -346,5 +346,34 @@ for name in ("MainActivity.java", "UpdateActivity.java"):
 	check(name + " and only when the answer says it ran",
 		("UpdateAnswer.tryAgainLater" in text) or ("LaunchGate.stampsRun" in text), True)
 
+# --- the handoff to Android's installer -----------------------------------------------------------
+#
+# On 30 December 2026 a phone was offered an update, downloaded it, and the installer said "There was
+# a problem parsing the package" about a file that was the published APK byte for byte. The installer
+# had taken the content URI and failed to read it. So the intent that carries the file is checked
+# here, and both places that hand one over are checked to be using the same one.
+
+def read_java(name):
+	with open(os.path.join(JAVA, name), encoding="utf-8") as handle:
+		return handle.read()
+
+
+handoff = read_java("ApkHandoff.java")
+check("the handoff sets the installer's type", "application/vnd.android.package-archive" in handoff, True)
+check("it grants read on the intent", "FLAG_GRANT_READ_URI_PERMISSION" in handoff, True)
+check("and carries the same URI in a clip, which is what a staged install needs",
+	"ClipData.newRawUri" in handoff and "setClipData" in handoff, True)
+check("the file behind it is the provider's", "ApkProvider.uriFor" in handoff, True)
+for name in ("UpdateActivity.java", "UpdateDownloadService.java"):
+	text = read_java(name)
+	check(name + " hands over through the one builder", "ApkHandoff.intent(" in text, True)
+	check(name + " does not build its own install intent",
+		"new Intent(Intent.ACTION_VIEW)" in text, False)
+provider = read_java("ApkProvider.java")
+check("the provider answers the name and size an installer asks for",
+	"OpenableColumns.DISPLAY_NAME" in provider and "OpenableColumns.SIZE" in provider, True)
+check("and says when it is asked for a file and when it cannot find one",
+	"APK-OPEN: " in provider, True)
+
 print("%d failed" % fails)
 sys.exit(1 if fails else 0)

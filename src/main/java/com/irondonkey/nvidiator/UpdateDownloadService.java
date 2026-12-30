@@ -259,11 +259,7 @@ public class UpdateDownloadService extends Service {
 
     /** Android's installer, from a notification rather than a screen. */
     private PendingIntent installIntent(File apk) {
-        Uri uri = ApkProvider.uriFor(apk);
-        Intent i = new Intent(Intent.ACTION_VIEW)
-                .setDataAndType(uri, "application/vnd.android.package-archive")
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-        return PendingIntent.getActivity(this, 2, i,
+        return PendingIntent.getActivity(this, 2, ApkHandoff.intent(this, apk),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 }

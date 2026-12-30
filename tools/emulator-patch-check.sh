@@ -52,6 +52,7 @@ MANIFEST=${MANIFEST:-https://ttbot.cinovasoft.com/nvidiator-updates/dev/manifest
 
 . "$(dirname "$0")/emulator-voice.sh"
 . "$(dirname "$0")/emulator-a11y.sh"
+. "$(dirname "$0")/emulator-installer.sh"
 
 adb wait-for-device
 
@@ -345,70 +346,6 @@ fi
 # what the phone that failed on 30 December 2026 was running; a build with the service puts an
 # Install action on its notification instead, and a person taps that. Both end on the same screen.
 
-# Reads whatever screen is in front into /tmp/installer-ui.xml. The platform's installer is not our
-# app, so it cannot be read with the app's own dump.
-installer_dump() {
-	adb shell uiautomator dump /sdcard/installer-ui.xml >/dev/null 2>&1 || true
-	adb shell cat /sdcard/installer-ui.xml > /tmp/installer-ui.xml 2>/dev/null || true
-}
-
-# Taps the first control on the dumped screen whose text or description is one of the given labels,
-# preferring the ones named first.
-installer_tap_ready() {   # $1.. = labels, in the order to prefer them
-	xy=$(python3 - "$@" <<'R7QXPY'
-import re, sys
-wants = [w.lower() for w in sys.argv[1:]]
-try:
-	text = open("/tmp/installer-ui.xml", encoding="utf-8", errors="replace").read()
-except OSError:
-	sys.exit(0)
-best = None
-for node in re.finditer(r'<node[^>]*>', text):
-	tag = node.group(0)
-	label = ""
-	for attr in ("text", "content-desc"):
-		m = re.search(attr + r'="([^"]*)"', tag)
-		if m and m.group(1).strip():
-			label = m.group(1).strip()
-			break
-	if not label or label.lower() not in wants:
-		continue
-	m = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
-	if not m:
-		continue
-	x1, y1, x2, y2 = (int(v) for v in m.groups())
-	rank = wants.index(label.lower())
-	if best is None or rank < best[0]:
-		best = (rank, (x1 + x2) // 2, (y1 + y2) // 2, label)
-if best:
-	print("%d %d %s" % (best[1], best[2], best[3]))
-R7QXPY
-)
-	if [ -z "$xy" ]; then
-		return 1
-	fi
-	set -- $xy
-	echo "Tapping '$3' at $1,$2 on the screen in front."
-	adb shell input tap "$1" "$2"
-	sleep 3
-	return 0
-}
-
-installer_tap() {   # $1.. = labels
-	installer_dump
-	installer_tap_ready "$@"
-}
-
-# What the installer says when it will not take the file. Its wording varies by version and vendor,
-# so the shapes are matched rather than one sentence.
-installer_refused() {
-	grep -qiE 'problem parsing|parse error|could not be parsed|not a valid package|invalid package|cannot be installed' /tmp/installer-ui.xml
-}
-
-installer_screen_text() {
-	sed -n 's/.*text="\([^"]*\)".*/  \1/p' /tmp/installer-ui.xml | grep -v '^  $' | head -12
-}
-
 echo "=== through the installer: the step a person takes and no check had taken ==="
 echo "What is in front: $(a11y_window | tr '\n' ' ')"
 
@@ -416,20 +353,6 @@ echo "What is in front: $(a11y_window | tr '\n' ' ')"
 # background service starts the installer itself, so it appears on its own. A build with the service
 # puts an Install action on its notification instead, and a person opens the shade and taps it - so
 # if the installer has not appeared on its own by the time the file is ready, that is what this does.
-notification_install() {
-	echo "The app has not opened the installer itself, so this is the build that offers it from its notification. Opening the shade."
-	adb shell cmd statusbar expand-notifications >/dev/null 2>&1 || true
-	sleep 3
-	if installer_tap "Download and install" "Install"; then
-		sleep 3
-		return 0
-	fi
-	echo "The shade had no Install action for the app. What it held:"
-	installer_screen_text || true
-	adb shell cmd statusbar collapse >/dev/null 2>&1 || true
-	return 1
-}
-
 i=0
 asked_notification=""
 while [ "$i" -lt 60 ]; do
@@ -444,7 +367,7 @@ while [ "$i" -lt 60 ]; do
 	fi
 	if [ "$i" -eq 12 ] && [ -z "$asked_notification" ]; then
 		asked_notification=1
-		notification_install || true
+		inst_shade_tap "Download and install" "Install" || true
 	fi
 	i=$((i + 1))
 	sleep 1
@@ -464,17 +387,17 @@ fi
 tapped=""
 i=0
 while [ "$i" -lt 30 ]; do
-	installer_dump
-	if installer_refused; then
+	inst_dump
+	if inst_refused; then
 		echo "::error::Android's installer says it will not take the file the app built. What its screen says:"
-		installer_screen_text || true
+		inst_screen_text || true
 		echo "  the installer's tree, as read:"
 		head -c 3000 /tmp/installer-ui.xml | sed 's/^/    /' || true
 		echo "  what the platform logged about it:"
 		adb logcat -d 2>/dev/null | grep -iE 'PackageInstaller|INSTALL_FAILED|PackageManager.*(parse|install)' | tail -20 | sed 's/^/    /' || true
 		exit 1
 	fi
-	if installer_tap_ready "Update" "Install" "Update anyway"; then
+	if inst_tap "Update" "Install" "Update anyway"; then
 		tapped=1
 		break
 	fi
@@ -484,7 +407,7 @@ while [ "$i" -lt 30 ]; do
 done
 if [ -z "$tapped" ]; then
 	echo "::error::the installer was open for a minute and never offered Update or Install, so it could not be driven. Its last screen:"
-	installer_screen_text || true
+	inst_screen_text || true
 	echo "  the installer's tree, as read:"
 	head -c 3000 /tmp/installer-ui.xml | sed 's/^/    /' || true
 	echo "  what the platform logged about it:"
@@ -510,9 +433,9 @@ echo "After the installer: versionName ${INSTALLED_NOW:-unknown}, versionCode ${
 if [ -z "$INSTALLED_NOW" ]; then
 	echo "::error::the installer was driven and the device still has $BASE_VERSION, not $RESULT_VERSION. What the platform said:"
 	adb logcat -d 2>/dev/null | grep -iE 'PackageInstaller|INSTALL_FAILED|parsing the package|PackageManager.*(parse|install)' | tail -15 | sed 's/^/  /' || true
-	installer_dump
+	inst_dump
 	echo "  the installer's screen, as it was left:"
-	installer_screen_text || true
+	inst_screen_text || true
 	echo "  its tree:"
 	head -c 3000 /tmp/installer-ui.xml | sed 's/^/    /' || true
 	exit 1

@@ -76,7 +76,9 @@ limit_for() {
 		return
 	fi
 	case "$(basename "$1")" in
-		emulator-update-check.sh) echo 900 ;;
+		# The feed download plus the installer round: the download, the notification, and up to
+		# ninety seconds waiting for the installer to finish.
+		emulator-update-check.sh) echo 1200 ;;
 		# Up to seventy swipes, each one followed by speech.
 		emulator-boundary-check.sh) echo 600 ;;
 		# A 6.6 MB patch through the emulator, then 118 MB of streaming apply.

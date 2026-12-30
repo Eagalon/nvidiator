@@ -425,7 +425,7 @@ notification_install() {
 		return 0
 	fi
 	echo "The shade had no Install action for the app. What it held:"
-	installer_screen_text
+	installer_screen_text || true
 	adb shell cmd statusbar collapse >/dev/null 2>&1 || true
 	return 1
 }
@@ -466,10 +466,12 @@ i=0
 while [ "$i" -lt 30 ]; do
 	installer_dump
 	if installer_refused; then
-		echo "::error::Android's installer refused the file the app built. What its screen says:"
-		installer_screen_text
+		echo "::error::Android's installer says it will not take the file the app built. What its screen says:"
+		installer_screen_text || true
+		echo "  the installer's tree, as read:"
+		head -c 3000 /tmp/installer-ui.xml | sed 's/^/    /' || true
 		echo "  what the platform logged about it:"
-		adb logcat -d 2>/dev/null | grep -iE 'PackageInstaller|INSTALL_FAILED|PackageManager.*(parse|install)' | tail -20 | sed 's/^/    /'
+		adb logcat -d 2>/dev/null | grep -iE 'PackageInstaller|INSTALL_FAILED|PackageManager.*(parse|install)' | tail -20 | sed 's/^/    /' || true
 		exit 1
 	fi
 	if installer_tap_ready "Update" "Install" "Update anyway"; then
@@ -482,9 +484,11 @@ while [ "$i" -lt 30 ]; do
 done
 if [ -z "$tapped" ]; then
 	echo "::error::the installer was open for a minute and never offered Update or Install, so it could not be driven. Its last screen:"
-	installer_screen_text
+	installer_screen_text || true
+	echo "  the installer's tree, as read:"
+	head -c 3000 /tmp/installer-ui.xml | sed 's/^/    /' || true
 	echo "  what the platform logged about it:"
-	adb logcat -d 2>/dev/null | grep -iE 'PackageInstaller|INSTALL_FAILED|PackageManager.*(parse|install)' | tail -15 | sed 's/^/    /'
+	adb logcat -d 2>/dev/null | grep -iE 'PackageInstaller|INSTALL_FAILED|PackageManager.*(parse|install)' | tail -15 | sed 's/^/    /' || true
 	exit 1
 fi
 
@@ -505,10 +509,12 @@ echo "After the installer: versionName ${INSTALLED_NOW:-unknown}, versionCode ${
 
 if [ -z "$INSTALLED_NOW" ]; then
 	echo "::error::the installer was driven and the device still has $BASE_VERSION, not $RESULT_VERSION. What the platform said:"
-	adb logcat -d 2>/dev/null | grep -iE 'PackageInstaller|INSTALL_FAILED|parsing the package|PackageManager.*(parse|install)' | tail -15 | sed 's/^/  /'
+	adb logcat -d 2>/dev/null | grep -iE 'PackageInstaller|INSTALL_FAILED|parsing the package|PackageManager.*(parse|install)' | tail -15 | sed 's/^/  /' || true
+	installer_dump
 	echo "  the installer's screen, as it was left:"
-	adb shell uiautomator dump /sdcard/installer-ui.xml >/dev/null 2>&1 || true
-	adb shell cat /sdcard/installer-ui.xml 2>/dev/null | sed -n 's/.*text="\([^"]*\)".*/  text: \1/p' | grep -v 'text: $' | head -15
+	installer_screen_text || true
+	echo "  its tree:"
+	head -c 3000 /tmp/installer-ui.xml | sed 's/^/    /' || true
 	exit 1
 fi
 if [ -n "$BASE_CODE" ] && [ -n "$NOW_CODE" ] && [ "$NOW_CODE" -le "$BASE_CODE" ]; then

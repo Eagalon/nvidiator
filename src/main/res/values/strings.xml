@@ -398,6 +398,17 @@
     <string name="notif_channel">Nvidiator</string>
     <string name="notif_channel_updates">Nvidiator updates</string>
     <string name="notif_channel_updates_note">A newer build of Nvidiator is available. Tapping the notice opens the update screen.</string>
+
+    <!-- The reader was switched off under the person. This is for someone who has just lost their
+         speech, so it is spoken as well as posted, and the action opens the one screen that can
+         turn the reader back on: an app cannot enable its own accessibility service. -->
+    <string name="notif_channel_reader">Reader switched off</string>
+    <string name="notif_channel_reader_note">Tells you when the reader has been switched off, and how to turn it back on.</string>
+    <string name="reader_gone_title">Nvidiator is switched off</string>
+    <string name="reader_gone_text">Your screen reader was switched off. If that was not you, open Accessibility and turn Nvidiator back on.</string>
+    <string name="reader_gone_action">Open Accessibility settings</string>
+    <string name="reader_gone_spoken">Nvidiator is switched off. If that was not you, open Accessibility settings and turn it back on. There is a notification that takes you there.</string>
+    <string name="reader_guard_label">Tell me when the reader is switched off</string>
     <string name="update_notice_title">Nvidiator %1$s is available</string>
     <string name="update_notice_text">On the %1$s channel. Tap to see what is new and install it.</string>
     <string name="update_notice_downloaded">Downloaded. Tap to install it.</string>

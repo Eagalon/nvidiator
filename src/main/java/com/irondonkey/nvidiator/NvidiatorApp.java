@@ -46,6 +46,9 @@ public class NvidiatorApp extends Application {
         // made after the migration so the crash file, which lives in the same storage, is where the
         // handler will look for it.
         CrashLog.install(this);
+        // The watch lives in the application object, not in the accessibility service: the whole
+        // point is that it is still there when the platform has taken the service away.
+        ReaderWatch.start(this);
         migrateIfUnlocked(this);
         registerIfNeeded();
         CrashLog.offerIfPending(this);

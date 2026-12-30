@@ -314,6 +314,7 @@ public class DecisionTests {
 		directBootVoice();
 		coreMode();
 		speechNet();
+		readerGuard();
 		startupSpeech();
 		notificationSpeech();
 		reportText();
@@ -1164,6 +1165,24 @@ public class DecisionTests {
 		check("a frozen core stays in it", CoreMode.leave(true, true, true), false);
 		check("nothing to leave", CoreMode.leave(false, true, false), false);
 		check("no core yet, so no change", CoreMode.leave(true, false, false), false);
+	}
+
+	static void readerGuard() {
+		// Whether the person is told that the reader was switched off. New-code test: the class did
+		// not exist before it was written. The rule that matters most is the second one - a person who
+		// turned the reader off through the app's own Exit must never be told to turn it back on.
+		check("nothing to say while the reader is on",
+				ReaderGuard.decide(true, true, true, false), ReaderGuard.Step.QUIET);
+		check("nor when the person turned it off themselves",
+				ReaderGuard.decide(true, false, false, false), ReaderGuard.Step.QUIET);
+		check("nor when the notice is switched off",
+				ReaderGuard.decide(false, true, false, false), ReaderGuard.Step.QUIET);
+		check("wanted and gone: say so",
+				ReaderGuard.decide(true, true, false, false), ReaderGuard.Step.ALERT);
+		check("and say it once",
+				ReaderGuard.decide(true, true, false, true), ReaderGuard.Step.QUIET);
+		check("a switched-off notice still wins over a missing reader",
+				ReaderGuard.decide(false, true, false, true), ReaderGuard.Step.QUIET);
 	}
 
 	static void speechNet() {

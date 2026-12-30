@@ -159,6 +159,9 @@ public class NvidiatorService extends AccessibilityService {
         // needs to show whether the service ever got here at all.
         if (BuildConfig.DEBUG) Log.i("Nvidiator", "core: accessibility service connected");
         CrashLog.note("accessibility service connected");
+        // From here until the app turns the reader off itself, the reader is meant to be on: if the
+        // platform takes the service away, the watch in the application object says so.
+        ReaderWatch.wantOn(this);
         instance = this;
         Sounds.init(this);
         SpeechHistory.init(this);
@@ -369,6 +372,9 @@ public class NvidiatorService extends AccessibilityService {
                     + " s, turning off so the phone stays usable");
         }
         Sounds.play("error");
+        // The app decided this one, so the person is not told the reader was taken away: they are
+        // told why it is going, by the sound, and the net is the thing that switched it off.
+        ReaderWatch.wantOff(this);
         main.postDelayed(this::disableSelfSafely, 1500);
     }
 
@@ -4517,6 +4523,8 @@ public class NvidiatorService extends AccessibilityService {
     public void exitScreenReader(boolean switchToTalkBack) {
         if (exiting) return;
         exiting = true;
+        // Turned off from inside the app, by the person: nothing to tell them about it afterwards.
+        ReaderWatch.wantOff(this);
         stopSayAll();
         try { NvdaPy.saveConfig(); } catch (Throwable ignored) {}
         boolean switched = false;

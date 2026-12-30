@@ -65,6 +65,12 @@ public final class Prefs {
     public static final String GAMES = "gamesList";                     // package names of the user's games
     public static final String SLEEPING_APPS = "sleepingApps";           // package names the user put to sleep (NVDA sleep mode)
     public static final String BRAILLE_CONTRACTED = "brailleContracted"; // braille keyboard: contracted input, not computer braille
+    /** The reader is meant to be on: set when the service connects, cleared whenever the app turns
+     *  the reader off on purpose. ReaderGuard reads it to tell a deliberate off from the platform
+     *  taking the service away. */
+    public static final String READER_WANTED = "readerWanted";
+    /** Whether to say so when the platform takes the reader away. On unless the person turns it off. */
+    public static final String READER_GUARD = "readerGuard";
 
     private Prefs() {}
 

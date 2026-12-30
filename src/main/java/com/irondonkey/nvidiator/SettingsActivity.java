@@ -141,6 +141,10 @@ public class SettingsActivity extends Activity {
                 + " shown=" + (langRow >= 0 && langRow < codes.size() ? codes.get(langRow) : "?"));
         Ui.text(this, col, getString(R.string.note_language));
         check(col, t("playStartExitSounds"), Prefs.SOUNDS, true);
+        // The notice about the reader being switched off. On unless the person turns it off: the
+        // person it is for has just lost their speech, and somebody who turns the reader on and off
+        // all day can silence it here.
+        check(col, getString(R.string.reader_guard_label), Prefs.READER_GUARD, true);
 
         // Speech
         col = section(t("panelSpeech"));

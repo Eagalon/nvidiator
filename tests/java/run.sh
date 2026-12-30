@@ -19,6 +19,7 @@ java "$HERE/Compile.java" "$OUT" \
 	"$SRC/KeyMap.java" \
 	"$SRC/SpeechWatch.java" \
 	"$SRC/SpeechNet.java" \
+	"$SRC/ReaderGuard.java" \
 	"$SRC/ScriptGate.java" \
 	"$SRC/RestartGesture.java" \
 	"$SRC/DirectBootVoice.java" \

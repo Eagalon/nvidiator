@@ -23,6 +23,9 @@ import android.content.Intent;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.os.VibratorManager;
 import android.provider.Settings;
 import android.speech.tts.TextToSpeech;
 import android.util.Log;
@@ -87,6 +90,33 @@ final class ReaderNotice {
         }
     }
 
+    /**
+     * The pattern that stands in for the sentence. Its own pattern rather than the notification's
+     * buzz: a person who has just lost their reader needs something they can tell apart from a
+     * message arriving, and the notification itself may not be permitted at all.
+     */
+    static void vibratePattern(Context c) {
+        try {
+            if (Build.VERSION.SDK_INT >= 31) {
+                VibratorManager vm = (VibratorManager) c.getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
+                Vibrator v = vm == null ? null : vm.getDefaultVibrator();
+                if (v != null) v.vibrate(VibrationEffect.createWaveform(NO_SPEECH_PATTERN, -1));
+            } else {
+                Vibrator v = (Vibrator) c.getSystemService(Context.VIBRATOR_SERVICE);
+                if (v != null) {
+                    if (Build.VERSION.SDK_INT >= 26) {
+                        v.vibrate(VibrationEffect.createWaveform(NO_SPEECH_PATTERN, -1));
+                    } else {
+                        v.vibrate(NO_SPEECH_PATTERN, -1);
+                    }
+                }
+            }
+            Log.i(TAG, "READER-GONE: felt the pattern");
+        } catch (Throwable t) {
+            Log.w(TAG, "reader gone vibration", t);
+        }
+    }
+
     /** Takes the notice away once the reader is back, so it does not sit there lying. */
     static void clear(Context c) {
         try {
@@ -97,16 +127,43 @@ final class ReaderNotice {
     }
 
     /**
+     * A pattern to feel, not the ordinary notification buzz: long, short, long, twice over, so it
+     * is recognisable as this and not as a message arriving. It is the fallback for the case the
+     * guard exists for - the speech engine slow, cold or missing at the moment the reader went,
+     * which is exactly when a person has nothing else.
+     */
+    private static final long[] NO_SPEECH_PATTERN = {0, 600, 250, 600, 400, 600, 250, 600};
+    /** How long the spoken sentence gets to start before the pattern is used instead. */
+    private static final long SPEECH_GRACE_MS = 2000;
+
+    /**
      * One sentence, spoken by an engine of its own. A screen reader user who has just lost speech
-     * cannot read the notification, and the app's own speech went with the service.
+     * cannot read the notification, and the app's own speech went with the service. If the engine
+     * does not start inside two seconds - or answers that it cannot - the phone is made to say it
+     * in a pattern instead, because a notice nobody can see and nobody can hear is not a notice.
      */
     static void speak(Context c, String text) {
         try {
             final Handler main = new Handler(Looper.getMainLooper());
             final TextToSpeech[] box = new TextToSpeech[1];
+            final boolean[] spoken = {false};
+            main.postDelayed(() -> {
+                if (!spoken[0]) {
+                    Log.i(TAG, "READER-GONE: no speech within two seconds, so the pattern is felt instead");
+                    vibratePattern(c);
+                }
+            }, SPEECH_GRACE_MS);
             box[0] = new TextToSpeech(c.getApplicationContext(), status -> {
                 try {
-                    if (status != TextToSpeech.SUCCESS || box[0] == null) return;
+                    if (status != TextToSpeech.SUCCESS || box[0] == null) {
+                        // The engine said no. Nothing is coming, so do not wait out the grace period.
+                        if (!spoken[0]) {
+                            Log.i(TAG, "READER-GONE: the speech engine would not start, so the pattern is felt instead");
+                            vibratePattern(c);
+                        }
+                        return;
+                    }
+                    spoken[0] = true;
                     box[0].speak(text, TextToSpeech.QUEUE_FLUSH, null, "reader-gone");
                     Log.i(TAG, "READER-GONE: spoke the notice");
                     // The engine is not needed after one sentence, and leaving it bound holds audio

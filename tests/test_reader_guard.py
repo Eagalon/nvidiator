@@ -52,6 +52,7 @@ guard = read(os.path.join(SRC, "ReaderGuard.java"))
 prefs = read(os.path.join(SRC, "Prefs.java"))
 settings = read(os.path.join(SRC, "SettingsActivity.java"))
 strings = read(os.path.join(ROOT, "src", "main", "res", "values", "strings.xml"))
+manifest = read(os.path.join(ROOT, "src", "main", "AndroidManifest.xml"))
 runner = read(os.path.join(ROOT, "tests", "java", "run.sh"))
 
 # --- the wanted flag ------------------------------------------------------------------------------
@@ -97,6 +98,23 @@ checkTrue("and it says so when notifications are not permitted",
 checkTrue("the channel is its own, so it can be silenced alone", 'CHANNEL = "reader"' in notice)
 checkTrue("it has sound and vibration, because the person cannot see it", "enableVibration(true)" in notice)
 checkTrue("it is taken away once the reader is back", "ReaderNotice.clear(" in watch)
+
+# The sentence is the notice for someone who cannot see one - unless the engine is slow, cold or
+# missing, which is exactly the state the reader was just in. Then it has to be felt instead.
+checkTrue("there is a pattern for when the speech engine does not answer",
+	"vibratePattern(" in notice)
+checkTrue("the phone may vibrate at all", "android.permission.VIBRATE" in manifest)
+pattern = re.search(r"NO_SPEECH_PATTERN = \{([^}]*)\}", notice)
+checkTrue("the pattern is a pattern, not one buzz",
+	pattern is not None and len(pattern.group(1).split(",")) >= 6)
+checkTrue("it waits two seconds for the sentence before using it",
+	"SPEECH_GRACE_MS = 2000" in notice)
+checkTrue("and it is not used when the sentence did start",
+	"if (!spoken[0])" in notice)
+checkTrue("an engine that refuses starts the pattern at once",
+	"the speech engine would not start, so the pattern is felt instead" in notice)
+checkTrue("it works on both sides of the vibrator API",
+	"VibratorManager" in notice and "VIBRATOR_SERVICE" in notice)
 checkTrue("the spoken sentence says what happened and where to go",
 	'name="reader_gone_spoken"' in strings and "Accessibility settings" in strings)
 

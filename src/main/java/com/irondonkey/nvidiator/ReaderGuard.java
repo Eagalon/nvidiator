@@ -22,6 +22,13 @@
 //
 // Only "wanted, guard on, and the platform no longer has it" is worth a word. Everything else is
 // quiet, including the case that matters most: the person turned it off and knows.
+//
+// One case needs a fourth fact. A person who turns the reader off in the system's own Accessibility
+// screen is standing in front of the switch, and telling them about it afterwards is noise. The
+// accessibility service saw which window was in front a moment before it went, so if that was a
+// system Settings screen the app stays quiet and says in the log that it did. The app cannot ask
+// the platform afterwards: the query needs a special permission we do not hold and will not ask
+// for, and the service that could have answered is the thing that just went.
 package com.irondonkey.nvidiator;
 
 final class ReaderGuard {
@@ -40,11 +47,26 @@ final class ReaderGuard {
 	 * @param wanted         the reader is meant to be on, and nobody in the app turned it off
 	 * @param hasService     the platform still lists this app's accessibility service as enabled
 	 * @param alreadyAlerted this same disappearance has already been reported
+	 * @param inSettings     the last window the service saw was the system Settings screen, so the
+	 *                       person is most likely the one who turned it off
 	 */
-	static Step decide(boolean guardOn, boolean wanted, boolean hasService, boolean alreadyAlerted) {
+	static Step decide(boolean guardOn, boolean wanted, boolean hasService, boolean alreadyAlerted,
+			boolean inSettings) {
 		if (!guardOn || !wanted) return Step.QUIET;
 		if (hasService) return Step.QUIET;
+		if (inSettings) return Step.QUIET;
 		if (alreadyAlerted) return Step.QUIET;
 		return Step.ALERT;
+	}
+
+	/**
+	 * Whether a package is the system's own Settings app. Named by pattern and proved to be a
+	 * system app, rather than by a list of package names: the name differs between vendors and a
+	 * list would be wrong on the first phone it did not know.
+	 */
+	static boolean looksLikeSystemSettings(String pkg, boolean systemApp) {
+		if (pkg == null || pkg.isEmpty() || !systemApp) return false;
+		if (pkg.equals("com.android.settings")) return true;
+		return pkg.endsWith(".settings");
 	}
 }

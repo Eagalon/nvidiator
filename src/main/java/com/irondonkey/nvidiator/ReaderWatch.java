@@ -35,6 +35,11 @@ final class ReaderWatch {
     private static Handler handler;
     private static Context app;
     private static boolean alerted;
+    /** The package of the last window the accessibility service saw, so the guard can tell a
+     *  person standing in the system's Accessibility screen from the platform taking the service
+     *  away. Set from the service's events; it is the only foreground signal an app can get
+     *  without a special permission. */
+    private static volatile String lastForeground;
 
     private ReaderWatch() {}
 
@@ -71,10 +76,37 @@ final class ReaderWatch {
         }
         boolean wanted = Prefs.b(c, Prefs.READER_WANTED, false);
         boolean guardOn = Prefs.b(c, Prefs.READER_GUARD, true);
-        if (ReaderGuard.decide(guardOn, wanted, has, alerted) != ReaderGuard.Step.ALERT) return;
+        boolean inSettings = ReaderGuard.looksLikeSystemSettings(lastForeground, isSystemApp(c, lastForeground));
+        if (ReaderGuard.decide(guardOn, wanted, has, alerted, inSettings) != ReaderGuard.Step.ALERT) {
+            if (inSettings && wanted && guardOn && !alerted) {
+                // Said once, so a check or a person reading the log can tell a quiet decision from
+                // a guard that did not run.
+                Log.i(TAG, "READER-GONE: quiet, the last screen in front was the system Settings: "
+                        + "the person turned it off there, so there is nothing to tell them");
+                alerted = true;
+            }
+            return;
+        }
         alerted = true;
         ReaderNotice.post(c);
         ReaderNotice.speak(c, c.getString(R.string.reader_gone_spoken));
+    }
+
+    /** The window the accessibility service last saw, from its own events. */
+    static void noteForeground(String pkg) {
+        if (pkg != null && !pkg.isEmpty()) lastForeground = pkg;
+    }
+
+    /** Whether a package is an installed system app. Permission-free: the package manager answers
+     *  for any package that is installed. */
+    private static boolean isSystemApp(Context c, String pkg) {
+        if (pkg == null || pkg.isEmpty()) return false;
+        try {
+            android.content.pm.ApplicationInfo ai = c.getPackageManager().getApplicationInfo(pkg, 0);
+            return (ai.flags & android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0;
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     /** Whether the platform still has this app's accessibility service enabled. */

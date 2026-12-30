@@ -830,6 +830,10 @@ public class NvidiatorService extends AccessibilityService {
     @Override
     public void onAccessibilityEvent(AccessibilityEvent e) {
         try {
+            // Remembered before anything else: if the platform takes this service away, the guard
+            // needs to know what the person was looking at, and after the unbind there is no way
+            // left to ask.
+            try { ReaderWatch.noteForeground(e.getPackageName()); } catch (Throwable ignored) { }
             handleEvent(e);
         } catch (Throwable t) {
             Log.e(TAG, "event " + e.getEventType(), t);

@@ -15,7 +15,11 @@ What is checked here, from the files rather than from a device:
   - the way back is the accessibility settings screen, because an app cannot enable its own
     accessibility service;
   - the notice is spoken as well as posted, since the person it is for cannot read it;
-  - the preference that turns the notice off exists, defaults to on, and is on the Settings screen.
+  - the preference that turns the notice off exists, defaults to on, and is on the Settings screen;
+  - a person who turned the reader off in the system's own Settings screen is not told to turn it
+    back on. The app cannot ask which window is in front once its service has gone - that needs a
+    usage-access permission it does not hold - so the service remembers the last window it saw, and
+    the guard stays quiet when that window was the system Settings.
 """
 import os
 import re
@@ -118,6 +122,28 @@ checkTrue("it works on both sides of the vibrator API",
 checkTrue("the spoken sentence says what happened and where to go",
 	'name="reader_gone_spoken"' in strings and "Accessibility settings" in strings)
 
+# --- telling a person who turned it off from the platform taking it away ---------------------------
+
+# The last window is remembered by the service, before it handles the event, because after the
+# platform unbinds the service there is no way left to ask what is in front.
+checkTrue("the service remembers the window it last saw",
+	re.search(r"public void onAccessibilityEvent\(AccessibilityEvent e\) \{\s*try \{\s*(//[^\n]*\n\s*)*"
+		r"try \{ ReaderWatch\.noteForeground\(e\.getPackageName\(\)\);", service) is not None)
+checkTrue("and remembers it before it handles the event",
+	service.index("ReaderWatch.noteForeground(e.getPackageName())") <
+	service.index("handleEvent(e);", service.index("public void onAccessibilityEvent")))
+checkTrue("only a package name is kept, nothing about the content", "static void noteForeground(String pkg)" in watch)
+checkTrue("the watch asks the rule whether that window was the system Settings",
+	"ReaderGuard.looksLikeSystemSettings(lastForeground" in watch)
+# Settings is recognised by being a system app, not by its name: every vendor renames it.
+checkTrue("the rule takes the system flag as an argument and refuses without it",
+	"looksLikeSystemSettings(String pkg, boolean systemApp)" in guard and
+	"!systemApp) return false" in guard)
+checkTrue("and the flag is the platform's own, asked of the package manager",
+	"FLAG_SYSTEM" in watch and "getPackageManager().getApplicationInfo(pkg, 0)" in watch)
+checkTrue("a quiet decision is logged, so it can be told from a guard that did not run",
+	"quiet, the last screen in front was the system Settings" in watch)
+
 # --- the setting that turns it off -----------------------------------------------------------------
 
 checkTrue("there is a preference for it", "READER_GUARD" in prefs)
@@ -128,6 +154,20 @@ checkTrue("its label is a string", 'name="reader_guard_label"' in strings)
 # --- the rule is tested without a device ----------------------------------------------------------
 
 checkTrue("the rule is compiled by the JVM tests", "ReaderGuard.java" in runner)
+
+# --- and proved on a device ------------------------------------------------------------------------
+
+emulator_runner = read(os.path.join(ROOT, "tools", "emulator-run-checks.sh"))
+guard_check = read(os.path.join(ROOT, "tools", "emulator-reader-guard-check.sh"))
+checkTrue("the guard has a check of its own on the emulator list",
+	"emulator-reader-guard-check.sh" in emulator_runner)
+checkTrue("which is given time to wait for the guard twice",
+	"emulator-reader-guard-check.sh) echo 420" in emulator_runner)
+checkTrue("it takes the reader away the way the platform does, not through the app",
+	"settings delete secure enabled_accessibility_services" in guard_check)
+checkTrue("and proves the spoken sentence", "spoke the notice" in guard_check)
+checkTrue("and proves the pattern when the engine is gone", "felt the pattern" in guard_check)
+checkTrue("it puts the engine back however it ends", "trap restore EXIT" in guard_check)
 
 print()
 print("%d failed" % fails)

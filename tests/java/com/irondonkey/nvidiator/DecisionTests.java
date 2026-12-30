@@ -1172,17 +1172,31 @@ public class DecisionTests {
 		// not exist before it was written. The rule that matters most is the second one - a person who
 		// turned the reader off through the app's own Exit must never be told to turn it back on.
 		check("nothing to say while the reader is on",
-				ReaderGuard.decide(true, true, true, false), ReaderGuard.Step.QUIET);
+				ReaderGuard.decide(true, true, true, false, false), ReaderGuard.Step.QUIET);
 		check("nor when the person turned it off themselves",
-				ReaderGuard.decide(true, false, false, false), ReaderGuard.Step.QUIET);
+				ReaderGuard.decide(true, false, false, false, false), ReaderGuard.Step.QUIET);
 		check("nor when the notice is switched off",
-				ReaderGuard.decide(false, true, false, false), ReaderGuard.Step.QUIET);
+				ReaderGuard.decide(false, true, false, false, false), ReaderGuard.Step.QUIET);
 		check("wanted and gone: say so",
-				ReaderGuard.decide(true, true, false, false), ReaderGuard.Step.ALERT);
+				ReaderGuard.decide(true, true, false, false, false), ReaderGuard.Step.ALERT);
 		check("and say it once",
-				ReaderGuard.decide(true, true, false, true), ReaderGuard.Step.QUIET);
+				ReaderGuard.decide(true, true, false, true, false), ReaderGuard.Step.QUIET);
 		check("a switched-off notice still wins over a missing reader",
-				ReaderGuard.decide(false, true, false, true), ReaderGuard.Step.QUIET);
+				ReaderGuard.decide(false, true, false, true, false), ReaderGuard.Step.QUIET);
+		// A person who turned it off in the system's own Accessibility screen is standing at the
+		// switch: they get no notice. This is the one case the app can tell apart, from the last
+		// window the service saw before it went.
+		check("quiet when the last screen was the system Settings",
+				ReaderGuard.decide(true, true, false, false, true), ReaderGuard.Step.QUIET);
+		check("the system Settings is recognised by name and by being a system app",
+				ReaderGuard.looksLikeSystemSettings("com.android.settings", true), true);
+		check("a vendor's Settings is recognised too",
+				ReaderGuard.looksLikeSystemSettings("com.samsung.android.settings", true), true);
+		check("an ordinary app called settings is not",
+				ReaderGuard.looksLikeSystemSettings("com.example.settings", false), false);
+		check("and neither is our own app",
+				ReaderGuard.looksLikeSystemSettings("com.irondonkey.nvidiator.sidebyside", true), false);
+		check("nothing known is not Settings", ReaderGuard.looksLikeSystemSettings(null, true), false);
 	}
 
 	static void speechNet() {

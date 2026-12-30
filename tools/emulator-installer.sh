@@ -72,9 +72,14 @@ INSPY
 	if [ -z "$inst_xy" ]; then
 		return 1
 	fi
-	set -- $inst_xy
-	echo "Tapping '$3' at $1,$2 on the screen in front."
-	adb shell input tap "$1" "$2"
+	# The label is the rest of the line after the two coordinates: a label with spaces in it
+	# ("Download and install") is not one word, and printing only the first read as a different
+	# control being tapped.
+	inst_label=$(echo "$inst_xy" | cut -d' ' -f3-)
+	inst_x=$(echo "$inst_xy" | cut -d' ' -f1)
+	inst_y=$(echo "$inst_xy" | cut -d' ' -f2)
+	echo "Tapping '$inst_label' at $inst_x,$inst_y on the screen in front."
+	adb shell input tap "$inst_x" "$inst_y"
 	sleep 3
 	return 0
 }
@@ -100,16 +105,43 @@ inst_wait_for_installer() {   # $1 = seconds
 # The notification's Install action: a build that downloads in the background hands the file over
 # from there, and a person opens the shade and taps it.
 inst_shade_tap() {   # $1.. = labels
+	# The notification has to exist before the shade can hold it: the download finishes and posts a
+	# moment later, and opening the shade a second early is a check failing on its own timing.
+	inst_i=0
+	while [ "$inst_i" -lt 30 ]; do
+		if adb shell dumpsys notification --noredact 2>/dev/null | grep -qi 'irondonkey'; then
+			break
+		fi
+		inst_i=$((inst_i + 1))
+		sleep 1
+	done
 	echo "Opening the notification shade for the install action."
 	adb shell cmd statusbar expand-notifications >/dev/null 2>&1 || true
-	sleep 3
-	inst_dump
-	if inst_tap "$@"; then
-		sleep 3
-		return 0
-	fi
+	inst_i=0
+	while [ "$inst_i" -lt 15 ]; do
+		if a11y_window | grep -qi 'NotificationShade\|StatusBar'; then
+			break
+		fi
+		inst_i=$((inst_i + 1))
+		sleep 1
+	done
+	echo "  in front: $(a11y_window | tr '\n' ' ')"
+	# The action can sit behind the notification's own expander, so the row is pulled open between
+	# attempts rather than the shade being declared empty on the first look.
+	inst_i=0
+	while [ "$inst_i" -lt 6 ]; do
+		inst_dump
+		if inst_tap "$@"; then
+			sleep 3
+			return 0
+		fi
+		adb shell input swipe 160 520 160 300 200 >/dev/null 2>&1 || true
+		sleep 2
+		inst_i=$((inst_i + 1))
+	done
 	echo "The shade had no such action. What it held:"
-	inst_screen_text
+	inst_screen_text || true
+	head -c 1500 /tmp/installer-ui.xml | sed 's/^/  /' || true
 	adb shell cmd statusbar collapse >/dev/null 2>&1 || true
 	return 1
 }

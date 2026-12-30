@@ -382,7 +382,7 @@ R7QXPY
 		return 1
 	fi
 	set -- $xy
-	echo "Tapping '$3' at $1,$2 on the installer."
+	echo "Tapping '$3' at $1,$2 on the screen in front."
 	adb shell input tap "$1" "$2"
 	sleep 3
 	return 0
@@ -391,8 +391,27 @@ R7QXPY
 echo "=== through the installer: the step a person takes and no check had taken ==="
 echo "What is in front: $(a11y_window | tr '\n' ' ')"
 
+# Two ways the app hands the file over, and both have to be followed. A build without the
+# background service starts the installer itself, so it appears on its own. A build with the service
+# puts an Install action on its notification instead, and a person opens the shade and taps it - so
+# if the installer has not appeared on its own by the time the file is ready, that is what this does.
+notification_install() {
+	echo "The app has not opened the installer itself, so this is the build that offers it from its notification. Opening the shade."
+	adb shell cmd statusbar expand-notifications >/dev/null 2>&1 || true
+	sleep 3
+	if installer_tap "Download and install" "Install"; then
+		sleep 3
+		return 0
+	fi
+	echo "The shade had no Install action for the app. What it held:"
+	sed -n 's/.*text="\([^"]*\)".*/  text: \1/p' /tmp/installer-ui.xml | grep -v 'text: $' | head -12
+	adb shell cmd statusbar collapse >/dev/null 2>&1 || true
+	return 1
+}
+
 i=0
-while [ "$i" -lt 45 ]; do
+asked_notification=""
+while [ "$i" -lt 60 ]; do
 	FRONT=$(a11y_window)
 	if echo "$FRONT" | grep -qi 'packageinstaller\|PackageInstaller'; then
 		echo "Android's installer is in front, as it is after the app hands the file over."
@@ -401,6 +420,10 @@ while [ "$i" -lt 45 ]; do
 	if [ "$i" -eq 6 ] && echo "$FRONT" | grep -qi 'UpdateActivity'; then
 		echo "The app is still on its own update screen; its log says:"
 		adb logcat -d -s NvidiatorUpdate | grep -E 'UPDATE-(PATCH|DOWNLOAD|READY|CHANNEL)' | tail -4 | sed 's/^/  /'
+	fi
+	if [ "$i" -eq 12 ] && [ -z "$asked_notification" ]; then
+		asked_notification=1
+		notification_install || true
 	fi
 	i=$((i + 1))
 	sleep 1

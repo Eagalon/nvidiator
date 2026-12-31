@@ -379,6 +379,11 @@ check("and says when it is asked for a file and when it cannot find one",
 # what the system trims when storage is tight.
 check("the update file is kept out of the cache", "getCacheDir" not in provider, True)
 check("it is kept in the app's own files", "getFilesDir" in provider, True)
+# The app moves its base context to the device-protected area for direct boot, and on 31 December 2026
+# the provider and the screen were handed contexts from different areas: the file went to
+# /data/user/0 and the provider looked in /data/user_de/0, so the installer was told it did not exist.
+check("and pinned to one storage area, so a writer and the provider cannot disagree",
+	"createCredentialProtectedStorageContext" in provider, True)
 check("and old ones are removed before a new one is written",
 	"ApkProvider.clean(" in read_java("UpdateActivity.java") and
 	"ApkProvider.clean(" in read_java("UpdateDownloadService.java"), True)

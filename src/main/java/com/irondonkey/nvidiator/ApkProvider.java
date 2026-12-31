@@ -37,7 +37,21 @@ public class ApkProvider extends ContentProvider {
      * when it starts a new download (see clean()).
      */
     static File dir(Context c) {
-        File d = new File(c.getFilesDir(), "apk");
+        // Pinned to one storage area, explicitly. The app moves its own base context to the
+        // device-protected one (NvidiatorApp.attachBaseContext) so the reader works before the first
+        // unlock, and on 31 December 2026 the provider and the screen were given contexts from
+        // different areas: the app wrote the update to /data/user/0/<pkg>/files/apk and the provider
+        // looked in /data/user_de/0/<pkg>/files/apk, which was empty. The installer was told the file
+        // did not exist, and it says that as "There was a problem parsing the package".
+        //
+        // An update is only ever installed with the phone unlocked, so the ordinary area is where it
+        // belongs - and both sides ask for it the same way, so they cannot disagree again.
+        Context base = c;
+        try {
+            base = c.createCredentialProtectedStorageContext();
+        } catch (Throwable ignored) {
+        }
+        File d = new File(base.getFilesDir(), "apk");
         //noinspection ResultOfMethodCallIgnored
         d.mkdirs();
         return d;

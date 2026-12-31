@@ -89,10 +89,27 @@ echo "Opening the app the way a person does: the launcher screen."
 adb shell am start -W -n "$PKG/com.irondonkey.nvidiator.MainActivity" >/dev/null
 sleep 3
 if a11y_window | grep -q WelcomeActivity; then
+	# The welcome page is longer than the screen: its OK button sits under the options, below the
+	# fold, so it is scrolled to and the page is asked again rather than tapped once into nothing.
 	echo "The welcome screen is in front, as it is on a first start. Dismissing it."
-	inst_dump
-	inst_tap "OK" || true
-	sleep 2
+	i=0
+	while [ "$i" -lt 8 ]; do
+		a11y_window | grep -q WelcomeActivity || break
+		inst_dump
+		if inst_tap "OK"; then
+			sleep 2
+			continue
+		fi
+		adb shell input swipe 160 520 160 140 250 >/dev/null 2>&1 || true
+		sleep 1
+		i=$((i + 1))
+	done
+	if a11y_window | grep -q WelcomeActivity; then
+		echo "::error::the welcome screen would not close, so the main screen was never reached. What it holds:"
+		inst_screen_text || true
+		exit 1
+	fi
+	echo "The welcome screen is gone."
 fi
 # The main screen is a page of headings and buttons, and on a slow start the welcome screen is still
 # going: the control is waited for and the page is scrolled between attempts, the way a person finds

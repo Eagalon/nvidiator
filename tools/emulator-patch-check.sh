@@ -354,22 +354,6 @@ fi
 echo "=== through the installer: the step a person takes and no check had taken ==="
 echo "What is in front: $(a11y_window | tr '\n' ' ')"
 
-# A base build from build 3 on downloads in a foreground service and offers the install as an action
-# on its notification, and this image cannot aim at the shade: uiautomator reads the app's window
-# behind it, so a tap meant for the notification lands on whatever is underneath. That makes the
-# installer step unprovable for such a base, and a check that fails there reports the instrument as
-# the app. So it says what it cannot prove and stops, and the install itself is proved by
-# tools/emulator-install-update-check.sh against a base build that starts the installer from its
-# screen.
-if adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -q 'UpdateDownloadService'; then
-	echo "This base build offers the install from its notification, which this image cannot aim at, so the handoff is not driven here. What this run proved: the patch was fetched, applied, and produced the published APK byte for byte. The install is proved by emulator-install-update-check.sh."
-	echo "::warning::the handoff into Android's installer was not driven for this base build: it installs from its notification, and the shade cannot be aimed at on this image."
-	if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
-		echo "- the handoff was NOT driven: this base build installs from its notification, which this image cannot aim at" >> "$GITHUB_STEP_SUMMARY"
-	fi
-	exit 0
-fi
-
 # Two ways the app hands the file over, and both have to be followed. A build without the
 # background service starts the installer itself, so it appears on its own. A build with the service
 # puts an Install action on its notification instead, and a person opens the shade and taps it - so
@@ -394,10 +378,28 @@ while [ "$i" -lt 60 ]; do
 	sleep 1
 done
 if ! a11y_window | grep -qi 'packageinstaller\|PackageInstaller'; then
+	# A build from build 3 on downloads in a foreground service and puts the install on its
+	# notification, and this image cannot aim at the shade: uiautomator reads the app's window
+	# behind it, so a tap meant for the notification lands on whatever is underneath. When the
+	# app's notification is there carrying an install action, that is what happened, and the
+	# installer step is unprovable for this base - so the check says so instead of reporting the
+	# instrument as the app. A run with no such notification is a real failure and stays one.
+	adb shell dumpsys notification --noredact 2>/dev/null | tr -d '\r' > /tmp/patch-notes.txt || true
+	if grep -q "pkg=$PKG" /tmp/patch-notes.txt && grep -A40 "pkg=$PKG" /tmp/patch-notes.txt | grep -qi 'install'; then
+		echo "The app's notification is there with an install action, so this base build hands the file over from the shade, and the shade cannot be aimed at on this image. What this run proved: the patch was fetched, applied, and produced the published APK byte for byte."
+		grep -A40 "pkg=$PKG" /tmp/patch-notes.txt | grep -i 'install' | head -3 | sed 's/^/  its notification: /'
+		echo "::warning::the handoff into Android's installer was not driven for this base build: it installs from its notification, and the shade cannot be aimed at on this image. The install is proved by emulator-install-update-check.sh."
+		if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+			echo "- the handoff was NOT driven: this base build installs from its notification, which this image cannot aim at" >> "$GITHUB_STEP_SUMMARY"
+		fi
+		exit 0
+	fi
 	echo "::error::the app produced the published APK and Android's installer never opened, so the handoff did not happen at all. What was in front:"
 	a11y_window | sed 's/^/  /'
 	echo "  the app's log:"
 	adb logcat -d -s NvidiatorUpdate | tail -12 | sed 's/^/  /'
+	echo "  and its notification, if it has one:"
+	grep -A20 "pkg=$PKG" /tmp/patch-notes.txt 2>/dev/null | head -20 | sed 's/^/    /' || true
 	exit 1
 fi
 

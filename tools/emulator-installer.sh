@@ -116,9 +116,17 @@ inst_shade_tap() {   # $1.. = labels
 		sleep 1
 	done
 	echo "Opening the notification shade for the install action."
-	adb shell cmd statusbar expand-notifications >/dev/null 2>&1 || true
+	# Two ways, because the command is not honoured on every image: a swipe down from the top edge is
+	# what a person does, and the status bar command is the fallback. Neither is assumed to have
+	# worked - the window in front is what decides, and nothing is tapped until it says the shade.
+	adb shell input swipe 160 0 160 700 250 >/dev/null 2>&1 || true
+	sleep 2
+	if ! a11y_window | grep -qi 'NotificationShade\|StatusBar'; then
+		adb shell cmd statusbar expand-notifications >/dev/null 2>&1 || true
+		sleep 2
+	fi
 	inst_i=0
-	while [ "$inst_i" -lt 15 ]; do
+	while [ "$inst_i" -lt 12 ]; do
 		if a11y_window | grep -qi 'NotificationShade\|StatusBar'; then
 			break
 		fi
@@ -126,6 +134,10 @@ inst_shade_tap() {   # $1.. = labels
 		sleep 1
 	done
 	echo "  in front: $(a11y_window | tr '\n' ' ')"
+	if ! a11y_window | grep -qi 'NotificationShade\|StatusBar'; then
+		echo "::warning::the notification shade would not open on this image, so the notification's install action could not be driven. Nothing below this line is a result about it."
+		return 1
+	fi
 	# The action can sit behind the notification's own expander, so the row is pulled open between
 	# attempts rather than the shade being declared empty on the first look.
 	inst_i=0

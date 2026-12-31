@@ -37,6 +37,10 @@ public class UpdateActivity extends Activity {
     private String patches = Updater.patchesBase();
     /** Debug only: check and download without a tap, so an emulator run can prove the path. */
     private boolean auto = false;
+    /** Debug only: let that run go on to hand the file to the installer. Without it a test run
+     *  stops before installing, because installing would replace the build under test - and that
+     *  guard is exactly why a broken handoff stayed invisible for two releases. */
+    private boolean installAnyway = false;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -60,6 +64,7 @@ public class UpdateActivity extends Activity {
             String p = getIntent().getStringExtra("patches");
             if (p != null && !p.isEmpty()) patches = p;
             auto = getIntent().getBooleanExtra("autoupdate", false);
+            installAnyway = getIntent().getBooleanExtra("install", false);
             if (feed.startsWith("http://")) PyNet.call("nvidiator.updateClient", "allowInsecure");
         }
         check(false);
@@ -274,8 +279,10 @@ public class UpdateActivity extends Activity {
         }
         status.setText(getString(R.string.update_downloaded));
         Log.i(TAG, "UPDATE-DOWNLOAD: bytes=" + o.optInt("bytes", 0) + " file=" + path);
-        if (auto) {
-            // A test run stops here: installing would replace the build under test.
+        if (auto && !installAnyway) {
+            // A test run stops here: installing would replace the build under test. A test that
+            // asks to see the installer says so with its own extra, because the handoff is a thing
+            // only a device can prove.
             Log.i(TAG, "UPDATE-READY: downloaded, not installed");
             return;
         }

@@ -181,7 +181,10 @@ drive_installer() {   # $1 = the route, for the record
 			adb root >/dev/null 2>&1 || true
 			adb wait-for-device
 			adb shell "df -h /data 2>/dev/null | tail -1" | sed 's/^/    /' || true
-			adb shell "ls -l /data/user/0/$PKG/files/apk /data/user/0/$PKG/cache/apk 2>&1" | sed 's/^/    /' || true
+			# Both storage areas: the app has a device-protected one for direct boot, and a file
+			# written through one context and read through the other is exactly the shape of a
+			# provider that cannot find what the app just wrote.
+			adb shell "ls -l /data/user/0/$PKG/files/apk /data/user_de/0/$PKG/files/apk 2>&1" | sed 's/^/    /' || true
 			exit 1
 		fi
 		if inst_tap "Update" "Install" "Reinstall"; then

@@ -70,16 +70,36 @@ public class ApkProvider extends ContentProvider {
         // "There was a problem parsing the package", which says nothing about who could not read
         // what. This line is the difference between the installer never reaching us and us saying
         // the file is not here.
-        Log.i(TAG, "APK-OPEN: " + uri + " mode=" + mode);
+        // The folder is logged as well as the URI: the app writes the file through one context and
+        // the provider reads it through another, and when they disagree the only visible symptom is
+        // "There was a problem parsing the package" at the installer.
+        Context ctx = getContext();
+        Log.i(TAG, "APK-OPEN: " + uri + " mode=" + mode + " dir="
+                + (ctx == null ? "no context" : dir(ctx).getAbsolutePath()));
         File f;
         try {
             f = fileFor(uri);
         } catch (FileNotFoundException e) {
-            Log.w(TAG, "APK-OPEN: refused, no such update file for " + uri);
+            Log.w(TAG, "APK-OPEN: refused (" + e.getMessage() + ") for " + uri
+                    + " in " + (ctx == null ? "no context" : dir(ctx).getAbsolutePath())
+                    + "; that folder holds: " + listDir(ctx));
             throw e;
         }
         Log.i(TAG, "APK-OPEN: serving " + f.getAbsolutePath() + " (" + f.length() + " bytes)");
         return ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY);
+    }
+
+    /** What is actually in the folder, for the log line above. Never throws. */
+    private static String listDir(Context c) {
+        if (c == null) return "nothing";
+        String[] names = dir(c).list();
+        if (names == null || names.length == 0) return "nothing";
+        StringBuilder b = new StringBuilder();
+        for (String n : names) {
+            if (b.length() > 0) b.append(", ");
+            b.append(n);
+        }
+        return b.toString();
     }
 
     /** The file this URI names, refusing anything that is not a plain name in the apk folder. */

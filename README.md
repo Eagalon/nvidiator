@@ -48,6 +48,12 @@ Keep your regular screen reader installed. Test Nvidiator alongside it. Report w
 
 <!-- CHANGELOG:START - generated from CHANGELOG.md by tools/changelog.py --write; do not edit by hand -->
 
+### 0.2.2 dev.1 build 4 - 31 December 2026
+- **The app tells you when the platform takes the reader away.** Twice in one week the reader went silent with the app still running: Android cleared its accessibility service and nothing said so, which leaves a person with no speech, nothing to read, and no way to know why.
+- **Updates install again.** An update downloaded, was checked and was handed to Android's installer, and the installer answered "There was a problem parsing the package" about a file that was exactly the published APK.
+- **An announcement says the day the release was actually published.** The release notes carried a date worked out from when they were written rather than from when the build went out.
+- 1 more change is in CHANGELOG.md.
+
 ### 0.2.2 dev.1 build 3 - 28 December 2026
 - **A screen says where it ends, and a list can wrap.** Moving off the last item used to happen in silence.
 - **Two switches for that.** Wrapping can be turned off, and the list position can be shown in the status bar.
@@ -59,12 +65,6 @@ Keep your regular screen reader installed. Test Nvidiator alongside it. Report w
 - **Say all stops on a page that keeps loading more, and says why.** On a feed that loads another screenful every time it scrolls, say all used to read on with no stopping point and nothing to say it would ever stop.
 - **The update patches and the channel's manifest are attached to the release by the workflow itself.** Publishing a build used to need a second token for the patch host; the workflow now attaches them with the token it already has, so there is one less thing to keep and one less way for a release to half-succeed.
 - 2 more changes are in CHANGELOG.md.
-
-### 0.2.2 dev.1 build 1 - 26 December 2026
-- **The update check reads the project's own server first.** Each channel has a release index on it - the newest build, whether it is flagged pre-release, the APK for each phone, and the patches that go with it - so the app no longer has to ask GitHub, which allows one address sixty requests an hour and answers "refused" once they are gone.
-- **A crash leaves something behind.** An uncaught exception is written to a file with its stack, the last log lines and what the build is, and the next start offers to send it through the report screen that already exists.
-- **Help, About says what the build is**, not only which update path it reads: the channel it belongs to, and whether the release you installed was published as a pre-release.
-- 5 more changes are in CHANGELOG.md.
 
 The full list, with the date of each build and what was not verified in it, is in [CHANGELOG.md](CHANGELOG.md).
 <!-- CHANGELOG:END -->

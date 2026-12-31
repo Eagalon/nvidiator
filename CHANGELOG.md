@@ -14,6 +14,34 @@ Write the entry in the commit that sets the version, before the tag.
 
 
 
+## [0.2.2-dev.1+build.4] - 2026-12-31, 0.2.2 dev.1 build 4
+
+### Added
+
+- **The app tells you when the platform takes the reader away.** Twice in one week the reader went
+  silent with the app still running: Android cleared its accessibility service and nothing said so,
+  which leaves a person with no speech, nothing to read, and no way to know why. A small watch now
+  notices, and says one sentence through an engine of its own, posts a notification whose button
+  opens the accessibility settings, and - because the state it reports is the state where speech is
+  most likely to be broken - waits two seconds for that sentence and then makes a pattern felt
+  instead, long, short, long, twice over, so it can be told apart from a message arriving. A person
+  who turned the reader off themselves, standing in the accessibility screen, is not told to go
+  there: the watch stays quiet for that case and logs it. The notice can be turned off on the
+  Settings screen by anyone who finds it more noise than help.
+
+### Fixed
+
+- **Updates install again.** An update downloaded, was checked and was handed to Android's
+  installer, and the installer answered "There was a problem parsing the package" about a file that
+  was exactly the published APK. The app was writing the file through one of its storage areas and
+  serving it to the installer from another - the app keeps a second area so the reader works before
+  the first unlock - so the installer was told the file did not exist. Both sides now ask for the
+  same folder, the file no longer lives in the cache where the system may clear it, and the
+  installer is given the name and the size it asks for as well as the file itself.
+- **An announcement says the day the release was actually published.** The release notes carried a
+  date worked out from when they were written rather than from when the build went out.
+- **The getting-started page gives this build's download sizes.** The old figures were build 2's.
+
 ## [0.2.2-dev.1+build.3] - 2026-12-28, 0.2.2 dev.1 build 3
 
 ### Added

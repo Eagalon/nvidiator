@@ -375,5 +375,44 @@ check("the provider answers the name and size an installer asks for",
 check("and says when it is asked for a file and when it cannot find one",
 	"APK-OPEN: " in provider, True)
 
+# --- the one guard a device check may lift, and only in a debug build -----------------------------
+#
+# The update screen refuses to install from a test run, because installing would replace the build
+# under test. That guard hid a broken handoff for two releases, so a check needs a way past it - and a
+# guard that can be lifted by an intent extra is exactly the thing that must not exist in a release.
+# So the extra lives in a debug-only class, the release half of the same class is a constant false,
+# and the call site is behind BuildConfig.DEBUG so the compiler removes it.
+
+ROOT = os.path.join(HERE, "..")
+MARK = "handofftest"
+
+
+def read_src(*parts):
+	with open(os.path.join(ROOT, *parts), encoding="utf-8") as handle:
+		return handle.read()
+
+
+debug_bypass = read_src("src", "debug", "java", "com", "irondonkey", "nvidiator", "TestBypass.java")
+release_bypass = read_src("src", "release", "java", "com", "irondonkey", "nvidiator", "TestBypass.java")
+activity = read_src("src", "main", "java", "com", "irondonkey", "nvidiator", "UpdateActivity.java")
+
+check("the debug half reads the extra a check sends", MARK in debug_bypass, True)
+check("the release half reads no extra at all",
+	"getBooleanExtra" not in release_bypass and MARK not in release_bypass, True)
+check("the release half answers false, so the branch cannot be taken",
+	"return false;" in release_bypass, True)
+check("the call site asks BuildConfig.DEBUG first, so a release build compiles it out",
+	"BuildConfig.DEBUG && TestBypass.installAnyway(" in activity, True)
+check("the update screen itself names no such extra",
+	MARK not in activity and 'getBooleanExtra("install"' not in activity, True)
+main_sources = []
+for base, _dirs, files in os.walk(os.path.join(ROOT, "src", "main")):
+	for name in files:
+		if name.endswith(".java"):
+			with open(os.path.join(base, name), encoding="utf-8", errors="replace") as handle:
+				main_sources.append((name, handle.read()))
+check("no main source carries the marker, so it cannot reach a release build",
+	[name for name, text in main_sources if MARK in text], [])
+
 print("%d failed" % fails)
 sys.exit(1 if fails else 0)

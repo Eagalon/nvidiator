@@ -37,9 +37,10 @@ public class UpdateActivity extends Activity {
     private String patches = Updater.patchesBase();
     /** Debug only: check and download without a tap, so an emulator run can prove the path. */
     private boolean auto = false;
-    /** Debug only: let that run go on to hand the file to the installer. Without it a test run
-     *  stops before installing, because installing would replace the build under test - and that
-     *  guard is exactly why a broken handoff stayed invisible for two releases. */
+    /** Whether this run may go on to the installer. Always false in a release build: the answer
+     *  comes from TestBypass, whose release half is a constant. A test run stops before installing
+     *  because installing would replace the build under test - and that guard is exactly why a
+     *  broken handoff stayed invisible for two releases. */
     private boolean installAnyway = false;
 
     @Override
@@ -64,7 +65,9 @@ public class UpdateActivity extends Activity {
             String p = getIntent().getStringExtra("patches");
             if (p != null && !p.isEmpty()) patches = p;
             auto = getIntent().getBooleanExtra("autoupdate", false);
-            installAnyway = getIntent().getBooleanExtra("install", false);
+            // BuildConfig.DEBUG first, on purpose: in a release build it is a constant false, so
+            // the compiler removes the rest of this expression and the call is not in the APK.
+            installAnyway = BuildConfig.DEBUG && TestBypass.installAnyway(getIntent());
             if (feed.startsWith("http://")) PyNet.call("nvidiator.updateClient", "allowInsecure");
         }
         check(false);

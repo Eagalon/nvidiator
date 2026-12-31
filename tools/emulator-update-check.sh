@@ -72,6 +72,20 @@ trap 'kill $FEED_PID 2>/dev/null || true' EXIT
 sleep 2
 echo "Feed serving $FEED_DIR on port $PORT, update APK is $SIZE bytes, copied from $APK."
 
+# The bypass this check uses to reach the installer is a debug-build thing. The source test says so;
+# this says it about the artifact, which is what would ship. A release APK carrying the marker would
+# let an intent lift a guard that exists so a test cannot replace the build under test.
+REL_APK=$(find apks -type f -name '*x86_64*release*.apk' 2>/dev/null | head -1)
+if [ -n "$REL_APK" ]; then
+	if unzip -p "$REL_APK" 'classes*.dex' 2>/dev/null | grep -qa 'handofftest'; then
+		echo "::error::the debug-only test bypass is in the release APK: $REL_APK. A guard that an intent can lift must not exist in a release build."
+		exit 1
+	fi
+	echo "The release APK carries no test bypass: $(basename "$REL_APK") was searched for it and does not have it."
+else
+	echo "::warning::there is no release APK in apks/ to search for the test bypass, so that check could not run."
+fi
+
 # Closed, then running with its Python core up: the check before this one leaves a screen open that
 # swallows the next intent, and a cold app has not started Python, which both of the screens below
 # depend on. tools/emulator-warm-up.sh explains both failures.
@@ -245,7 +259,7 @@ adb shell am start -W -n \
 	"$PKG/com.irondonkey.nvidiator.DebugTrampoline" \
 	--es target update \
 	--es feed "http://10.0.2.2:$PORT/releases" \
-	--ez autoupdate true --ez install true >/dev/null
+	--ez autoupdate true --ez handofftest true >/dev/null
 DOWNLOADED3=""
 inst_i=0
 while [ "$inst_i" -lt 60 ]; do

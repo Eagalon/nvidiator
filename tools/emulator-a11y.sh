@@ -87,7 +87,32 @@ a11y_dump() {
 		adb logcat -d -s NvidiatorA11y | sed 's/^.*NvidiatorA11y: //' | tr -d '\r' > "$a11y_file"
 	fi
 	if grep -q 'accessibility service is not connected' "$a11y_file"; then
-		echo "::error::the app's accessibility service is not connected, so there is no tree to read - twice, three seconds apart. That is the app's own answer, not a slow screen."
+		# The platform drops this service on this image every few runs - the setting is cleared with
+		# the app's process alive, and nothing in the app has asked for it. A re-dump cannot bring it
+		# back, because the platform is no longer holding it, so the harness puts back the condition
+		# it set up in the first place and reads again. Said out loud, because a check that silently
+		# repairs its own precondition is a check whose passes cannot be read.
+		echo "::warning::the reader was gone (the platform dropped the service, which this image does every few runs). Putting it back the way this check set it up, and reading again."
+		a11y_pkg=$(adb shell pm list packages 2>/dev/null | tr -d '\r' | sed -n 's/^package:\(com\.irondonkey\.[a-z.]*\)$/\1/p' | head -1)
+		if [ -n "$a11y_pkg" ]; then
+			adb shell settings put secure enabled_accessibility_services \
+				"$a11y_pkg/com.irondonkey.nvidiator.NvidiatorService" >/dev/null 2>&1 || true
+			adb shell settings put secure accessibility_enabled 1 >/dev/null 2>&1 || true
+			sleep 4
+			adb shell am broadcast -a com.irondonkey.nvidiator.DUMP -p "$PKG" >/dev/null 2>&1
+			a11y_i=0
+			while [ "$a11y_i" -lt 10 ]; do
+				if adb logcat -d -s NvidiatorA11y | grep -q '^.*A11Y'; then
+					break
+				fi
+				a11y_i=$((a11y_i + 1))
+				sleep 1
+			done
+			adb logcat -d -s NvidiatorA11y | sed 's/^.*NvidiatorA11y: //' | tr -d '\r' > "$a11y_file"
+		fi
+	fi
+	if grep -q 'accessibility service is not connected' "$a11y_file"; then
+		echo "::error::the app's accessibility service is not connected, so there is no tree to read - twice, three seconds apart, and again after the harness put the service back. That is the app's own answer, not a slow screen."
 		echo "  the app's process: $(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')"
 		echo "  the service the platform is asked for: $(adb shell settings get secure enabled_accessibility_services 2>/dev/null | tr -d '\r')"
 		echo "  what the platform says about the service itself:"

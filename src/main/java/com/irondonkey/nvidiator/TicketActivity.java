@@ -255,7 +255,7 @@ public class TicketActivity extends Activity {
         return o;
     }
 
-    private static JSONObject parse(String answer) {
+    private JSONObject parse(String answer) {
         try {
             return new JSONObject(answer == null || answer.isEmpty() ? "{}" : answer);
         } catch (Exception e) {

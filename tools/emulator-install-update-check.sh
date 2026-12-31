@@ -94,9 +94,25 @@ if a11y_window | grep -q WelcomeActivity; then
 	inst_tap "OK" || true
 	sleep 2
 fi
-inst_dump
-if ! inst_tap "Check for updates"; then
-	echo "::error::the main screen had no 'Check for updates' control. What it held:"
+# The main screen is a page of headings and buttons, and on a slow start the welcome screen is still
+# going: the control is waited for and the page is scrolled between attempts, the way a person finds
+# it, rather than read once and declared missing.
+found=""
+i=0
+while [ "$i" -lt 8 ]; do
+	if a11y_window | grep -q 'MainActivity'; then
+		inst_dump
+		if inst_tap "Check for updates"; then
+			found=1
+			break
+		fi
+	fi
+	adb shell input swipe 160 520 160 120 250 >/dev/null 2>&1 || true
+	sleep 2
+	i=$((i + 1))
+done
+if [ -z "$found" ]; then
+	echo "::error::the main screen had no 'Check for updates' control after eight tries. What was in front: $(a11y_window | tr '\n' ' ')"
 	inst_screen_text || true
 	exit 1
 fi

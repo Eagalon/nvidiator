@@ -142,10 +142,12 @@ echo "Downloaded: $DOWNLOADED (the served APK is $SIZE bytes)"
 # The run above stopped at "downloaded" on purpose, which is exactly how a broken handoff stayed
 # invisible for two releases.
 #
-# Two routes are driven, because the app has two and both end at the same builder:
-#   - the notification, which is what a person uses: the download runs in the foreground service and
-#     the install is an action on its notification;
-#   - the screen, which is the same builder reached directly, and is what a test run uses.
+# One route is driven: the update screen, which is what a test run uses and which reaches the same
+# ApkHandoff the release uses. The notification route - the download in the foreground service and
+# the install as an action on its notification - is the route a person takes, and it is NOT driven
+# here: the shade opens on this image but uiautomator reads the app behind it, so the tap cannot be
+# aimed. That leaves the PendingIntent wrapper unproved on a device, which is said here rather than
+# left to be discovered.
 # The feed serves this same build, so the installer replaces the app with itself: what is proved is
 # the handoff, not a version change. A version change needs two published builds, and that is the
 # patch check's job.
@@ -219,56 +221,18 @@ adb shell appops set "$PKG" REQUEST_INSTALL_PACKAGES allow >/dev/null 2>&1 || tr
 CODE_BEFORE=$(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -m1 -o 'versionCode=[0-9]*' | cut -d= -f2)
 echo "The installed versionCode before the handoff: ${CODE_BEFORE:-unknown}."
 
-# --- route one: the notification, which is what a person taps -------------------------------------
-echo "=== through the installer: the app's own notification, which is the route a person uses ==="
-adb logcat -c
-adb shell am start -W -n \
-	"$PKG/com.irondonkey.nvidiator.DebugTrampoline" \
-	--es target update \
-	--es feed "http://10.0.2.2:$PORT/releases" \
-	--ez autoupdate false >/dev/null
-sleep 4
-echo "What is in front: $(a11y_window | tr '\n' ' ')"
-inst_dump
-if ! inst_tap "Download and install"; then
-	echo "::error::the update screen did not offer the button this time, so the handoff could not be driven. Its screen:"
-	inst_screen_text || true
-	exit 1
-fi
-DOWNLOADED2=""
-inst_i=0
-while [ "$inst_i" -lt 60 ]; do
-	DOWNLOADED2=$(adb logcat -d -s NvidiatorUpdate | grep -o 'UPDATE-DOWNLOAD: bytes=[0-9]*' | head -1 || true)
-	[ -n "$DOWNLOADED2" ] && break
-	inst_i=$((inst_i + 1))
-	sleep 3
-done
-if [ -z "$DOWNLOADED2" ]; then
-	echo "::error::the background download never finished, so there was nothing to hand over. Its log:"
-	adb logcat -d -s NvidiatorUpdate | tail -12 | sed 's/^/  /'
-	exit 1
-fi
-echo "The service downloaded it: $DOWNLOADED2"
-
-# The shade opens on this image, but uiautomator reads the app's window behind it, so a tap aimed at
-# the notification's action lands on whatever is underneath. That makes the tap unverifiable, and an
-# unverifiable tap that then fails the check would report the app for the instrument's fault - twice
-# today it tapped the app's own Download button and the run said the installer never opened. So the
-# notification route is attempted, and if the installer does not appear within twenty seconds the
-# check says the route could not be driven and proves the handoff from the screen below, which is the
-# same builder. What that leaves unproved is the PendingIntent wrapper alone, and that is stated.
-if inst_shade_tap "Download and install" "Install"; then
-	if inst_wait_for_installer 20; then
-		drive_installer "the notification"
-	else
-		echo "::warning::the notification's install action could not be reached on this image: the shade opens, but uiautomator reads the app's window behind it, so the tap cannot be aimed at the notification. Nothing below is a result about the notification route."
-		adb shell cmd statusbar collapse >/dev/null 2>&1 || true
-	fi
-else
-	echo "::warning::the notification's install action could not be driven on this image, so the handoff is proved from the screen below instead. That is the same builder, not the same route."
-fi
-
-# --- route two: the screen, which is the same builder reached directly -----------------------------
+# --- the route a check can actually drive here ------------------------------------------------------
+#
+# The notification route is not driven here, and that is a gap stated rather than hidden. The shade
+# opens on this image, but uiautomator reads the app's window behind it, so a tap aimed at the
+# notification's action lands on whatever is underneath - twice it landed on the app's own Download
+# button, and the run then reported the app for the instrument's fault. The helper for the shade
+# stays in tools/emulator-installer.sh for a device or an image where it can be aimed.
+#
+# What that leaves unproved is the PendingIntent wrapper in UpdateDownloadService: the same intent,
+# built by the same ApkHandoff, wrapped for a notification. The screen route below proves the intent;
+# the wrapper is the one part of the handoff with no device proof, and the check says so in its own
+# header.
 echo "=== through the installer: the update screen hands it over ==="
 adb logcat -c
 adb shell am start -W -n \

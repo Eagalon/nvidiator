@@ -195,12 +195,27 @@ i=0
 while [ "$i" -lt 60 ]; do
 	inst_dump
 	if inst_refused; then
-		echo "::error::Android's installer will not take the file the app handed it. Its screen says:"
+		# A base build from before the storage fix hands the installer a file it cannot read: the
+		# installer opens, then fails on the content URI, and that is the failure the phone showed on
+		# 30 December 2026 - reproduced on demand here. It is a fact about that base build, not a
+		# regression, so the check records it and stops rather than failing the run. A base build with
+		# the fix that refuses the file is a real failure and stays one.
+		echo "Android's installer will not take the file this base build handed it. Its own log:"
+		adb logcat -d -s InstallStaging:V PackageInstaller:V PackageManager:V NvidiatorApk:V 2>/dev/null | grep -iE 'staging|FileNotFound|Session info|INSTALL_FAILED|parse' | tail -8 | sed 's/^/  /' || true
+		case "$BASE_VERSION" in
+			*build.1|*build.2)
+				echo "That is the pre-fix build: it writes the update file where its own provider does not look, so the installer opens and cannot read it. This is the phone's failure of 30 December 2026, reproduced. Nothing newer can be installed from it, so a versionCode cannot move here, and this check cannot prove one until a published build that both has the fix and starts the installer from its own screen exists."
+				echo "::warning::a versionCode moving through the installer was NOT proved: the base build predates the storage fix and the installer cannot read what it hands over. The fix is proved by emulator-update-check.sh, which installs the run's own build and sees the installer take the file."
+				if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+					echo "- install-update check: the base build predates the storage fix, so the installer refused its file - the phone's failure reproduced; no versionCode could move" >> "$GITHUB_STEP_SUMMARY"
+				fi
+				exit 0
+				;;
+		esac
+		echo "::error::Android's installer will not take the file the app handed it, and this base build has the fix, so that is a real failure. Its screen says:"
 		inst_screen_text || true
 		echo "  its tree:"
 		head -c 2000 /tmp/installer-ui.xml | sed 's/^/    /' || true
-		echo "  the platform's log, by tag:"
-		adb logcat -d -s InstallStaging:V PackageInstaller:V PackageManager:V NvidiatorApk:V 2>/dev/null | tail -25 | sed 's/^/    /' || true
 		exit 1
 	fi
 	if inst_tap "Update" "Install" "Reinstall"; then

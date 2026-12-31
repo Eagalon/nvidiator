@@ -46,11 +46,16 @@ public class ApkProvider extends ContentProvider {
         //
         // An update is only ever installed with the phone unlocked, so the ordinary area is where it
         // belongs - and both sides ask for it the same way, so they cannot disagree again.
-        Context base = c;
+        // The application's own files area, asked for the same way by whoever writes and whoever
+        // reads: the app moves that area to the device-protected storage in
+        // NvidiatorApp.attachBaseContext, and a component can be handed a context from either area,
+        // so the folder is derived from the application rather than from whichever context arrives.
+        Context app = null;
         try {
-            base = c.createCredentialProtectedStorageContext();
+            app = c.getApplicationContext();
         } catch (Throwable ignored) {
         }
+        Context base = app != null ? app : c;
         File d = new File(base.getFilesDir(), "apk");
         //noinspection ResultOfMethodCallIgnored
         d.mkdirs();

@@ -112,7 +112,8 @@ public class AddonStoreActivity extends Activity {
             String err = Addons.remove(name, deleteSettings);
             changed = true;
             runOnUiThread(() -> {
-                String msg = err.isEmpty() ? summary + " was removed." : "Could not remove " + summary + ". " + err;
+                String msg = err.isEmpty() ? getString(R.string.addon_removed_fmt, summary)
+                        : getString(R.string.addon_remove_failed_fmt, summary, err);
                 Ui.speak(msg);
                 android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show();
                 fillAsync();
@@ -214,7 +215,8 @@ public class AddonStoreActivity extends Activity {
                     String stem = o.optString("file").replace(".nvda-addon", "").toLowerCase();
                     boolean installed = have.contains(stem) || have.contains(o.optString("name").toLowerCase());
                     items.add(o);
-                    labels.add(o.optString("summary") + ", version " + o.optString("version") + (installed ? ", already installed" : ""));
+                    labels.add(getString(installed ? R.string.addonstore_library_row_installed_fmt
+                            : R.string.addonstore_library_row_fmt, o.optString("summary"), o.optString("version")));
                 }
                 runOnUiThread(() -> {
                     final boolean[] checked = new boolean[items.size()];
@@ -226,7 +228,7 @@ public class AddonStoreActivity extends Activity {
                             .show();
                 });
             } catch (Throwable e) {
-                runOnUiThread(() -> error("The add-on library could not be opened."));
+                runOnUiThread(() -> error(getString(R.string.addonstore_library_failed)));
             }
         }).start();
     }
@@ -257,7 +259,7 @@ public class AddonStoreActivity extends Activity {
             changed = fok > 0;
             runOnUiThread(() -> {
                 fillAsync();
-                if (fbad > 0) error(fbad + " add-on(s) could not be installed. " + fok + " installed.");
+                if (fbad > 0) error(getString(R.string.addonstore_install_some_failed_fmt, fbad, fok));
                 else if (fok > 0) askRestart();
             });
         }).start();
@@ -305,7 +307,7 @@ public class AddonStoreActivity extends Activity {
                         Ui.speak(getString(R.string.addonstore_no_help_fmt, summary));
                         android.widget.Toast.makeText(this, getString(R.string.addonstore_no_help_fmt, summary), android.widget.Toast.LENGTH_SHORT).show();
                     } else {
-                        MarkdownHelpActivity.open(this, summary + " Help", content, isHtml);
+                        MarkdownHelpActivity.open(this, getString(R.string.addon_help_title_fmt, summary), content, isHtml);
                     }
                 });
             } catch (Throwable t) {

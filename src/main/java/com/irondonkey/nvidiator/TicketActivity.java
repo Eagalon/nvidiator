@@ -259,7 +259,7 @@ public class TicketActivity extends Activity {
         try {
             return new JSONObject(answer == null || answer.isEmpty() ? "{}" : answer);
         } catch (Exception e) {
-            return error("The tracker's answer could not be read. Try again in a minute.");
+            return error(getString(R.string.ticket_answer_unreadable));
         }
     }
 }

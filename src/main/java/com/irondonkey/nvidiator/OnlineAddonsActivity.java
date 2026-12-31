@@ -411,7 +411,7 @@ public class OnlineAddonsActivity extends Activity {
         final String id = o.optString("id");
         final String name = o.optString("name", id);
         final String channel = o.optString("channel", "stable");
-        Ui.heading(this, list, name + " " + o.optString("version"), 18);
+        Ui.heading(this, list, getString(R.string.online_item_heading_fmt, name, o.optString("version")), 18);
         String who = o.optString("publisher");
         if (!"stable".equals(channel)) who = (who.isEmpty() ? "" : who + ". ") + getString(R.string.online_channel, channel);
         if (!who.isEmpty()) Ui.text(this, list, who);

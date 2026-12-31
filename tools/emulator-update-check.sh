@@ -75,7 +75,11 @@ echo "Feed serving $FEED_DIR on port $PORT, update APK is $SIZE bytes, copied fr
 # The bypass this check uses to reach the installer is a debug-build thing. The source test says so;
 # this says it about the artifact, which is what would ship. A release APK carrying the marker would
 # let an intent lift a guard that exists so a test cannot replace the build under test.
-REL_APK=$(find apks -type f -name '*x86_64*release*.apk' 2>/dev/null | head -1)
+# Not `*release*`: the debug artifacts are named "...-debug-DEBUG-SIGNED-not-a-release.apk", so a
+# pattern that only looks for the word "release" picks one of those and reports the bypass in a debug
+# build - which is where it belongs. The release file is the one that ends in "-release.apk" and has
+# no "debug" in its name.
+REL_APK=$(find apks -type f -name '*release.apk' ! -name '*debug*' 2>/dev/null | head -1)
 if [ -n "$REL_APK" ]; then
 	if unzip -p "$REL_APK" 'classes*.dex' 2>/dev/null | grep -qa 'handofftest'; then
 		echo "::error::the debug-only test bypass is in the release APK: $REL_APK. A guard that an intent can lift must not exist in a release build."

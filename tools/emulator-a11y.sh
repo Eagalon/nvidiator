@@ -98,9 +98,12 @@ a11y_dump() {
 		# line says which way it noticed: the spoken notice, the felt pattern, a quiet decision
 		# because the last screen was the system Settings, or nothing at all - and nothing at all is
 		# a finding about the guard, not about the emulator.
+		# tr first: logcat's lines end in CR LF, and a character class written to exclude a carriage
+		# return excludes the letters backslash and r instead, which cut the line at the first "r".
 		a11y_guard_line=$( { cat /tmp/a11y-prelog.txt 2>/dev/null; adb logcat -d 2>/dev/null; } \
-			| grep -o 'READER-GONE: [^\r]*' | head -1 || true)
+			| tr -d '\r' | grep -o 'READER-GONE: .*' | head -1 || true)
 		case "$a11y_guard_line" in
+			*"notifications are not permitted"*) a11y_guard_kind="the spoken sentence, with the notification refused" ;;
 			*"spoke the notice"*) a11y_guard_kind="the spoken notice" ;;
 			*"felt the pattern"*) a11y_guard_kind="the felt pattern" ;;
 			*"quiet"*) a11y_guard_kind="a quiet decision (the last screen was the system Settings)" ;;
@@ -115,7 +118,17 @@ a11y_dump() {
 			adb shell settings put secure enabled_accessibility_services \
 				"$a11y_pkg/com.irondonkey.nvidiator.NvidiatorService" >/dev/null 2>&1 || true
 			adb shell settings put secure accessibility_enabled 1 >/dev/null 2>&1 || true
-			sleep 4
+			# The setting is the platform's instruction; the service has to be bound again before
+			# there is a tree to read, and that takes a few seconds on a loaded emulator.
+			a11y_i=0
+			while [ "$a11y_i" -lt 20 ]; do
+				if adb shell dumpsys accessibility 2>/dev/null | grep -i 'bound services' | grep -qi nvidiator; then
+					break
+				fi
+				a11y_i=$((a11y_i + 1))
+				sleep 1
+			done
+			sleep 2
 			adb shell am broadcast -a com.irondonkey.nvidiator.DUMP -p "$PKG" >/dev/null 2>&1
 			a11y_i=0
 			while [ "$a11y_i" -lt 10 ]; do

@@ -93,6 +93,23 @@ a11y_dump() {
 		# it set up in the first place and reads again. Said out loud, because a check that silently
 		# repairs its own precondition is a check whose passes cannot be read.
 		echo "::warning::the reader was gone (the platform dropped the service, which this image does every few runs). Putting it back the way this check set it up, and reading again."
+		# Every restore leaves a record of what the app did about the reader leaving, because a
+		# harness that repairs its own precondition must not also erase the evidence. The guard's own
+		# line says which way it noticed: the spoken notice, the felt pattern, a quiet decision
+		# because the last screen was the system Settings, or nothing at all - and nothing at all is
+		# a finding about the guard, not about the emulator.
+		a11y_guard_line=$( { cat /tmp/a11y-prelog.txt 2>/dev/null; adb logcat -d 2>/dev/null; } \
+			| grep -o 'READER-GONE: [^\r]*' | head -1 || true)
+		case "$a11y_guard_line" in
+			*"spoke the notice"*) a11y_guard_kind="the spoken notice" ;;
+			*"felt the pattern"*) a11y_guard_kind="the felt pattern" ;;
+			*"quiet"*) a11y_guard_kind="a quiet decision (the last screen was the system Settings)" ;;
+			*) a11y_guard_kind="nothing" ;;
+		esac
+		echo "  the app's guard said: ${a11y_guard_line:-no READER-GONE line at all} ($a11y_guard_kind)"
+		{
+			echo "$a11y_pkg $(date -u +%H:%M:%S) $a11y_guard_kind"
+		} >> /tmp/a11y-restores.log 2>/dev/null || true
 		a11y_pkg=$(adb shell pm list packages 2>/dev/null | tr -d '\r' | sed -n 's/^package:\(com\.irondonkey\.[a-z.]*\)$/\1/p' | head -1)
 		if [ -n "$a11y_pkg" ]; then
 			adb shell settings put secure enabled_accessibility_services \

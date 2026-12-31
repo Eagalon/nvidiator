@@ -211,11 +211,36 @@ tools/emulator-patch-check.sh"
 	fi
 fi
 
+rm -f /tmp/a11y-restores.log
 for script in $checks; do
 	# One check failing does not hide the next one's result: every check runs, and the job fails
 	# at the end naming all of the ones that did not pass.
 	run_check "$script" || true
 done
+
+# The reader drop, counted rather than buried: how often a check had to put the reader back, and how
+# often the app's guard had said something about the reader leaving when it did. A restore with no
+# guard line is the interesting one - it means the app did not notice the reader go, which is the
+# case the guard exists for. A published build older than the guard has no line by definition, which
+# is why the counts are printed rather than asserted.
+if [ -f /tmp/a11y-restores.log ]; then
+	RESTORES=$(wc -l < /tmp/a11y-restores.log | tr -d ' ')
+	# grep exits 1 when it counts nothing, so the count is taken and defaulted rather than `|| echo`,
+	# which would print a second number.
+	WITH_GUARD=$(grep -vc ' nothing$' /tmp/a11y-restores.log 2>/dev/null); [ -n "$WITH_GUARD" ] || WITH_GUARD=0
+	WITHOUT=$(grep -c ' nothing$' /tmp/a11y-restores.log 2>/dev/null); [ -n "$WITHOUT" ] || WITHOUT=0
+	echo "Reader restores this run: $RESTORES. With a READER-GONE line from the app: $WITH_GUARD. Without one: $WITHOUT."
+	sed 's/^/  /' /tmp/a11y-restores.log
+	if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+		{
+			echo ""
+			echo "Reader restores: $RESTORES ($WITH_GUARD with the app's READER-GONE line, $WITHOUT without)"
+			sed 's/^/  - /' /tmp/a11y-restores.log
+		} >> "$GITHUB_STEP_SUMMARY"
+	fi
+else
+	echo "Reader restores this run: none. No check lost the reader."
+fi
 
 if [ -n "$failed" ]; then
 	echo "::error::emulator checks that did not pass:$failed"

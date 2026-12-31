@@ -38,9 +38,11 @@ Two of the pins are older than the newest release, and both for a reason the bui
 - `python-bidi` is 0.4.2. From 0.5.0 it is a compiled Rust extension with no pure-Python wheel, and
   Chaquopy's index carries no Android build of it, so a newer pin cannot resolve. 0.4.2 is the last
   pure-Python release and gives add-ons the same `bidi.algorithm.get_display()` call.
-- `num2words` is 0.5.6 and `SpeechRecognition` is 3.18.1. The newest of each needs `docopt` or
-  `standard-aifc`, neither of which Chaquopy's index has, so an unpinned build silently backtracked
-  to these two - the APK shipped versions nobody had chosen. The pins say which ones, and why.
+- `num2words` is 0.5.6 and `SpeechRecognition` is 3.11.0. Every newer release of each needs
+  `docopt`, `standard-aifc` or `audioop-lts`, and Chaquopy's index carries none of the three, so an
+  unpinned build silently backtracked to these. SpeechRecognition 3.11.0 is from 2023 and was in
+  the APK nobody had chosen it. The pins say which versions ship, and this says why they are the
+  ones that can.
 
 ## Two of them reach the network, and one carries audio
 

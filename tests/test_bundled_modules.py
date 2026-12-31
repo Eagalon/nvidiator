@@ -51,7 +51,7 @@ TRANSITIVE = {"certifi", "charset_normalizer", "idna", "urllib3"}
 # Pulled in by one of the bundled packages rather than offered to add-ons: installed so the
 # package that needs them works, and deliberately not in PIP_MODULES, because an add-on that
 # imports them is not supported by that.
-DEPENDENCIES = {"pluggy", "typing-extensions"}
+DEPENDENCIES = {"typing-extensions"}
 
 gradle = open(os.path.join(ROOT, "build.gradle"), encoding="utf-8").read()
 analysis = open(os.path.join(ROOT, "src", "main", "python", "nvidiator", "addonAnalysis.py"), encoding="utf-8").read()

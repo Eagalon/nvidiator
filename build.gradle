@@ -179,13 +179,15 @@ chaquopy {
             // first added. The pins are the record of what was tested; tools/test_bundled_modules.py
             // reads them and docs/bundled-python.md says what each one is for.
             //
-            // Two of these are not the newest release, and both for a reason this build found out
+            // Three of these are not the newest release, and each for a reason this build found
             // the hard way. python-bidi is 0.4.2 because that is the last release with a pure-Python
             // wheel: from 0.5.0 it is a compiled Rust extension, and Chaquopy's index has no
-            // Android build of it. num2words is 0.5.6 and SpeechRecognition 3.18.1 because the
-            // newest of each needs docopt or standard-aifc, which Chaquopy's index does not carry;
-            // unpinned, pip quietly backtracked to these two, so the APK shipped versions nobody
-            // had chosen. Now the choice is written down.
+            // Android build of it. num2words 0.5.6 and SpeechRecognition 3.11.0 are what pip
+            // resolved when these lines were unpinned, because every newer release of each wants
+            // docopt, standard-aifc or audioop-lts, and Chaquopy's index carries none of them.
+            // Unpinned, the APK shipped SpeechRecognition 3.11.0 - from 2023 - with nobody having
+            // chosen it. These pins say which versions are in the APK, and these comments say why
+            // they are the ones that can be.
             install "chardet==7.8.0"
             install "fonttools==4.69.1"
             install "num2words==0.5.6"
@@ -195,9 +197,7 @@ chaquopy {
             install "pysocks==1.7.1"
             install "monotonic==1.6"
             install "mistune==3.4.0"
-            install "SpeechRecognition==3.18.1"
-            // What SpeechRecognition pulls in that was not already bundled.
-            install "pluggy==1.7.0"
+            install "SpeechRecognition==3.11.0"
         }
     }
 }

@@ -240,6 +240,10 @@ echo "=== through the installer: the update screen hands it over ==="
 # for. A cold start is what a person's next visit is.
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 sleep 2
+# A cold app has not started its Python core, and the update client is Python: without this the
+# check waits for an offer the app cannot make yet. tools/emulator-warm-up.sh is the same warm-up
+# the check before this one used, and it explains both failures it exists for.
+sh tools/emulator-warm-up.sh
 adb logcat -c
 adb shell am start -W -n \
 	"$PKG/com.irondonkey.nvidiator.DebugTrampoline" \
@@ -259,7 +263,9 @@ while [ "$inst_i" -lt 60 ]; do
 done
 if [ -z "$DOWNLOADED3" ]; then
 	echo "::error::the screen's own download never finished. Its log:"
-	adb logcat -d -s NvidiatorUpdate | tail -12 | sed 's/^/  /'
+	adb logcat -d -s NvidiatorUpdate | tail -12 | sed 's/^/  /' || true
+	echo "  and what the app said around it, whatever the tag:"
+	adb logcat -d 2>/dev/null | grep -iE 'nvidiator|python|core' | tail -15 | sed 's/^/    /' || true
 	exit 1
 fi
 echo "The screen downloaded it: $DOWNLOADED3"

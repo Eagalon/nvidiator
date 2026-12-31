@@ -762,4 +762,21 @@
     <string name="dict_add_failed">Could not add the word.</string>
     <string name="dict_row_fmt">%1$s is said as %2$s</string>
     <string name="online_android_note">Note: Even if an add-on is listed as Works on Android, some features may still behave differently or not work on every phone.</string>
+    <string name="addon_removed_fmt">%1$s was removed.</string>
+    <string name="addon_remove_failed_fmt">Could not remove %1$s. %2$s</string>
+    <string name="addonstore_library_row_fmt">%1$s, version %2$s</string>
+    <string name="addonstore_library_row_installed_fmt">%1$s, version %2$s, already installed</string>
+    <string name="addonstore_library_failed">The add-on library could not be opened.</string>
+    <string name="addonstore_install_some_failed_fmt">%1$d add-on(s) could not be installed. %2$d installed.</string>
+    <string name="addon_help_title_fmt">%1$s Help</string>
+    <string name="online_item_heading_fmt">%1$s %2$s</string>
+    <string name="addons_item_heading_fmt">%1$s %2$s</string>
+    <string name="report_debug_subject">Emulator install check</string>
+    <string name="report_debug_body">This report was filed by an installed debug build to prove the path works.</string>
+    <string name="report_upload_mismatch">the text changed on the way out</string>
+    <string name="ticket_answer_unreadable">The tracker\'s answer could not be read. Try again in a minute.</string>
+    <string name="wx_results_fmt">%1$d results. %2$s</string>
+    <string name="wx_select_date">Select date</string>
+    <string name="wx_date_fmt">%1$s: %2$s</string>
+    <string name="wx_items_fmt">%1$d items</string>
 </resources>

@@ -34,14 +34,15 @@ Android picks the closest match for the device language and falls back to `value
 per string, so a partial translation is safe: untranslated names stay English and nothing breaks.
 
 Arabic is the worked example in this repository: `src/main/res/values-ar/strings.xml` carries 615 of
-the app's 653 strings. That is the shape a translation takes here, and partial coverage is normal.
+the app's 655 strings. That is the shape a translation takes here, and partial coverage is normal.
 
 `docs/translation/strings-en.tsv` is the list to translate: one row per string, name then English.
-It is generated from `strings.xml` and a test keeps the two in step, so it never goes stale.
+`tools/make_translator_list.py` writes it from `strings.xml`, and a test regenerates the same rows
+and compares them with the file, so it cannot go stale in either the names or the words.
 
 ## What is needed now
 
-**Hindi (hi).** NVDA's own wording already arrives in Hindi. The app's own 653 strings do not.
+**Hindi (hi).** NVDA's own wording already arrives in Hindi. The app's own 655 strings do not.
 They need a translator working from `strings-en.tsv`; the result is `values-hi/strings.xml`.
 
 **Bengali (bn).** NVDA ships Bengali character and symbol dictionaries but no message catalogue, so
@@ -55,7 +56,9 @@ aloud, at speed, in the user's ear, and a wrong word is worse than an English on
 - Keep `%1$s`, `%2$s` and friends exactly as they are, in the same order unless the sentence needs
   them reordered. Android numbers them by position in the arguments, not in the sentence, so
   reordering the text is fine; dropping one is not.
-- Keep apostrophes escaped as `\'` inside the XML, and keep `&` as `&amp;`.
+- A row can contain `\n`. That is a line break the app shows or says, so keep it and put it back
+  where the sentence breaks; the same goes for a row that starts or ends with one.
+- The list writes apostrophes plainly. In the XML they must be escaped as `\'`, and `&` as `&amp;`.
 - Do not translate `Nvidiator`, `NVDA`, `NV Access`, file paths, key names, or the text inside
   `service_summary` and `service_description` that names NVDA itself.
 - Screen reader users hear punctuation and capitalization only when the reader is set to say it,

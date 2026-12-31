@@ -77,7 +77,7 @@ public class AddonScriptsActivity extends Activity {
             if (o == null) continue;
             final String name = o.optString("name");
             final String summary = o.optString("summary", name);
-            Ui.heading(this, list, summary + " " + o.optString("version"), 18);
+            Ui.heading(this, list, getString(R.string.addons_item_heading_fmt, summary, o.optString("version")), 18);
             Ui.text(this, list, statusLine(o));
             String status = o.optString("status");
             if (!o.optBoolean("running") && ("disabled".equals(status) || "failed".equals(status))) {

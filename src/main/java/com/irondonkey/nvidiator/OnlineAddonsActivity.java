@@ -63,7 +63,7 @@ public class OnlineAddonsActivity extends Activity {
         super.onCreate(b);
         LinearLayout col = Ui.page(this, getString(R.string.online_title));
         Ui.text(this, col, getString(R.string.online_intro));
-        Ui.text(this, col, "Note: Even if an add-on is listed as Works on Android, some features may still behave differently or not work on every phone.");
+        Ui.text(this, col, getString(R.string.online_android_note));
 
         status = Ui.text(this, col, getString(R.string.online_loading));
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
@@ -235,20 +235,21 @@ public class OnlineAddonsActivity extends Activity {
 
     /** The update prompt: Update now, Later, or Don't show again (this version, or always). */
     private void askUpdate(String id, String channel, String label, String name, String version) {
-        final String[] items = {"Update now", "Later", "Don't show again for this version", "Never show updates for " + name};
+        final String[] items = {getString(R.string.update_now), getString(R.string.update_later),
+                getString(R.string.update_never_version), getString(R.string.update_never_always_fmt, name)};
         new android.app.AlertDialog.Builder(this)
-                .setTitle("Update " + name)
+                .setTitle(getString(R.string.update_title_fmt, name))
                 .setMessage(label)
                 .setItems(items, (d, which) -> {
                     if (which == 0) { runUpdate(id, channel, label); return; }
-                    if (which == 1) { say("Okay, later."); return; }
+                    if (which == 1) { say(getString(R.string.update_later_said)); return; }
                     final boolean forever = which == 3;
                     new Thread(() -> {
                         try {
                             NvdaPy.ensure(this);
                             NvdaPy.ignoreAddonUpdate(new File(getCacheDir(), "addonStore").getAbsolutePath(), name, version, forever);
                         } catch (Throwable ignored) { }
-                        runOnUiThread(() -> { say(forever ? "You will not be asked about " + name + " again." : "You will not be asked about this version of " + name + " again."); checkUpdates(); });
+                        runOnUiThread(() -> { say(forever ? getString(R.string.update_never_said_fmt, name) : getString(R.string.update_never_version_said_fmt, name)); checkUpdates(); });
                     }).start();
                 })
                 .show();
@@ -257,7 +258,7 @@ public class OnlineAddonsActivity extends Activity {
     private void runUpdate(String id, String channel, String label) {
         if (busy) return;
         busy = true;
-        say("Downloading " + label + ". Please wait.");
+        say(getString(R.string.downloading_fmt, label));
         new Thread(() -> {
             String json = "";
             try {

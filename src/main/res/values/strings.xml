@@ -768,4 +768,26 @@
     <string name="report_preview_use">Use these</string>
     <string name="report_preview_kept">Kept your edits. Nothing has been sent yet.</string>
     <string name="report_preview_unchanged">Nothing changed. Nothing has been sent yet.</string>
+    <string name="update_now">Update now</string>
+    <string name="update_later">Later</string>
+    <string name="update_never_version">Don\'t show again for this version</string>
+    <string name="update_never_always_fmt">Never show updates for %1$s</string>
+    <string name="update_title_fmt">Update %1$s</string>
+    <string name="update_later_said">Okay, later.</string>
+    <string name="update_never_said_fmt">You will not be asked about %1$s again.</string>
+    <string name="update_never_version_said_fmt">You will not be asked about this version of %1$s again.</string>
+    <string name="downloading_fmt">Downloading %1$s. Please wait.</string>
+    <string name="dict_word_hint">Word to replace</string>
+    <string name="dict_replacement_hint">Say this instead</string>
+    <string name="dict_whole_words">Only whole words</string>
+    <string name="dialog_add">Add</string>
+    <string name="dialog_cancel">Cancel</string>
+    <string name="dialog_close">Close</string>
+    <string name="settings_voice">Voice</string>
+    <string name="settings_dict_add">Speech dictionary: add a word</string>
+    <string name="settings_dict_remove">Speech dictionary: see and remove words</string>
+    <string name="dict_added">Added.</string>
+    <string name="dict_add_failed">Could not add the word.</string>
+    <string name="dict_row_fmt">%1$s is said as %2$s</string>
+    <string name="online_android_note">Note: Even if an add-on is listed as Works on Android, some features may still behave differently or not work on every phone.</string>
 </resources>

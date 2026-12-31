@@ -116,5 +116,82 @@ for name in sorted(os.listdir(JAVA)):
 				break
 check("no screen writes a widget's state into its description", offenders, [])
 
+
+# --- the words that were still written into the Java ---------------------------------------------
+# The checks above are per string: each was found by hand, one screen at a time. This is the same
+# rule as a scan, so the next one is caught instead of found. It reads every call that puts text in
+# front of a person - a spoken line, a dialog button, a hint, a label - and wants a string resource
+# or a catalogue key there, never English written into the Java.
+online = read("OnlineAddonsActivity.java")
+check("the update prompt's choices are strings",
+      'name="update_now"' in strings and 'name="update_later"' in strings
+      and 'name="update_never_version"' in strings and 'name="update_never_always_fmt"' in strings, True)
+check("and the prompt uses them",
+      "R.string.update_now" in online and "R.string.update_never_always_fmt, name" in online, True)
+check("its title is a string too", "R.string.update_title_fmt, name" in online, True)
+check("the words it says back are strings",
+      "R.string.update_later_said" in online and "R.string.update_never_said_fmt, name" in online
+      and "R.string.update_never_version_said_fmt, name" in online, True)
+check("and so is the downloading sentence", "R.string.downloading_fmt, label" in online, True)
+check("none of the English is left in the update prompt",
+      '"Okay, later."' in online or '". Please wait."' in online or '"Update now"' in online, False)
+
+settings = read("SettingsActivity.java")
+check("the speech dictionary's labels are strings",
+      "R.string.dict_word_hint" in settings and "R.string.dict_replacement_hint" in settings
+      and "R.string.dict_whole_words" in settings, True)
+check("its buttons are too",
+      "R.string.dialog_add" in settings and "R.string.dialog_cancel" in settings
+      and "R.string.dialog_close" in settings, True)
+check("and what it says back after adding a word",
+      "R.string.dict_added" in settings and "R.string.dict_add_failed" in settings, True)
+check("a saved word is read from one format, not glued together",
+      "R.string.dict_row_fmt" in settings and '" is said as "' in settings, False)
+check("none of the dictionary's English is left in the code",
+      "Word to replace" in settings or "Say this instead" in settings or "Only whole words" in settings, False)
+check("the Voice chooser's label is a string",
+      "R.string.settings_voice" in settings and '"Voice"' in settings, False)
+
+WORDY = re.compile(r'\b(?:say|speak|toast|setTitle|setText|setHint|setMessage|setSummary'
+                   r'|setContentDescription|setPositiveButton|setNegativeButton|setNeutralButton'
+                   r'|Ui\.text|Ui\.button|Ui\.link)\s*\(\s*"([^"]{2,})"')
+ARRAY = re.compile(r'String\[\]\s+\w+\s*=\s*\{[^}]*\}')
+# Named, with the reason: a crash log's own text file, and two audio stream labels handed to the
+# platform, none of which a person reads or hears as the app's words.
+ALLOWED = {
+	("CrashLog.java", "(not available)\\n"),
+	("NvidiatorService.java", "Nvidiator / Accessibility"),
+	("NvidiatorService.java", "Voice Call"),
+}
+wordy = []
+for name in sorted(os.listdir(JAVA)):
+	if not name.endswith(".java"):
+		continue
+	for i, line in enumerate(read(name).splitlines(), 1):
+		for m in WORDY.finditer(line):
+			text = m.group(1)
+			if re.search(r"[A-Za-z]", text) and (name, text) not in ALLOWED:
+				wordy.append("%s:%d %s" % (name, i, text))
+		if ARRAY.search(line):
+			for text in re.findall(r'"([^"]{2,})"', line):
+				if re.search(r"[A-Za-z]", text) and " " in text and (name, text) not in ALLOWED:
+					wordy.append("%s:%d %s" % (name, i, text))
+check("no screen is handed English where a string belongs", wordy, [])
+
+# The list handed to a translator is only useful if it is the whole list and nothing else, so it is
+# checked against the strings file rather than trusted.
+tsv_path = os.path.join(ROOT, "docs", "translation", "strings-en.tsv")
+listed = []
+if os.path.exists(tsv_path):
+	with open(tsv_path, encoding="utf-8") as fh:
+		for line in fh:
+			if line.startswith("#") or not line.strip():
+				continue
+			listed.append(line.split("\t")[0])
+in_strings = re.findall(r'<string name="([^"]+)"', strings)
+check("the translator list exists", os.path.exists(tsv_path), True)
+check("it lists every string the app has", sorted(set(in_strings) - set(listed)), [])
+check("and nothing the app does not have", sorted(set(listed) - set(in_strings)), [])
+
 print("%d failed" % fails)
 sys.exit(1 if fails else 0)

@@ -159,6 +159,8 @@ public class UpdateActivity extends Activity {
             return;
         }
         installButton.setEnabled(false);
+        // One update file at a time, and the old one goes before the new one is written.
+        ApkProvider.clean(this, null);
         status.setText(getString(R.string.update_downloading));
         final String version = found.optString("version", "");
         if (!auto) {

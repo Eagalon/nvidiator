@@ -80,6 +80,8 @@ public class UpdateDownloadService extends Service {
             String path = null;
             String failure = "";
             try {
+                // One update file at a time, and the old one goes before the new one is written.
+                ApkProvider.clean(this, null);
                 // The patch first, exactly as the screen did: a few MB instead of the whole APK.
                 path = tryPatch(version);
                 if (path == null) {

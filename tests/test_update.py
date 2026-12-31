@@ -374,6 +374,14 @@ check("the provider answers the name and size an installer asks for",
 	"OpenableColumns.DISPLAY_NAME" in provider and "OpenableColumns.SIZE" in provider, True)
 check("and says when it is asked for a file and when it cannot find one",
 	"APK-OPEN: " in provider, True)
+# The update file must not live in the cache: on 31 December 2026 the app wrote it there, checked it,
+# handed the installer a URI for it, and the installer was told the file did not exist. A cache is
+# what the system trims when storage is tight.
+check("the update file is kept out of the cache", "getCacheDir" not in provider, True)
+check("it is kept in the app's own files", "getFilesDir" in provider, True)
+check("and old ones are removed before a new one is written",
+	"ApkProvider.clean(" in read_java("UpdateActivity.java") and
+	"ApkProvider.clean(" in read_java("UpdateDownloadService.java"), True)
 
 # --- the one guard a device check may lift, and only in a debug build -----------------------------
 #

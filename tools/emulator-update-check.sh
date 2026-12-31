@@ -174,6 +174,14 @@ drive_installer() {   # $1 = the route, for the record
 			head -c 2000 /tmp/installer-ui.xml | sed 's/^/    /' || true
 			echo "  the platform's log, by tag:"
 			adb logcat -d -s InstallStaging:V PackageInstaller:V PackageManager:V NvidiatorApk:V 2>/dev/null | tail -25 | sed 's/^/    /' || true
+			# Where the app keeps the file, and whether the disk is the reason it is gone: the update
+			# file used to live in the app's cache, which the system trims when storage is tight, and
+			# that is the difference between a bad APK and a deleted one.
+			echo "  the app's own directories and the free space:"
+			adb root >/dev/null 2>&1 || true
+			adb wait-for-device
+			adb shell "df -h /data 2>/dev/null | tail -1" | sed 's/^/    /' || true
+			adb shell "ls -l /data/user/0/$PKG/files/apk /data/user/0/$PKG/cache/apk 2>&1" | sed 's/^/    /' || true
 			exit 1
 		fi
 		if inst_tap "Update" "Install" "Reinstall"; then

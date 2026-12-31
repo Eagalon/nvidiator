@@ -22,12 +22,37 @@ public class ApkProvider extends ContentProvider {
     private static final String TAG = "NvidiatorApk";
     static final String AUTHORITY = BuildConfig.APPLICATION_ID + ".apk";
 
-    /** Where downloaded updates are kept: the app's cache, so Android may clear them. */
+    /**
+     * Where downloaded updates are kept. Not the cache.
+     *
+     * It was the cache until 31 December 2026, with a comment saying Android may clear it - and on a
+     * real phone Android did: the app wrote the file, checked its size and its signature, handed the
+     * installer a content URI for it, and the provider was then asked for a file that was no longer
+     * there. The installer reports that as "There was a problem parsing the package", which points
+     * at the APK when the fault is that the APK had been deleted underneath it. A cache is exactly
+     * what the system trims when storage is tight, and a phone updating is a phone whose storage may
+     * well be tight.
+     *
+     * Files here are the app's own: the system does not trim them, and this app removes the old ones
+     * when it starts a new download (see clean()).
+     */
     static File dir(Context c) {
-        File d = new File(c.getCacheDir(), "apk");
+        File d = new File(c.getFilesDir(), "apk");
         //noinspection ResultOfMethodCallIgnored
         d.mkdirs();
         return d;
+    }
+
+    /** Removes every update file in the folder except the one named, so a new download does not sit
+     *  beside an old one and two 85 MB files do not accumulate. */
+    static void clean(Context c, String keep) {
+        File[] files = dir(c).listFiles();
+        if (files == null) return;
+        for (File f : files) {
+            if (keep != null && keep.equals(f.getName())) continue;
+            //noinspection ResultOfMethodCallIgnored
+            f.delete();
+        }
     }
 
     static Uri uriFor(File f) {

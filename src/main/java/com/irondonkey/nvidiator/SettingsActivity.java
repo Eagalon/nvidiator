@@ -175,8 +175,8 @@ public class SettingsActivity extends Activity {
         check(col, getString(R.string.set_interrupt_typed), Prefs.INTERRUPT_TYPED, true);
         check(col, getString(R.string.set_lock_announce), Prefs.LOCK_ANNOUNCE, true);
         check(col, getString(R.string.set_power_announce), Prefs.POWER_ANNOUNCE, true);
-        Ui.button(this, col, "Speech dictionary: add a word", v -> dictAdd());
-        Ui.button(this, col, "Speech dictionary: see and remove words", v -> dictList());
+        Ui.button(this, col, getString(R.string.settings_dict_add), v -> dictAdd());
+        Ui.button(this, col, getString(R.string.settings_dict_remove), v -> dictList());
 
         // Keyboard
         col = section(t("panelKeyboard"));
@@ -571,11 +571,11 @@ public class SettingsActivity extends Activity {
 
 
     private void buildVoiceChooser(LinearLayout col) {
-        TextView l = Ui.text(this, col, "Voice");
+        TextView l = Ui.text(this, col, getString(R.string.settings_voice));
         l.setTextColor(Ui.FG);
         l.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         voiceSpinner = new Spinner(this);
-        voiceSpinner.setContentDescription("Voice");
+        voiceSpinner.setContentDescription(getString(R.string.settings_voice));
         col.addView(voiceSpinner);
         populateVoiceSpinner();
     }
@@ -749,27 +749,27 @@ public class SettingsActivity extends Activity {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         final android.widget.EditText from = new android.widget.EditText(this);
-        from.setHint("Word to replace");
-        from.setContentDescription("Word to replace");
+        from.setHint(R.string.dict_word_hint);
+        from.setContentDescription(getString(R.string.dict_word_hint));
         final android.widget.EditText to = new android.widget.EditText(this);
-        to.setHint("Say this instead");
-        to.setContentDescription("Say this instead");
+        to.setHint(R.string.dict_replacement_hint);
+        to.setContentDescription(getString(R.string.dict_replacement_hint));
         final CheckBox whole = new CheckBox(this);
-        whole.setText("Only whole words");
+        whole.setText(R.string.dict_whole_words);
         box.addView(from); box.addView(to); box.addView(whole);
         new android.app.AlertDialog.Builder(this).setTitle(R.string.dict_add_title).setView(box)
-                .setPositiveButton("Add", (d, w) -> new Thread(() -> {
+                .setPositiveButton(getString(R.string.dialog_add), (d, w) -> new Thread(() -> {
                     String msg;
                     try {
                         NvdaPy.ensure(this);
                         String r = NvdaPy.userDictionary("add", from.getText().toString(), to.getText().toString(), whole.isChecked());
                         String err = new org.json.JSONObject(r).optString("error");
-                        msg = err.isEmpty() ? "Added." : err;
-                    } catch (Throwable t) { msg = "Could not add the word."; }
+                        msg = err.isEmpty() ? getString(R.string.dict_added) : err;
+                    } catch (Throwable t) { msg = getString(R.string.dict_add_failed); }
                     final String m = msg;
                     runOnUiThread(() -> Ui.speak(m));
                 }).start())
-                .setNegativeButton("Cancel", null).show();
+                .setNegativeButton(getString(R.string.dialog_cancel), null).show();
     }
 
     private void dictList() {
@@ -780,7 +780,7 @@ public class SettingsActivity extends Activity {
                 org.json.JSONArray a = new org.json.JSONArray(NvdaPy.userDictionary("list", "", "", false));
                 for (int i = 0; i < a.length(); i++) {
                     org.json.JSONObject o = a.getJSONObject(i);
-                    rows.add(o.optString("pattern") + " is said as " + o.optString("replacement"));
+                    rows.add(getString(R.string.dict_row_fmt, o.optString("pattern"), o.optString("replacement")));
                 }
             } catch (Throwable ignored) { }
             runOnUiThread(() -> {
@@ -790,7 +790,7 @@ public class SettingsActivity extends Activity {
                             try { NvdaPy.userDictionary("remove", String.valueOf(which), "", false); } catch (Throwable ignored) { }
                             runOnUiThread(() -> Ui.speak(getString(R.string.dict_removed)));
                         }).start())
-                        .setNegativeButton("Close", null).show();
+                        .setNegativeButton(getString(R.string.dialog_close), null).show();
             });
         }).start();
     }

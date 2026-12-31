@@ -1,0 +1,640 @@
+# The app's own strings, as English. Generated from src/main/res/values/strings.xml.
+# name	english
+app_name	Nvidiator
+app_version_label	0.2.2 dev.1 build 2
+service_label	Nvidiator (Android port)
+service_summary	Unofficial screen reader with NVDA's sounds, wording and Python console
+service_description	Nvidiator is an unofficial screen reader that brings NVDA's sounds, wording, translations and Python console to Android. It is not made or endorsed by NV Access. Before you turn it on: the accessibility shortcut (hold both volume keys) still works while Nvidiator is on, so you can always turn TalkBack back on. If no speech starts within 15 seconds, Nvidiator turns itself off. Nvidiator can read everything on the screen and perform actions for you, like any screen reader.
+settings_label	Nvidiator Settings
+main_intro	An unofficial port of NVDA's sound and soul to Android: NVDA's sounds and beeps, NVDA's wording in NVDA's own translations, NVDA's gestures and keyboard commands, and NVDA's Python console. Not made or endorsed by NV Access.
+status_on	Nvidiator is on.
+status_off	Nvidiator is off. Turn it on in Accessibility settings, under Installed apps or Downloaded apps.
+safety_heading	Before you turn it on
+safety_text	This app is kind of stable and ready for daily use. A few apps may still not read well. • Your way back: hold both volume keys for 3 seconds to use the accessibility shortcut. Nvidiator never takes over the volume keys, so the shortcut always works. Set the shortcut to TalkBack first, in Accessibility settings. • If no speech starts within 15 seconds of turning Nvidiator on, it plays Nvidiator's error sound and turns itself off. • To exit, open the Nvidiator menu (swipe down then right, or tap with three fingers) and choose Exit, or press Nvidiator+Q twice on a keyboard. • Turn TalkBack off when Nvidiator is on. Two screen readers at once fight over every touch.
+open_a11y_settings	Open Accessibility settings
+switch_from_talkback	Switch from TalkBack to Nvidiator
+switching	Switching to Nvidiator…
+talkback_heading	Switching with TalkBack
+talkback_switch_setup	To switch between TalkBack and Nvidiator in one step, give Nvidiator this permission once from a computer: adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS Without it, Exit turns Nvidiator off and you turn TalkBack on with the accessibility shortcut (hold both volume keys).
+talkback_switch_ready	The switching permission is granted. In the Nvidiator menu, Exit then Exit to TalkBack turns Nvidiator off and TalkBack on in one step.
+start_hint	Nvidiator is on. For the Nvidiator menu, swipe down then right, or tap with three fingers. To get back to TalkBack, choose Exit in that menu, or hold both volume keys.
+talkback_also_on	TalkBack is also on. Turn one of them off.
+press_again_to_exit	Press again to exit Nvidiator.
+exiting_hint	Exiting Nvidiator. To turn TalkBack on, hold both volume keys.
+no_children	no objects inside
+no_next_fmt	no next %1$s
+no_previous_fmt	no previous %1$s
+qn_form_field	form field
+ring_rate	Rate
+ring_pitch	Pitch
+ring_volume	Volume
+not_running	Nvidiator is not on.
+cmd_next	Moves to the next object in a flattened view of the object navigation hierarchy. In text mode, moves to the next character.
+cmd_previous	Moves to the previous object in a flattened view of the object navigation hierarchy. In text mode, moves to the previous character.
+cmd_up	Moves the navigator object to the object containing it. In text mode, moves to the previous line.
+cmd_down	Moves the navigator object to the first object inside it. In text mode, moves to the next line.
+cmd_obj_next	Moves to the next object in a flat view of the object navigation hierarchy
+cmd_obj_previous	Moves to the previous object in a flat view of the object navigation hierarchy
+cmd_obj_parent	Moves the navigator object to the object containing it
+cmd_obj_child	Moves the navigator object to the first object inside it
+cmd_next_word	Moves the review cursor to the next word of the current navigator object and speaks it
+cmd_previous_word	Moves the review cursor to the previous word of the current navigator object and speaks it
+cmd_menu	Shows the Nvidiator menu
+cmd_touch_mode	Cycles between available touch modes: object mode and text mode
+cmd_stop	Stops speech
+cmd_say_all	Reads from the navigator object to the end of the screen
+say_all_limit	Say all stopped at its limit.
+cmd_report_focus	Reports the object with focus
+cmd_current	Reports the current navigator object
+cmd_title	Reports the title of the current application or foreground window
+cmd_read_window	Reads all controls in the active window
+cmd_activate	Performs the default action on the current navigator object (example: presses it if it is a button).
+cmd_speech_mode	Cycles between speech modes.
+cmd_symbol_level	Cycles through speech symbol levels which determine what symbols are spoken
+cmd_typed_chars	Toggles speaking typed characters
+cmd_typed_words	Toggles speaking typed words
+cmd_time	If pressed once, reports the current time. If pressed twice, reports the current date
+cmd_battery	Reports battery status
+cmd_input_help	Turns input help on or off. When on, any input such as pressing a key on the keyboard will tell you what script is associated with that input, if any.
+cmd_pass_through	Toggles between browse mode and focus mode. In focus mode, letter keys go straight to the app instead of single letter navigation.
+cmd_quit	Quits Nvidiator! Press twice to exit Nvidiator.
+cmd_console	Activates the Nvidiator Python Console, primarily useful for development
+cmd_speech_viewer	Opens the Nvidiator Speech viewer, which shows all the text that Nvidiator is speaking
+cmd_settings	Shows Nvidiator's settings
+cmd_back	Back
+cmd_home	Home
+cmd_recents	Recent apps
+cmd_notifications	Notifications
+cmd_ring_next	Moves to the next available setting in the synth settings ring
+cmd_ring_previous	Moves to the previous available setting in the synth settings ring
+cmd_ring_up	Increases the currently active setting in the synth settings ring
+cmd_ring_down	Decreases the currently active setting in the synth settings ring
+cmd_read_clipboard	Reports the text on the clipboard
+cmd_sleep_mode	Toggles sleep mode on and off for the active app
+cmd_spell	Spells the current navigator object
+menu_title	Nvidiator
+menu_intro	Opens with: swipe down then right, three-finger tap, two-finger double tap, or Nvidiator+N.
+hint_settings	Nvidiator+Ctrl+G
+hint_save_config	Nvidiator saves each setting as soon as you change it.
+hint_reset_config	Keeps your chosen speech engine.
+hint_speech_viewer	Swipe up then right, or Nvidiator+F1
+hint_python_console	Four-finger double tap, or Nvidiator+Ctrl+Z
+hint_tutorial	Learn the gestures and practise with input help
+hint_quick_ref	Every gesture and key on one page
+hint_exit_menu	Or press Nvidiator+Q twice
+hint_exit	Turns Nvidiator off. Hold both volume keys to turn TalkBack on.
+hint_exit_talkback	Turns Nvidiator off and TalkBack on in one step.
+hint_exit_talkback_no_perm	Needs the one-time adb permission described in Nvidiator Settings. Without it, Nvidiator turns off and you hold both volume keys to turn TalkBack on.
+hint_restart	Restarts speech.
+exit_to_talkback	Exit to TalkBack
+config_saved	Configuration saved
+config_reset	Configuration restored to factory defaults
+user_default_language	User default
+note_language	Changes Nvidiator's wording and messages at once. Speech uses the language of the chosen speech engine.
+phone_default_engine	Phone's default speech engine
+note_keyboard	For a Bluetooth or USB keyboard. Numpad 0 also works as the Nvidiator key when Insert is on.
+report_containers	Report lists and other containers when moving into and out of them
+single_letter_nav	Single letter navigation
+note_quick_nav	With a keyboard: H heading, K link, B button, E edit field, X check box and more. Add Shift to go back. Off while typing in an edit field and in focus mode (Nvidiator+Space).
+note_touch_typing	On: lift your finger to type the key under it. Off: find the key, then double tap.
+speech_viewer_note	Everything Nvidiator speaks, newest at the bottom.
+clear	Clear
+console_input_hint	Python code. Paste several lines to run them as one script.
+console_run	Run
+console_complete	Complete (Tab)
+console_previous	Previous command
+console_clear_output	Clear output
+console_loading	Starting Nvidiator's Python…
+console_failed	Python could not start:
+about_text	Nvidiator %1$s An unofficial port of NVDA's sound and soul to Android. NVDA (NonVisual Desktop Access) is made by NV Access Limited and contributors. This app uses NVDA's Python modules, sounds, wording and translations under the GNU General Public License version 2. It is not affiliated with or endorsed by NV Access. NVDA's Python runs on Android through Chaquopy. Source: https://github.com/Eagalon/nvidiator
+about_python_ok	Nvidiator's Python modules are running, in language %1$s.
+about_python_not_started	Nvidiator's Python modules have not started yet.
+about_channel_switch	Each channel has its own signing key, so a build from another channel cannot install over this one. Moving to another channel means uninstalling Nvidiator and installing that build fresh.
+about_links_heading	Where to find Nvidiator
+about_open_releases	GitHub releases
+about_open_telegram	Join the Telegram channel
+about_open_source	Source code on GitHub
+about_more_heading	More
+about_link_opening	Opening %1$s.
+about_link_failed	This phone has nothing that opens this address.
+about_link_bad	The app has this address wrong, so it was not opened.
+about_link_copy	Copy the address
+about_link_copied	Address copied.
+tutorial_title	Tutorial
+tutorial_intro	A short tour of Nvidiator's gestures. They follow Nvidiator's touch commands, with TalkBack's gestures for the Android buttons.
+tutorial_step	Step %1$d
+practice_heading	Practise
+practice_text	Turn input help on, then try any gesture to hear what it does. Tap with four fingers to turn input help off again.
+practice_start	Turn input help on
+ref_touch_heading	Touch gestures
+ref_keys_heading	Keyboard (Nvidiator key: Insert or Caps Lock)
+ref_quicknav_heading	Single letter navigation (Shift goes back)
+cmd_clear_edit	In an edit box, clears its text. Elsewhere, reports the current navigator object
+cmd_paste	In an edit box, pastes the clipboard. Elsewhere, moves to the focus
+cmd_copy	Copies the selected text
+cmd_cut	Cuts the selected text
+cmd_select_all	Selects all text in the edit box
+cmd_scroll_forward	Scrolls the list forward
+cmd_scroll_backward	Scrolls the list back
+cmd_auto_scroll	Toggles automatic scrolling of lists
+cmd_tap_interrupt	Toggles stopping speech when a finger lands, and on double tap
+cmd_input_gestures	Shows the Input gestures dialog
+cmd_addon_store	Opens the Add-on Store
+cmd_say_cap	Toggles saying cap before capitals
+cmd_quick_settings	Opens quick settings
+cmd_node_actions	Actions menu for focused item
+cmd_focus_nav_bar	Focus navigation bar
+cmd_focus_status_bar	Focus status bar
+cmd_none	No command
+screen_locked	Screen locked
+screen_unlocked	Unlocked
+screen_off	Screen off
+auto_scroll_on	Automatic scrolling on
+auto_scroll_off	Automatic scrolling off
+tap_interrupt_on	Stopping speech on touch on
+tap_interrupt_off	Stopping speech on touch off
+say_cap_on	Say cap before capitals on
+say_cap_off	Say cap before capitals off
+cleared	Cleared
+pasted	Pasted
+copied	Copied
+cut_done	Cut
+selected_all	All selected
+nothing_to_paste	Clipboard is empty
+cannot_scroll	Can't scroll
+addon_turned_off	The %1$s add-on was turned off. %2$s
+addon_not_supported	Add-ons written for Windows may only work in part. Parts that need Windows, such as app modules, synthesizers and braille drivers, do nothing on Android. Global plugins, scripts, events, speech and sounds run.
+addon_none	No add-ons installed
+addons_reloaded	Add-ons reloaded
+gesture_unassigned	Unassigned
+gest_cmd_unbound	unbound
+gest_cmd_none	Nothing runs this command.
+gest_cmd_reset	Reset this command
+gest_cmd_add_touch	Add a touch gesture
+gest_cmd_add_key	Add a key
+gest_cmd_remove	Remove %1$s
+gest_cmd_conflict_title	Already in use
+gest_cmd_conflict	%1$s already runs %2$s. Give it to %3$s instead?
+gest_cmd_assign	Give it
+gest_group_navigation	Navigation
+gest_group_reading	Reading
+gest_group_speech	Speech
+gest_group_editing	Editing
+gest_group_system	System
+gest_group_menus	Menus and settings
+gest_group_addons	Add-ons
+gesture_pick_command	Choose a command for %1$s
+gesture_menu_required	The Nvidiator menu needs at least one gesture, so Exit stays reachable
+gesture_addon_section	Add-on gestures
+gesture_addon_assign_hint	Tap an add-on command to give it a touch gesture.
+gesture_restart_hint	Gestures used by add-ons run before Nvidiator's own.
+welcome_android	On Android, swipe down then right, tap with three fingers, or double tap with two fingers to open the Nvidiator menu. Hold both volume keys to switch the accessibility shortcut back to TalkBack.
+settings_lock_announce	Announce when the screen locks and unlocks
+settings_auto_scroll	Automatic scrolling: swiping past the last visible item scrolls the list
+settings_tap_interrupt	Stop speech when a finger lands on the screen, and on double tap and double tap and hold
+settings_clipboard_sounds	Play sounds when copying and pasting
+settings_connection_sounds	Play sounds when a device connects or disconnects
+settings_categories_hint	Choose a category
+welcome_touch_hint	On a touch screen, swipe down then right, or tap with three fingers, to open the Nvidiator menu. Hold both volume keys to use your accessibility shortcut.
+hint_input_gestures	Change what each touch gesture does
+hint_addon_store	Install Nvidiator-add-on-KEEPs from a file
+addon_browse_online	Browse online add-ons (NV Access catalogue)
+addon_bundled	Add-ons inside the app, work without internet
+addon_help	Help
+addon_partial	Some parts do nothing on Android: %1$s
+online_title	Online add-ons
+online_intro	This is NV Access's Add-on Store list, showing only the add-ons whose modules work on Android. Add-ons that need Windows components, braille drivers or synthesizers are left out. Only install add-ons from people you trust.
+online_loading	Loading the add-on list
+online_search_hint	Search add-ons
+online_search	Search
+online_show_beta	Include beta and dev add-ons
+online_hide_beta	Stable add-ons only
+online_refresh	Refresh the list
+online_results	Available add-ons
+online_more	Show more
+online_install	Install
+online_count	%1$d add-ons found
+online_none	No add-ons found
+online_channel	%1$s channel
+online_downloading	Downloading %1$s
+online_old_copy	No internet. Showing the list saved earlier.
+online_failed_start	Could not load the add-on list.
+online_failed_download	The download failed.
+online_download_site	Download from official site
+online_opening_site	Opening the official download page for %1$s. Download the add-on file and open it with NVDA.
+online_works	Works on Android
+online_works_partial	Works partly on Android: some parts do nothing
+online_unsupported	Not installed. This version cannot run on Android: %1$s
+menu_addons	Add-ons
+hint_addons_menu	Run installed add-ons and give them touch gestures
+addons_title	Add-ons
+addons_intro	Every installed add-on is here. Tap a command to run it right away, or give it a touch gesture so you can run it with a swipe - useful for add-ons that were made for keyboard shortcuts.
+addons_none	No add-ons are installed. Get some from the Nvidiator menu, Tools, Add-on Store.
+addons_not_running	It is not running yet. Turn it on in the Add-on Store, then come back here.
+addons_no_scripts	This add-on has no commands of its own. It works in the background.
+addons_run	Run
+addons_assign	Assign a touch gesture
+addons_remove	Remove the assigned gesture
+addons_run_failed	The command could not be run.
+addons_touch_gesture	Touch gesture: %1$s
+addons_touch_gesture_set	Touch gesture: %1$s (set by you)
+addons_kb_gesture	Keyboard shortcut: %1$s - assign a touch gesture to use it here
+addons_no_gesture	No gesture yet - run it here, or assign a gesture
+addons_pick	Choose a gesture for: %1$s
+addons_assign_note	The add-on runs first when you use this gesture, so the gesture's own command will not run. Gestures that open the Nvidiator menu are not offered, so the menu always stays reachable.
+addons_assigned	Gesture assigned: %1$s now runs this command.
+addons_unassigned	Gesture removed. Run the command from this menu instead.
+addons_gesture_free	not in use
+addons_turn_on	Turn on
+addons_turning_on	Turning on…
+gesture_pick_addon	Add-on command: %1$s (%2$s)
+wx_ok	OK
+wx_help	Help
+wx_percent_of	percent of $n
+game_add	Add a game...
+cmd_top	Moves to the top of the page
+advancedHeading	Advanced
+exploreTouch	Explore by touch (touch navigation)
+exploreTouchNote	When off, moving a finger on the screen stays silent; taps and gestures still work.
+audioDucking	Duck other audio while speaking
+audioDuckingNote	While Nvidiator speaks, music and other media play quieter, and come back when it finishes.
+soundVolumeLabel	Sound volume
+mouseHeading	Mouse
+mouseFollowLabel	Speak the object under the mouse pointer
+mouseFollowNote	Used when a mouse is connected. The reader also follows a Bluetooth pointer when explore by touch is on.
+mouseSpeedLabel	Pointer speed
+cmd_bottom	Moves to the bottom of the page
+game_pick_title	Choose an app for gaming mode
+game_added_settings	Added. Nvidiator goes quiet in this app, and speaks again when an edit box appears.
+wx_cancel	Cancel
+wx_apply	Apply
+wx_close	Close
+wx_yes	Yes
+wx_no	No
+hint_overlay_needed	The screen would not open over the other app. Allow Display over other apps for Nvidiator, then try again.
+notif_channel	Nvidiator
+notif_title	Nvidiator screen reader
+notif_text	Tap to open the Nvidiator menu
+perm_title	Permissions for add-ons
+perm_message	Add-ons can use the microphone (voice input), Bluetooth audio and notifications. Allow these so add-ons that need them work.
+perm_allow	Allow
+perm_later	Not now
+addon_word	add-on
+addon_settings_failed	These settings could not open. Try again, or turn the add-on off and on.
+menu_settings_items	Add-on settings
+online_updates	Check for add-on updates
+online_updates_checking	Checking for add-on updates
+online_updates_none	All installed add-ons are up to date
+online_updates_found	Updates available. Tap one to install it.
+online_update_tap	install this update
+online_updating	Installing the update
+online_update_done	Updated. It will start after Nvidiator restarts.
+online_update_failed	Could not update: %s
+menu_health_scan	Scan for problems
+hint_health_scan	Checks the screen reader for problems and fixes what it safely can
+health_scan_running	Scanning for problems
+health_none	Scan complete. No problems found.
+health_done	Scan complete. %1$d problems found, %2$d fixed.
+health_left	%d problems could not be fixed.
+health_auto	Nvidiator checked itself and fixed %d problems.
+addons_heading	Add-ons
+settings_auto_updates	Install add-on updates by itself
+auto_updates_done	%1$d add-on updates installed. They will start after Nvidiator restarts.
+gaming_heading	Gaming mode
+gaming_mode_label	Go quiet in games
+gaming_note	While a game from the list is on screen, Nvidiator stays quiet and your swipes go to the game. If an edit box appears, Nvidiator speaks again. Add or remove the app on screen from the Nvidiator menu, Tools, Gaming mode.
+game_quiet_on	Game mode: Nvidiator is quiet until an edit box appears. The menu gesture brings the Nvidiator menu back.
+game_quiet_off	Nvidiator is talking again.
+cmd_add_game	Adds or removes the app on screen from gaming mode.
+game_added	This app was added to gaming mode. Nvidiator goes quiet in it, and speaks again when an edit box appears.
+game_removed	This app was removed from gaming mode.
+game_none_here	Open the game first, then choose this again from the Nvidiator menu.
+game_remove_row	Remove %1$s
+menu_overlay_fallback	The menu did not open over this app, so it is shown here. On Xiaomi phones, allowing Display pop-up windows while running in the background, in Settings, Apps, Nvidiator, Other permissions, makes the full menu open every time.
+ovl_settings	Nvidiator settings
+ovl_gestures	Input gestures
+ovl_store	Add-on store
+ovl_viewer	Speech viewer
+ovl_console	Python console
+ovl_time	Time
+ovl_battery	Battery
+ovl_exit	Exit Nvidiator
+ovl_close	Close menu
+screenshot_unavailable	This Android version does not let the screen reader take screenshots. Screen text is available instead.
+nav_wrap_label	Navigation wrapping
+nav_wrap_note	At the end of a list or page, move to the first item again (and before the first, to the last). Hinglish: list ke end par wapas pehle item par.
+stream_label	Use the accessibility volume
+stream_note	Checked (default): Nvidiator speaks and plays on Android's accessibility volume, separate from other apps. Unchecked: the media volume. Hold a finger on the screen and press volume keys to change this volume anywhere; pressing volume keys alone announces the level. Hinglish: on rakhne par Nvidiator ka apna volume alag hota hai; screen par ungli rakhte hue volume dabao to yahi volume badlega.
+core_mode_notice	Core mode. Python is not available yet, so navigation and sounds keep working and the full reader returns after your next unlock.
+python_ready	Nvidiator ready. All add-ons are back.
+volume_percent_fmt	Volume %d percent
+volume_percent	Volume level announced
+cmd_history_previous	Reads the phrase said before the last one you heard
+cmd_history_next	Reads the next newer phrase in the speech history
+history_empty	Nothing has been said yet
+history_oldest	This is the oldest phrase
+history_newest	This is the newest phrase
+cmd_copy_last	Copies the last phrase Nvidiator spoke to the clipboard
+copied_last	Copied. The last phrase is on the clipboard.
+permissions_title	Add-on permissions
+permissions_intro	Some add-ons need phone permissions to do their work: a weather add-on reads your location, a QR reader opens the camera, a voice add-on uses the microphone. Nothing was asked at install. Tap a permission to grant or revoke it.
+permission_granted	granted
+permission_not_granted	not granted
+permissions_denied	Without it the add-on that needs it keeps working, only its related features stay off.
+permissions_note	Give add-ons permissions here. An add-on that asks for a permission still works without it; only the feature that needs it stays off.
+perm_why_loc	A weather or map add-on uses this to name your area.
+perm_why_camera	A QR or text-reader add-on uses this to look at the world.
+perm_why_contacts	A caller-name or messaging add-on reads names with this.
+perm_why_calendar	A reminders add-on reads your events with this.
+perm_why_mic	Voice-control add-ons listen with this.
+perm_why_notif	Add-ons that speak notifications need this.
+accessFineLocation	Location (precise)
+accessCoarseLocation	Location (approximate)
+accessBackgroundLocation	Location (in background)
+accessCamera	Camera
+accessContacts	Contacts
+accessCalendar	Calendar
+accessMicrophone	Microphone
+accessNotifications	Notifications
+addon_permissions_warning	This add-on asks for phone permissions: %s Grant them later in Settings > Add-on permissions.
+install_addon_label	Install Nvidiator-add-on-KEEP
+addon_install_new	Install the add-on %1$s, version %2$s?
+addon_install_update	%1$s is already installed (version %3$s). Update it to version %2$s?
+addon_install_same	%1$s version %2$s is already installed. Install it again?
+addon_install_done	Done. %1$s is installed. It starts after the add-ons reload.
+addon_install_fail	The add-on could not be installed. %1$s
+addon_install_notaddon	This file is not an Nvidiator-add-on-KEEP. It has no manifest.
+addon_install_cantread	Could not read the file. Try copying it to your phone first.
+addon_install_wait	Reading the add-on...
+addon_open_confirm	Install %1$s (version %2$s)?
+addon_open_done	Add-on installed. It starts after the add-ons reload.
+addon_open_failed	Could not read that add-on package.
+addon_open_invalid	That file is not a valid Nvidiator-add-on-KEEP.
+changelog_title	Nvidiator %1$s - what is new
+changelog_text	What is new in Nvidiator 0.2.1 pre-release: - Roles and states are now spoken with NVDA's translated labels, instead of names like "checkbox" and "editabletext". - A speech engine that stops working after it has started is restarted, and if it does not come back Nvidiator says so using eSpeak instead of going silent. - Add-ons in the NVDA folder on the SD card ask for confirmation before they install, the same as add-ons opened from a file. - Add-on scripts no longer run on the main thread, so a script that loops cannot freeze the reader. 7.4: - Removed the spoken All files access prompt at startup. Nothing is spoken and no settings screen opens when the screen reader starts. All files access is now an optional button in Settings, Add-ons, and is only needed for the NVDA folder in the file manager. - At startup, Nvidiator says \"Welcome to Nvidiator\", like NVDA's welcome. - The interface now says Nvidiator instead of NVDA: the Nvidiator menu, Exit Nvidiator, Nvidiator Settings, the welcome and exit dialogs, spoken messages and the translations. Add-ons, gestures and the NVDA add-on format work as before. - Fixed Weather Plus failing to load: the Windows message sound constants it uses are now available, and a sound that cannot play no longer stops an add-on. - New in Help, as in NVDA: What's new and Welcome dialog. - The permissions screen note and the NVDA folder messages are now in English. 7.3: - The NVDA menu matches NVDA on Windows: Preferences, Tools and Help in NVDA's order, then the items add-ons add, with submenus kept. - Add-on settings show only as categories in Settings. New Tools, View log. - Removed the Wine DLL synthesizer and Windows Games Runner.
+wx_dialog_announce	%1$s, dialog
+stream_on	Accessibility volume on. Nvidiator speaks on its own volume.
+stream_off	Media volume. Nvidiator follows the music volume.
+wd_frozen_notice	Nvidiator is not responding. Restarting Nvidiator.
+wd_restarting	Nvidiator is stuck. Restarting it now.
+wd_recovered	Nvidiator restarted and is responding.
+wd_core_mode	Nvidiator could not restart. Core mode: Nvidiator speaks with e-Speak and add-ons are off. Open the Nvidiator menu and choose Recovery.
+wd_still_frozen	The Nvidiator core is still not answering. Please try the reboot again in a moment.
+tts_lost	The speech voice stopped working and could not be restarted. Nvidiator is speaking with e-Speak. Open the Nvidiator menu, Settings, Speech, to choose another voice.
+actions_title	Actions
+actions_none_focused	No item focused
+actions_none_available	No actions available for this item
+actions_open_failed	Could not open actions menu
+actions_default	Default
+actions_action	Action
+addonstore_install_chosen	Install chosen
+addonstore_install_all	Install all
+addonstore_remove	Remove
+addonstore_remove_with_settings	Remove and delete its settings
+slider_hint	Slider. Drag to choose, lift to set.
+slider_now_fmt	Slider. Drag to choose, lift to set. Now %1$s
+slider_percent_fmt	%1$d percent
+slider_set_fmt	Set to %1$s
+slider_at_top	Already at the top
+slider_at_bottom	Already at the bottom
+slider_cancelled	Cancelled
+slider_cannot_drag	This slider cannot be set by dragging. Swipe up or down instead.
+slider_rejected	The slider did not accept the value
+core_start_failed_fmt	Nvidiator could not start its Python part. Reason: %1$s
+core_start_unknown	unknown
+addonstore_removing_fmt	Removing %1$s
+addonstore_no_help_fmt	No help document is available for %1$s
+addonstore_help_failed_fmt	Could not open help for %1$s
+addonstore_inside_title	Add-ons inside the app
+dict_empty	The speech dictionary is empty.
+dict_removed	Removed.
+dict_add_title	Add a word to the speech dictionary
+dict_remove_title	Tap a word to remove it
+voice_problem_fmt	The chosen voice had a problem: %1$s. Using the phone voice for this phrase. The chosen voice stays selected.
+wx_dialog_failed	This dialog could not be shown
+wx_no_options	No options available
+speech_back	Speech is back.
+addons_paused	Add-on commands are paused because an add-on is taking too long to answer. Nvidiator keeps working with its own commands.
+addons_resumed	Add-on commands are working again.
+voice_fell_back	Your chosen voice stopped working, so Nvidiator is using the phone voice for now. Your choice is kept and is tried again next time Nvidiator starts.
+recovery_title	Recovery
+recovery_intro	Nvidiator is running in core mode: navigation and e-Speak speech work, add-ons are off. If an add-on froze Nvidiator, remove it here, then choose Reboot Nvidiator now to come back to the full reader. Nothing is deleted until you confirm.
+recovery_menu_hint	Remove an add-on that froze Nvidiator, then reboot Nvidiator
+recovery_pick_addon	Installed add-ons. Tap one to remove it.
+recovery_no_addons	No add-ons are installed.
+recovery_remove_hint	Tap to remove this add-on
+recovery_remove_title	Remove add-on
+recovery_remove_message	Remove %1$s? It will be deleted from Nvidiator. You can install it again from the store later.
+recovery_remove_ok	Remove
+recovery_removed	%1$s removed. Now choose Reboot Nvidiator now.
+recovery_remove_failed	The add-on could not be removed.
+recovery_reboot	Reboot Nvidiator now
+recovery_cannot_reboot	Nvidiator is not running, so it cannot reboot itself. Remove the add-on that caused the trouble, then turn Nvidiator on again in Settings, Accessibility.
+panel_skipped	%1$s settings froze last time, so they are skipped. Tap again to try one more time.
+panel_too_slow	%1$s settings took too long, so they were skipped.
+panel_failed	%1$s settings could not open. They are skipped for now.
+online_suggested	Suggested
+online_all	All add-ons
+cmd_date	Says today's date
+cmd_faster	Makes speech faster
+cmd_slower	Makes speech slower
+speed_now	Speed %1$d
+set_usage_hints	Report usage hints (off by default)
+set_speak_before_reader	Speak this screen before the reader is on
+startup_speak_status	Nvidiator is not reading the screen yet.
+startup_speak_action	Turn it on in Android Settings, Accessibility. Once it is reading, the Tutorial button on this screen explains the gestures.
+set_rate_boost	Speak faster (rate boost)
+set_capitals_heading	Capital letters
+set_say_cap	Say "cap" before capital letters
+set_beep_caps	Beep for capital letters
+set_cap_pitch	Higher voice for capital letters, percent
+set_interrupt_typed	Stop speech when you type a character
+set_lock_announce	Say when the screen locks or unlocks
+set_power_announce	Say when the charger is connected or disconnected
+battery_low	Battery low
+set_speak_command_keys	Say command keys, such as Control and a letter
+set_formatting_heading	Document formatting
+set_report_headings	Say headings
+set_report_links	Say links
+set_report_tooltips	Say tooltips
+set_formatting_note	These change what is said when you move to a heading, a link or an item with a tooltip.
+set_auto_scroll	Scroll lists by itself at the end of the screen
+set_split_tap	Split tap: keep one finger on an item and tap with another. If touch gestures misbehave, turn this off to leave them to Android
+set_tap_interrupt	Stop speech when a finger lands, and with a double tap
+set_sound_follows	Nvidiator sounds follow the voice volume
+menu_submenu	submenu
+menu_checked	checked
+menu_not_checked	not checked
+log_refresh	Refresh
+log_copy	Copy log
+log_copied	Log copied to clipboard
+log_empty	The log is empty.
+welcome_spoken	Welcome to Nvidiator
+nvda_folder_ready	The NVDA folder is ready in your file manager. Put add-on files in its addons folder.
+files_access_off	All files access for the NVDA folder: off. Double tap to allow it
+files_access_on	All files access for the NVDA folder: on
+health_fixed_heading	Fixed
+health_needs_heading	Needs you
+health_fix_it	Fix it
+health_python_down	The add-on part of Nvidiator did not answer, so add-ons were not checked.
+health_python_down_detail	Restart Nvidiator from the Nvidiator menu, Exit, Restart.
+health_tts_restarted	Speech was not ready; it was started again and works now.
+health_tts_dead	Speech is not working: no text-to-speech voice answered.
+health_tts_dead_detail	Install or turn on a speech engine (for example Speech Services by Google) in the phone's text-to-speech settings.
+health_tts_none	No text-to-speech engine is installed on this phone.
+health_tts_none_detail	Install one, for example Speech Services by Google.
+health_storage_cleared	The phone was almost full; Nvidiator's temporary files were cleared (%1$d MB).
+health_storage_full	The phone is almost full (%1$d MB free). Settings and add-ons may not save.
+health_storage_full_detail	Delete some files or apps you do not need.
+health_battery	Battery optimisation is on for Nvidiator, so the phone may stop it in the background.
+health_battery_detail	Allow Nvidiator to run without battery restrictions. Only you can change this.
+health_notifications	Notifications are off for Nvidiator.
+health_notifications_detail	Turn them on so add-on and update messages can reach you.
+health_action_tts	Open text-to-speech settings
+health_action_storage	Open storage settings
+health_action_battery	Turn off battery optimisation
+health_action_notifications	Open notification settings
+health_action_missing	That settings screen is not available on this phone.
+online_filter_channel	Channel
+online_filter_category	Category
+online_filter_sort	Sort by
+online_channel_button	Channel: %1$s
+online_category_button	Category: %1$s
+online_sort_button	Sort by: %1$s
+online_channel_stable	Stable
+online_channel_beta	Beta
+online_channel_dev	Dev
+online_channel_all	All
+online_sort_name	Name
+online_sort_newest	Newest first
+online_sort_oldest	Oldest first
+online_sort_publisher	Publisher
+online_all_categories	All categories
+online_include_incompatible	Include incompatible add-ons
+online_published	Published %1$s
+online_incompatible	Incompatible: made for NVDA %1$s or newer, last tested with %2$s. It may still work.
+braille_ime_label	Nvidiator braille keyboard
+braille_ime_hint	Braille keyboard. Dots 1, 2 and 3 down the left, 4, 5 and 6 down the right. Space, delete and enter are in the last column.
+braille_key_space	space
+braille_key_delete	del
+braille_key_enter	enter
+braille_no_translation	Braille translation is not available.
+braille_heading	Braille keyboard
+braille_settings_note	An on-screen braille keyboard: dots 1, 2 and 3 down the left, 4, 5 and 6 down the right, with space, delete and enter in the last column. A chord of fingers is one cell, and a word is written when you press space. It types computer braille, so what you press is what you get, and it needs no braille display.
+braille_enable	Turn the braille keyboard on in the phone's keyboard settings
+braille_switch	Choose which keyboard to type with
+braille_settings_missing	That settings screen is not available on this phone.
+braille_contracted	Contracted braille input
+braille_contracted_note	Off, the keyboard types computer braille: a cell is the character it is. On, a word's cells are translated by the braille library, so a few cells can stand for a whole word. Contracted input needs the braille library and starts it the first time.
+report_bug_title	Report a bug
+feedback_title	Send feedback
+report_intro_bug	Describe what went wrong. It is filed with the app's tracker and you get a reference to quote if you follow it up.
+report_intro_feedback	Say what you think of the app. It is filed with the app's tracker and you get a reference to quote if you follow it up.
+report_context_bug	A bug report also sends the app version, the build number, the Android version, the phone model and the screen you were on. Nothing else, and nothing you have typed anywhere else.
+report_context_feedback	Feedback sends only your words. No version, no device, and nothing about the screen you were on.
+report_subject	Subject
+report_details	Details
+report_name	Your name (optional)
+report_send	Send the report
+report_cancel	Cancel
+report_sending	Sending the report...
+report_need_subject	Write a subject of at least four characters.
+report_need_body	Write a little more: a report needs at least ten characters.
+report_filed_title	Report filed
+report_filed_message	Filed as %1$s. Quote that reference if you follow it up.
+report_see_mine	See my reports
+reports_title	My reports
+reports_intro	Every report this phone has filed, newest first. Open one to read its replies and where it stands.
+reports_loading	Reading your reports...
+reports_check_again	Check again
+reports_not_registered	This phone has not registered with the tracker yet, so it cannot list its reports. Check your internet connection and try again.
+ticket_title	Report
+ticket_loading	Reading the report...
+ticket_no_ref	This screen needs a report reference and it was opened without one.
+ticket_missing	%1$s is not on this phone's list. It may have been filed from another phone.
+ticket_what_you_sent	What you sent
+ticket_replies	Replies
+ticket_no_replies	No replies yet. A developer's reply appears here.
+ticket_reply_heading	Add a reply
+ticket_reply_intro	A reply here goes to the developers on this report. You can reply while the report is open.
+ticket_reply_label	Your reply
+ticket_send_reply	Send the reply
+ticket_replying	Sending your reply...
+ticket_reply_empty	Write a reply first.
+ticket_reply_filed	Your reply is on %1$s.
+ticket_file_new	File a new report with this text
+report_failed_title	The report was not filed
+report_failed_message	The report could not be filed. Try again in a minute.
+update_title	Check for updates
+update_installed	Installed: Nvidiator %1$s
+update_channel_line	Update channel: %1$s
+update_channel_note	The channel comes from the version that is installed, not from a setting, and each channel has its own signing key and its own update path. A stable build is only offered stable builds, a release candidate is also offered stable ones, a beta is offered betas, release candidates and stable, and a dev build sees every channel.
+update_channel_stable	stable
+update_channel_beta	beta
+update_channel_dev	dev
+update_channel_rc	release candidate
+update_other_channel	This update is signed for a different channel, so it cannot be installed over this build. Each channel has its own key: a stable build only takes stable updates, and so on.
+update_check	Check for updates
+update_checking	Checking...
+update_starting	Starting Nvidiator's Python, then checking...
+update_could_not_check	The update check could not run yet, because Nvidiator's Python is still starting. Try again in a moment.
+update_none	Nvidiator %1$s is the newest build on this channel.
+update_available	Version %1$s is available.
+update_install	Download and install
+update_skip	Skip this version
+update_skipped	Skipped %1$s. It will not be offered again; a later version will.
+update_downloading	Downloading the update...
+update_downloaded	Downloaded. Android's installer is opening.
+update_download_failed	The update could not be downloaded. Try again later.
+update_install_permission_title	Allow Nvidiator to install apps
+update_install_permission_message	Android installs an update from an app only after you allow that app to install unknown apps. This opens the setting for Nvidiator; come back and choose Download and install again.
+update_install_permission_button	Open the setting
+update_install_opened	Android's installer is open. Follow it to finish the update.
+update_install_failed	This phone has no package installer that would take the update.
+update_debug_signed	This build is debug-signed, so it may not install over the signed build you have. If Android refuses it, uninstalling Nvidiator first would lose your settings.
+menu_report_bug	Report a bug...
+menu_send_feedback	Send feedback...
+menu_check_updates	Check for updates...
+update_available_button	Update available: version %1$s
+crash_notif_title	Nvidiator closed unexpectedly
+crash_notif_text	Tap to send the details. Nothing is sent unless you press Send.
+crash_report_subject	Crash report
+report_attach_heading	Attach to this report
+report_attach_speech	Speech history: the last 200 lines of what was spoken, and when
+report_attach_applog	App log: what the app was doing
+report_attach_crash	Crash log: the last crash, if there was one
+report_attach_note	All of it is ticked to begin with. Untick anything you would rather not send. A long log is trimmed to its most recent part, and the report says how much was kept.
+report_preview	Preview and trim what will be attached
+report_preview_title	Exactly what will be sent
+report_preview_working	Gathering the attachments to show you.
+report_preview_empty	Nothing to send: this log is empty.
+report_preview_body	the report itself, as the ticket receives it
+report_upload_failed	The report went. These did not arrive: %1$s.
+report_upload_cut	These went with only their most recent part, because they were bigger than the tracker takes: %1$s.
+report_upload_emptied	You trimmed %1$s to nothing, so it was not attached.
+report_preview_note	You can delete anything you would rather not send. What is in these boxes is what goes; a file you leave alone goes as it is.
+report_preview_use	Use these
+report_preview_kept	Kept your edits. Nothing has been sent yet.
+report_preview_unchanged	Nothing changed. Nothing has been sent yet.
+update_now	Update now
+update_later	Later
+update_never_version	Don't show again for this version
+update_never_always_fmt	Never show updates for %1$s
+update_title_fmt	Update %1$s
+update_later_said	Okay, later.
+update_never_said_fmt	You will not be asked about %1$s again.
+update_never_version_said_fmt	You will not be asked about this version of %1$s again.
+downloading_fmt	Downloading %1$s. Please wait.
+dict_word_hint	Word to replace
+dict_replacement_hint	Say this instead
+dict_whole_words	Only whole words
+dialog_add	Add
+dialog_cancel	Cancel
+dialog_close	Close
+settings_voice	Voice
+settings_dict_add	Speech dictionary: add a word
+settings_dict_remove	Speech dictionary: see and remove words
+dict_added	Added.
+dict_add_failed	Could not add the word.
+dict_row_fmt	%1$s is said as %2$s
+online_android_note	Note: Even if an add-on is listed as Works on Android, some features may still behave differently or not work on every phone.

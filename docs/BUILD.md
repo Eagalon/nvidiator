@@ -263,6 +263,7 @@ request, so everything that does not need the key still runs there. See
 - `docs/production-plan.md` is the record: what is planned, what is done, and what "done" means.
 - `docs/analysis.md` is the audit this fork started from.
 - `docs/nvidiator-75-comparison.md` is the comparison with the original author's 7.5 source.
+- `docs/whats-new.md` is what the original author lists as new, for this port to implement.
 - `docs/fork-study.md` is the study of TalkBack and its forks.
 - `AGENTS.md` is the house rules for anyone working in this repository.
 - `LICENSING.md` is what the licences mean for redistribution.

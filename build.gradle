@@ -173,17 +173,29 @@ chaquopy {
             install "hpack"
             install "trio"
             // Found by scanning the add-on store: imports these add-ons make that the app
-            // did not ship. Pure Python, so they build here without a native toolchain.
-            install "chardet"
-            install "fonttools"
-            install "num2words"
-            install "arabic-reshaper"
-            install "python-bidi"
-            install "soupsieve"
-            install "pysocks"
-            install "monotonic"
-            install "mistune"
-            install "SpeechRecognition"
+            // did not ship. Each is pinned to an exact version, because a pip line without one
+            // makes the APK's contents depend on the day it was built: the same commit produced
+            // different bytes after python-bidi published a release the day after this list was
+            // first added. The pins are the record of what was tested; tools/test_bundled_modules.py
+            // reads them and docs/bundled-python.md says what each one is for.
+            //
+            // python-bidi is held at 0.4.2 on purpose: from 0.5.0 it is a compiled Rust extension
+            // with no pure-Python wheel, which needs a native toolchain to build for Android.
+            // 0.4.2 is the last pure-Python release and gives add-ons the same get_display() call.
+            install "chardet==7.8.0"
+            install "fonttools==4.69.1"
+            install "num2words==0.5.14"
+            install "arabic-reshaper==3.1.0"
+            install "python-bidi==0.4.2"
+            install "soupsieve==4.1.6"
+            install "pysocks==1.7.1"
+            install "monotonic==1.6"
+            install "mistune==3.4.0"
+            install "SpeechRecognition==3.19.0"
+            // What those ten pull in, pinned for the same reason.
+            install "docopt==0.6.2"
+            install "pluggy==1.7.0"
+            install "standard-aifc==3.13.0"
         }
     }
 }

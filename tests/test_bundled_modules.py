@@ -48,11 +48,17 @@ IMPORT_NAME = {
 
 # Pulled in by requests rather than named in the pip block.
 TRANSITIVE = {"certifi", "charset_normalizer", "idna", "urllib3"}
+# Pulled in by one of the bundled packages rather than offered to add-ons: installed so the
+# package that needs them works, and deliberately not in PIP_MODULES, because an add-on that
+# imports them is not supported by that.
+DEPENDENCIES = {"docopt", "pluggy", "standard-aifc", "typing-extensions"}
 
 gradle = open(os.path.join(ROOT, "build.gradle"), encoding="utf-8").read()
 analysis = open(os.path.join(ROOT, "src", "main", "python", "nvidiator", "addonAnalysis.py"), encoding="utf-8").read()
 
-installed = set(re.findall(r'install\s+"([^"]+)"', gradle))
+# A line is "install \"name==version\"" now: the version is stripped here, because what this
+# test is about is which packages are there, not which release of them.
+installed = set(re.findall(r'install\s+"([^"=]+)(?:==[^"]*)?"', gradle))
 check("the pip block installs something", len(installed) > 10, True)
 
 block = re.search(r"PIP_MODULES\s*=\s*frozenset\((.*?)\)\s*\n", analysis, re.S)
@@ -62,7 +68,7 @@ if block:
 	declared = set(re.findall(r'"([^"]*)"', block.group(1)))
 	declared = set(" ".join(declared).split())
 
-check("every installed package is allowed by the analysis", sorted({IMPORT_NAME.get(p, p) for p in installed} - declared), [])
+check("every installed package is allowed by the analysis", sorted({IMPORT_NAME.get(p, p) for p in installed} - declared - DEPENDENCIES), [])
 check("every allowed package is installed or comes with requests",
 	sorted(declared - {IMPORT_NAME.get(p, p) for p in installed} - TRANSITIVE), [])
 

@@ -35,6 +35,32 @@ from that tag. The script is the record of provenance.
 eSpeak NG's own licence files are in its source tree (`COPYING`, `COPYING.APACHE`,
 `COPYING.BSD2`, `COPYING.UCD`). If you distribute an APK, those terms apply to the eSpeak part.
 
+## The Python packages Chaquopy bundles
+
+Chaquopy installs these from PyPI when the APK is built; none is vendored in this repository, and
+each is pinned to an exact version in `build.gradle` so the APK does not depend on the day it was
+built. The pins are the record of what was tested. `docs/bundled-python.md` says why each one is
+there.
+
+| Package | Licence | Where it comes from |
+|---|---|---|
+| chardet | 0BSD | [chardet](https://pypi.org/project/chardet/) |
+| fonttools | MIT | [fonttools/fonttools](https://github.com/fonttools/fonttools) |
+| num2words | LGPL | [savoirfairelinux/num2words](https://github.com/savoirfairelinux/num2words) |
+| arabic-reshaper | MIT | [arabic-reshaper](https://pypi.org/project/arabic-reshaper/) |
+| python-bidi | LGPL | [python-bidi](https://pypi.org/project/python-bidi/) |
+| soupsieve | MIT | [facelessuser/soupsieve](https://github.com/facelessuser/soupsieve) |
+| PySocks | BSD | [Anorov/PySocks](https://github.com/Anorov/PySocks) |
+| monotonic | Apache 2.0 | [atdt/monotonic](https://github.com/atdt/monotonic) |
+| mistune | BSD 3-Clause | [lepture/mistune](https://github.com/lepture/mistune) |
+| SpeechRecognition | BSD 3-Clause | [Uberi/speech_recognition](https://github.com/Uberi/speech_recognition) |
+
+Two of them are LGPL: `num2words` and `python-bidi` at 0.4.2. The LGPL permits combining them with
+this GPL v3 work, and their source is at the addresses above; the version that is actually in an
+APK is the one named in `build.gradle`. Their transitive dependencies are pinned there as well
+(`docopt`, `pluggy`, `standard-aifc`; `six` and `typing-extensions` were already bundled), so the
+licence of what ships can be read off one file.
+
 ## The bundled add-ons
 
 `src/main/assets/addonLibrary` holds third-party NVDA add-ons, redistributed under the licence

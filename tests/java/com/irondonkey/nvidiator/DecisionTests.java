@@ -11,10 +11,10 @@
 // - New-code tests, for rules that did not exist before they were written: gestureAvailability
 //   (which gestures a phone can send), gestureGroups, gestureReset, keyMap and the menu check
 //   inside it (grouping, per-command reset, conflicts, rebindable keys), directBootVoice
-//   (which voice speaks before the first unlock) and coreMode (when the reader works without its
-//   Python core, and when it stops). These cannot fail on an
-//   older tree, because the code they test is not there; they are not regression tests and should
-//   not be read as evidence that something used to be broken.
+//   (which voice speaks before the first unlock), coreMode (when the reader works without its
+//   Python core, and when it stops) and rotor (the dial of kinds that next and previous move by).
+//   These cannot fail on an older tree, because the code they test is not there; they are not
+//   regression tests and should not be read as evidence that something used to be broken.
 package com.irondonkey.nvidiator;
 
 import java.util.LinkedHashMap;
@@ -301,6 +301,7 @@ public class DecisionTests {
 		keyMap();
 		brailleKeyboard();
 		brailleCells();
+		rotor();
 		brailleLayout();
 		restartGesture();
 		shutdownPolicy();
@@ -828,6 +829,21 @@ public class DecisionTests {
 		check("no translator reports a failure", failed.failed, true);
 		check("and inserts nothing", failed.insert, null);
 		check("the cells are kept for another try", kb8.wordCells().length, 1);
+	}
+
+	/** The rotor dial: off by default, the kinds in order, and a wrap at each end. */
+	private static void rotor() {
+		check("rotor is off by default", Rotor.name(Rotor.OFF), "Off");
+		check("rotor starts at headings", Rotor.next(Rotor.OFF), "heading");
+		check("rotor steps forward", Rotor.next("heading"), "link");
+		check("rotor wraps forward to off", Rotor.next(Rotor.KINDS[Rotor.KINDS.length - 1]), Rotor.OFF);
+		check("rotor steps back", Rotor.previous("link"), "heading");
+		check("rotor wraps back to the last kind", Rotor.previous(Rotor.OFF), Rotor.KINDS[Rotor.KINDS.length - 1]);
+		check("rotor names a kind", Rotor.name("heading"), "Headings");
+		check("rotor says an unknown kind as it is", Rotor.name("footnote"), "footnote");
+		check("rotor restarts from an unknown value", Rotor.next("footnote"), "heading");
+		check("rotor knows its kinds", Rotor.isKind("table"), true);
+		check("rotor rejects what it does not know", Rotor.isKind("footnote"), false);
 	}
 
 	private static void brailleCells() {

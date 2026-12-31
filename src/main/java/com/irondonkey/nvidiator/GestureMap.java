@@ -62,7 +62,7 @@ public final class GestureMap {
             "scrollBackward", "autoScroll", "tapInterrupt", "menu", "settings", "inputGestures", "addonStore",
             "console", "speechViewer", "speechMode", "passThrough", "symbolLevel", "typedChars", "typedWords", "sayCap",
             "time", "date", "fasterSpeech", "slowerSpeech", "battery", "healthScan", "inputHelp", "back", "home", "recents", "notifications", "quickSettings",
-            "top", "bottom", "focusNavBar", "focusStatusBar", "addGame", "quit", NONE,
+            "top", "bottom", "focusNavBar", "focusStatusBar", "addGame", "quit", "rotorNext", "rotorPrevious", NONE,
     };
 
     /** Nvidiator's own bindings, before the user changes anything. */
@@ -174,6 +174,7 @@ public final class GestureMap {
             case "top": case "bottom": case "scrollForward": case "scrollBackward": case "autoScroll":
             case "focusNavBar": case "focusStatusBar": case "nodeActions": case "activate":
             case "title": case "readWindow":
+            case "rotorNext": case "rotorPrevious":
                 return "navigation";
             // Focus mode changes how the page is read, not where the navigator is, so it sits
             // with the reading commands rather than with the movement ones.

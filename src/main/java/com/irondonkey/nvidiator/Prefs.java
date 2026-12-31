@@ -29,6 +29,7 @@ public final class Prefs {
     public static final String PROGRESS_BEEPS = "progressBeeps";
     public static final String NOTIFICATIONS = "notifications";
     public static final String QUICK_NAV = "quickNav";
+    public static final String ROTOR = "rotor";                        // the rotor dial: "" is off, otherwise a quick navigation kind
     public static final String KEY_INSERT = "keyInsert";
     public static final String KEY_CAPSLOCK = "keyCapsLock";
     public static final String LIFT_TO_TYPE = "liftToType";
@@ -168,6 +169,7 @@ public final class Prefs {
     public static boolean progressBeeps(Context c) { return b(c, PROGRESS_BEEPS, true); }
     public static boolean notifications(Context c) { return b(c, NOTIFICATIONS, false); }
     public static boolean quickNav(Context c) { return b(c, QUICK_NAV, true); }
+    public static String rotor(Context c) { return s(c, ROTOR, Rotor.OFF); }
     public static boolean keyInsert(Context c) { return b(c, KEY_INSERT, true); }
     public static boolean keyCapsLock(Context c) { return b(c, KEY_CAPSLOCK, true); }
     public static boolean liftToType(Context c) { return b(c, LIFT_TO_TYPE, true); }

@@ -49,6 +49,8 @@
     <!-- Input help: what each command does. NVDA\'s descriptions where the command matches. -->
     <string name="cmd_next">Moves to the next object in a flattened view of the object navigation hierarchy. In text mode, moves to the next character.</string>
     <string name="cmd_previous">Moves to the previous object in a flattened view of the object navigation hierarchy. In text mode, moves to the previous character.</string>
+    <string name="cmd_rotor_next">Turns the rotor to the next kind and says which kind it is</string>
+    <string name="cmd_rotor_previous">Turns the rotor to the previous kind and says which kind it is</string>
     <string name="cmd_up">Moves the navigator object to the object containing it. In text mode, moves to the previous line.</string>
     <string name="cmd_down">Moves the navigator object to the first object inside it. In text mode, moves to the next line.</string>
     <!-- Object navigation: the same moves as next, previous, up and down, but always in the object

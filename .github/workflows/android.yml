@@ -63,6 +63,10 @@ on:
         description: "Prove a published patch applies AND installs on a device: install the published build.1 APK, let it patch itself to the published build.2 from the real host, then drive Android's installer and require the device to end up running build.2. Off for ordinary runs because it replaces the installed app with a published one."
         type: boolean
         default: false
+      install_update_check:
+        description: "Prove a versionCode moves through Android's installer on a device: install the published build.2 APK, let it update itself to the newest published build by the whole download, drive the installer, and require the device to report the new build. Off for ordinary runs because it replaces the installed app with a published one."
+        type: boolean
+        default: false
       drop_probe:
         description: "Run the reader-drop probe instead of the checks: enable the app's accessibility service over and over and record how often the platform lets it go. Values are modes - 'setting' (the way the checks enable it), 'ui' (the way a person does), 'dump' (enabled and left alone, with the app asked for its tree once a second), 'quiet' (the same, with nothing asked), or 'fresh' and 'freshdump' (the same two, with the app force-stopped and restarted through the debug door before each enable, the way the runner does before a check) - with an optional trial count and watch time, as in 'setting 20 10' or 'fresh,freshdump 6 20'. Leave empty for an ordinary run."
         type: string
@@ -804,6 +808,7 @@ jobs:
           # The patch check installs a published build over the one this run made, so it runs only
           # when a person asks for it.
           PATCH_CHECK: ${{ inputs.patch_check }}
+          INSTALL_UPDATE_CHECK: ${{ inputs.install_update_check }}
           # Empty on an ordinary run. Set, it runs the reader-drop probe instead of the checks.
           DROP_PROBE: ${{ inputs.drop_probe }}
         with:

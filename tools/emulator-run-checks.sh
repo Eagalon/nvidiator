@@ -85,6 +85,8 @@ limit_for() {
 		# Nine minutes: the patch itself, then the installer and up to a minute for the device to
 		# report the new build as installed.
 		emulator-patch-check.sh) echo 1020 ;;
+		# Two published APKs downloaded, installed, and updated through the installer.
+		emulator-install-update-check.sh) echo 1500 ;;
 		emulator-addon-check.sh) echo 480 ;;
 		emulator-install-check.sh) echo 420 ;;
 		emulator-about-check.sh|emulator-settings-check.sh) echo 300 ;;
@@ -208,6 +210,12 @@ tools/emulator-reader-guard-check.sh"
 	if [ "${PATCH_CHECK:-}" = "true" ]; then
 		checks="$checks
 tools/emulator-patch-check.sh"
+	fi
+	# This one installs a published build and then updates it to the newest published build, so it
+	# leaves a published build on the device too. Same rule: only when asked, and last.
+	if [ "${INSTALL_UPDATE_CHECK:-}" = "true" ]; then
+		checks="$checks
+tools/emulator-install-update-check.sh"
 	fi
 fi
 

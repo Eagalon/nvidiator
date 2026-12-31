@@ -42,12 +42,17 @@ ABI=x86_64
 # The pair is the two newest published dev builds, because a build is only offered the newest release
 # on its channel: a base that is two builds behind is offered the newest one and there is no patch for
 # that jump, so the app correctly falls back to the whole APK. Keep these two lines pointing at the
-# newest published pair, and at the pair whose handoff needs proving - build 2 to build 3 is the pair
-# a real phone failed on, which is why it is the one here.
-BASE_TAG=${BASE_TAG:-v0.2.2-dev.1+build.2}
-BASE_VERSION=${BASE_VERSION:-0.2.2-dev.1+build.2}
-RESULT_TAG=${RESULT_TAG:-v0.2.2-dev.1+build.3}
-RESULT_VERSION=${RESULT_VERSION:-0.2.2-dev.1+build.3}
+# newest published pair.
+#
+# Build 3 to build 4 is the pair that proves a versionCode actually moving through Android's
+# installer: the base build is the first published one whose handoff serves the file from the folder
+# the provider reads, so the installer takes it, and the result is a different build, so the device
+# has to come back saying so. The update check cannot show that - it serves the build under test, so
+# its install is a reinstall of the same version.
+BASE_TAG=${BASE_TAG:-v0.2.2-dev.1+build.3}
+BASE_VERSION=${BASE_VERSION:-0.2.2-dev.1+build.3}
+RESULT_TAG=${RESULT_TAG:-v0.2.2-dev.1+build.4}
+RESULT_VERSION=${RESULT_VERSION:-0.2.2-dev.1+build.4}
 MANIFEST=${MANIFEST:-https://ttbot.cinovasoft.com/nvidiator-updates/dev/manifest.json}
 
 . "$(dirname "$0")/emulator-voice.sh"

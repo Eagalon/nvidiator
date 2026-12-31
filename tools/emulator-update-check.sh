@@ -200,12 +200,21 @@ drive_installer() {   # $1 = the route, for the record
 		adb logcat -d -s InstallStaging:V PackageInstaller:V 2>/dev/null | tail -15 | sed 's/^/  /' || true
 		exit 1
 	fi
-	# Done means the installer has finished with it: no installer window in front, and the app still
-	# installed. The version does not change here, on purpose - this is the same build replacing
-	# itself - so the proof is that the installer took the file at all.
+	# Done means the installer has finished with it. Not "the window went away": after a successful
+	# install the installer puts up a screen that says so and stays there until it is dismissed, and
+	# waiting for the window to close read that success as a failure for a whole run. So the
+	# platform's own record of the session counts - it logs "Marking session N as applied" - as does
+	# the window going away on its own.
 	inst_i=0
 	inst_finished=""
+	inst_applied=""
 	while [ "$inst_i" -lt 90 ]; do
+		inst_applied=$(adb logcat -d -s PackageInstallerSession:V PackageInstaller:V 2>/dev/null \
+			| grep -iE 'as applied|install success' | tail -1 || true)
+		if [ -n "$inst_applied" ]; then
+			inst_finished=1
+			break
+		fi
 		if ! a11y_window | grep -qi 'packageinstaller\|PackageInstaller'; then
 			inst_finished=1
 			break
@@ -213,8 +222,16 @@ drive_installer() {   # $1 = the route, for the record
 		inst_i=$((inst_i + 1))
 		sleep 1
 	done
+	# The success screen is dismissed so the check after this one does not start on top of it.
+	if a11y_window | grep -qi 'packageinstaller\|PackageInstaller'; then
+		inst_dump
+		inst_tap "Done" "Open" "Close" "OK" || true
+		adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+		sleep 2
+	fi
 	inst_code=$(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -m1 -o 'versionCode=[0-9]*' | cut -d= -f2)
-	echo "After the installer ($1): the app is at versionCode ${inst_code:-missing} (it went in as ${CODE_BEFORE:-unknown}), installer window gone: ${inst_finished:-no}."
+	echo "After the installer ($1): the app is at versionCode ${inst_code:-missing} (it went in as ${CODE_BEFORE:-unknown}), finished: ${inst_finished:-no}."
+	echo "  the platform's own record: ${inst_applied:-nothing said}"
 	echo "  what the platform logged, by tag:"
 	adb logcat -d -s PackageInstaller:V PackageInstallerSession:V NvidiatorApk:V 2>/dev/null | tail -10 | sed 's/^/    /' || true
 	if [ -z "$inst_finished" ]; then

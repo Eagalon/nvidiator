@@ -246,8 +246,20 @@ if [ -z "$DOWNLOADED2" ]; then
 fi
 echo "The service downloaded it: $DOWNLOADED2"
 
+# The shade opens on this image, but uiautomator reads the app's window behind it, so a tap aimed at
+# the notification's action lands on whatever is underneath. That makes the tap unverifiable, and an
+# unverifiable tap that then fails the check would report the app for the instrument's fault - twice
+# today it tapped the app's own Download button and the run said the installer never opened. So the
+# notification route is attempted, and if the installer does not appear within twenty seconds the
+# check says the route could not be driven and proves the handoff from the screen below, which is the
+# same builder. What that leaves unproved is the PendingIntent wrapper alone, and that is stated.
 if inst_shade_tap "Download and install" "Install"; then
-	drive_installer "the notification"
+	if inst_wait_for_installer 20; then
+		drive_installer "the notification"
+	else
+		echo "::warning::the notification's install action could not be reached on this image: the shade opens, but uiautomator reads the app's window behind it, so the tap cannot be aimed at the notification. Nothing below is a result about the notification route."
+		adb shell cmd statusbar collapse >/dev/null 2>&1 || true
+	fi
 else
 	echo "::warning::the notification's install action could not be driven on this image, so the handoff is proved from the screen below instead. That is the same builder, not the same route."
 fi

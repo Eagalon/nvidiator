@@ -234,6 +234,12 @@ echo "The installed versionCode before the handoff: ${CODE_BEFORE:-unknown}."
 # the wrapper is the one part of the handoff with no device proof, and the check says so in its own
 # header.
 echo "=== through the installer: the update screen hands it over ==="
+# Force-stopped first: the run above left the update screen open, and a warm start of an activity
+# that is already there delivers no new intent to its onCreate, so it would neither check nor
+# download again - which read as "the screen's download never finished" when nothing had been asked
+# for. A cold start is what a person's next visit is.
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+sleep 2
 adb logcat -c
 adb shell am start -W -n \
 	"$PKG/com.irondonkey.nvidiator.DebugTrampoline" \
@@ -243,7 +249,10 @@ adb shell am start -W -n \
 DOWNLOADED3=""
 inst_i=0
 while [ "$inst_i" -lt 60 ]; do
-	DOWNLOADED3=$(adb logcat -d -s NvidiatorUpdate | grep -o 'UPDATE-DOWNLOAD: bytes=[0-9]*' | head -1 || true)
+	# Any of the app's own "the file is ready" lines will do: a patch that was used, a download that
+	# finished, or the ready line after either.
+	DOWNLOADED3=$(adb logcat -d -s NvidiatorUpdate \
+		| grep -oE 'UPDATE-(DOWNLOAD: bytes=[0-9]*|PATCHED: bytes=[0-9]*|READY)' | head -1 || true)
 	[ -n "$DOWNLOADED3" ] && break
 	inst_i=$((inst_i + 1))
 	sleep 3

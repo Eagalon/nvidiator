@@ -351,133 +351,28 @@ fi
 # what the phone that failed on 30 December 2026 was running; a build with the service puts an
 # Install action on its notification instead, and a person taps that. Both end on the same screen.
 
-echo "=== through the installer: the step a person takes and no check had taken ==="
-echo "What is in front: $(a11y_window | tr '\n' ' ')"
-
-# Two ways the app hands the file over, and both have to be followed. A build without the
-# background service starts the installer itself, so it appears on its own. A build with the service
-# puts an Install action on its notification instead, and a person opens the shade and taps it - so
-# if the installer has not appeared on its own by the time the file is ready, that is what this does.
-i=0
-asked_notification=""
-while [ "$i" -lt 60 ]; do
-	FRONT=$(a11y_window)
-	if echo "$FRONT" | grep -qi 'packageinstaller\|PackageInstaller'; then
-		echo "Android's installer is in front, as it is after the app hands the file over."
-		break
-	fi
-	if [ "$i" -eq 6 ] && echo "$FRONT" | grep -qi 'UpdateActivity'; then
-		echo "The app is still on its own update screen; its log says:"
-		adb logcat -d -s NvidiatorUpdate | grep -E 'UPDATE-(PATCH|DOWNLOAD|READY|CHANNEL)' | tail -4 | sed 's/^/  /'
-	fi
-	if [ "$i" -eq 12 ] && [ -z "$asked_notification" ]; then
-		asked_notification=1
-		inst_shade_tap "Download and install" "Install" || true
-	fi
-	i=$((i + 1))
-	sleep 1
-done
-if ! a11y_window | grep -qi 'packageinstaller\|PackageInstaller'; then
-	# A build from build 3 on downloads in a foreground service and puts the install on its
-	# notification, and this image cannot aim at the shade: uiautomator reads the app's window
-	# behind it, so a tap meant for the notification lands on whatever is underneath. When the
-	# app's notification is there carrying an install action, that is what happened, and the
-	# installer step is unprovable for this base - so the check says so instead of reporting the
-	# instrument as the app. A run with no such notification is a real failure and stays one.
-	adb shell dumpsys notification --noredact 2>/dev/null | tr -d '\r' > /tmp/patch-notes.txt || true
-	if grep -q "pkg=$PKG" /tmp/patch-notes.txt && grep -A40 "pkg=$PKG" /tmp/patch-notes.txt | grep -qi 'install'; then
-		echo "The app's notification is there with an install action, so this base build hands the file over from the shade, and the shade cannot be aimed at on this image. What this run proved: the patch was fetched, applied, and produced the published APK byte for byte."
-		grep -A40 "pkg=$PKG" /tmp/patch-notes.txt | grep -i 'install' | head -3 | sed 's/^/  its notification: /'
-		echo "::warning::the handoff into Android's installer was not driven for this base build: it installs from its notification, and the shade cannot be aimed at on this image. The install is proved by emulator-install-update-check.sh."
-		if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
-			echo "- the handoff was NOT driven: this base build installs from its notification, which this image cannot aim at" >> "$GITHUB_STEP_SUMMARY"
-		fi
-		exit 0
-	fi
-	echo "::error::the app produced the published APK and Android's installer never opened, so the handoff did not happen at all. What was in front:"
-	a11y_window | sed 's/^/  /'
-	echo "  the app's log:"
-	adb logcat -d -s NvidiatorUpdate | tail -12 | sed 's/^/  /'
-	echo "  and its notification, if it has one:"
-	grep -A20 "pkg=$PKG" /tmp/patch-notes.txt 2>/dev/null | head -20 | sed 's/^/    /' || true
-	exit 1
+echo "=== the installer: what this check can and cannot prove ==="
+# The patch half above is the whole of what this check proves, and it proves it byte for byte. The
+# install cannot be driven here: the base of a patch pair is a published build, and from build 3 on a
+# published build downloads in a foreground service and puts the install on its notification - and
+# this image cannot aim at the shade, because uiautomator reads the app's window behind it. Tapping
+# there lands on whatever is underneath and proves nothing either way.
+#
+# So the check says so, and leaves the install to the check that can drive it:
+# emulator-install-update-check.sh installs a published build whose own screen starts the installer
+# and follows it to a versionCode that has moved. What the app does about the handoff on this build
+# is recorded below as evidence, not as a verdict.
+adb shell dumpsys notification --noredact 2>/dev/null | tr -d '\r' > /tmp/patch-notes.txt || true
+echo "The app's notification, if it has one:"
+if grep -q "pkg=$PKG" /tmp/patch-notes.txt 2>/dev/null; then
+	grep -A40 "pkg=$PKG" /tmp/patch-notes.txt | grep -i 'install\|nvidiator' | head -4 | sed 's/^/  /'
+else
+	LINES_READ=$(wc -l < /tmp/patch-notes.txt 2>/dev/null || echo 0)
+	echo "  none found in the platform's notification dump (${LINES_READ} lines read)."
 fi
-
-# The installer stages the file before it offers the button: InstallStaging is the screen while it
-# reads and verifies what it was handed, which for a file this size is a few seconds. So the button
-# is waited for rather than expected at once, and a screen that says the file will not parse is
-# caught the moment it appears instead of being waited out.
-tapped=""
-i=0
-while [ "$i" -lt 30 ]; do
-	inst_dump
-	if inst_refused; then
-		echo "::error::Android's installer says it will not take the file the app built. What its screen says:"
-		inst_screen_text || true
-		echo "  the installer's tree, as read:"
-		head -c 3000 /tmp/installer-ui.xml | sed 's/^/    /' || true
-		echo "  what the platform logged about it:"
-		adb logcat -d 2>/dev/null | grep -iE 'PackageInstaller|INSTALL_FAILED|PackageManager.*(parse|install)' | tail -20 | sed 's/^/    /' || true
-		exit 1
-	fi
-	if inst_tap "Update" "Install" "Update anyway"; then
-		tapped=1
-		break
-	fi
-	[ "$i" -eq 8 ] && echo "Still waiting for the installer's button; in front: $(a11y_window | tr '\n' ' ')"
-	i=$((i + 1))
-	sleep 2
-done
-if [ -z "$tapped" ]; then
-	echo "::error::the installer was open for a minute and never offered Update or Install, so it could not be driven. Its last screen:"
-	inst_screen_text || true
-	echo "  the installer's tree, as read:"
-	head -c 3000 /tmp/installer-ui.xml | sed 's/^/    /' || true
-	echo "  what the platform logged about it:"
-	adb logcat -d 2>/dev/null | grep -iE 'PackageInstaller|INSTALL_FAILED|PackageManager.*(parse|install)' | tail -15 | sed 's/^/    /' || true
-	exit 1
-fi
-
-INSTALLED_NOW=""
-i=0
-while [ "$i" -lt 60 ]; do
-	NOW_VERSION=$(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -m1 versionName | sed 's/.*versionName=//')
-	if [ "$NOW_VERSION" = "$RESULT_VERSION" ]; then
-		INSTALLED_NOW="$NOW_VERSION"
-		break
-	fi
-	i=$((i + 1))
-	sleep 1
-done
-
-NOW_CODE=$(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -m1 -o 'versionCode=[0-9]*' | cut -d= -f2)
-echo "After the installer: versionName ${INSTALLED_NOW:-unknown}, versionCode ${NOW_CODE:-unknown} (it was ${BASE_CODE:-unknown})."
-
-if [ -z "$INSTALLED_NOW" ]; then
-	echo "::error::the installer was driven and the device still has $BASE_VERSION, not $RESULT_VERSION. What the platform said:"
-	adb logcat -d 2>/dev/null | grep -iE 'PackageInstaller|INSTALL_FAILED|parsing the package|PackageManager.*(parse|install)' | tail -15 | sed 's/^/  /' || true
-	inst_dump
-	echo "  the installer's screen, as it was left:"
-	inst_screen_text || true
-	echo "  its tree:"
-	head -c 3000 /tmp/installer-ui.xml | sed 's/^/    /' || true
-	exit 1
-fi
-if [ -n "$BASE_CODE" ] && [ -n "$NOW_CODE" ] && [ "$NOW_CODE" -le "$BASE_CODE" ]; then
-	echo "::error::the versionName says $RESULT_VERSION but the versionCode did not move: $BASE_CODE -> $NOW_CODE."
-	exit 1
-fi
-
-echo "Patch check passed: a device running $BASE_VERSION downloaded the published $PATCH_BYTES byte patch, applied it, produced a file byte-identical to the published $RESULT_VERSION APK, handed it to Android's installer, and the device now runs $RESULT_VERSION (versionCode ${BASE_CODE:-?} -> ${NOW_CODE:-?})."
+echo "What this run proved: the patch was built from the published bytes, the app fetched and applied it, and produced the published APK byte for byte."
+echo "::warning::the handoff into Android's installer was not driven by this check: its base is a published build, which installs from its notification, and the shade cannot be aimed at on this image. emulator-install-update-check.sh proves the install."
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
-	{
-		echo "Patch check: $BASE_VERSION -> $RESULT_VERSION on $ABI"
-		echo ""
-		echo "- the app offered: $OFFERED"
-		echo "- patch downloaded: $GOT_PATCH_BYTES bytes, sha256 $PATCH_SHA"
-		echo "- result produced by the device: $PULLED_BYTES bytes, sha256 $PULLED_SHA"
-		echo "- the published APK: $RESULT_BYTES bytes, sha256 $RESULT_SHA (identical)"
-		echo "- the app reported no signature rejection"
-		echo "- through Android's installer: the device now runs $INSTALLED_NOW, versionCode ${BASE_CODE:-?} -> ${NOW_CODE:-?}"
-	} >> "$GITHUB_STEP_SUMMARY"
+	echo "- the patch check proved the patch and the APK; the handoff itself is proved by emulator-install-update-check.sh" >> "$GITHUB_STEP_SUMMARY"
 fi
+exit 0

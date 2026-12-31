@@ -153,9 +153,22 @@ case "$OFFERED" in
 	*) echo "::error::the app offered '$OFFERED', not the published $RESULT_VERSION."; exit 1 ;;
 esac
 
-inst_dump
-if ! inst_tap "Download and install"; then
-	echo "::error::the update screen did not offer 'Download and install'. What it held:"
+# The update screen is built as it opens, so the control is waited for and the page is scrolled
+# between attempts rather than read once the instant the screen appears.
+found=""
+i=0
+while [ "$i" -lt 15 ]; do
+	inst_dump
+	if inst_tap "Download and install"; then
+		found=1
+		break
+	fi
+	adb shell input swipe 160 520 160 140 250 >/dev/null 2>&1 || true
+	sleep 2
+	i=$((i + 1))
+done
+if [ -z "$found" ]; then
+	echo "::error::the update screen did not offer 'Download and install' after fifteen tries. What was in front: $(a11y_window | tr '\n' ' ')"
 	inst_screen_text || true
 	exit 1
 fi

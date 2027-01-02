@@ -2059,7 +2059,7 @@ public class NvidiatorService extends AccessibilityService {
                                 }
                             }, 180);
                         })
-                        .setNegativeButton("Cancel", null)
+                        .setNegativeButton(getString(R.string.dialog_cancel), null)
                         .create();
                 if (dlg.getWindow() != null) {
                     // The accessibility overlay type works from API 22 and needs no permission, so

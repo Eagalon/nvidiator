@@ -371,29 +371,38 @@ public class OnlineAddonsActivity extends Activity {
                 JSONObject r = new JSONObject(store().callAttr("search", q, pre, offset, PAGE, ch, cat, sort, inc).toString());
                 JSONArray items = r.optJSONArray("items");
                 int tot = r.optInt("total");
-                runOnUiThread(() -> addItems(items, tot, offset));
+                // The "suggested" list comes from Python too, so it is fetched here with the page
+                // rather than on the screen thread. It was the one call into Python this screen made
+                // on the UI thread, and a Python call on the UI thread is a frozen reader: a phone
+                // that has stopped talking until it returns.
+                JSONArray suggested = null;
+                if (offset == 0 && q.isEmpty() && category.isEmpty() && channelIdx == 0 && sortIdx == 0) {
+                    try {
+                        JSONObject sg = new JSONObject(store().callAttr("suggested").toString());
+                        suggested = sg.optJSONArray("items");
+                    } catch (Throwable ignored) { }
+                }
+                final JSONArray sg = suggested;
+                runOnUiThread(() -> addItems(items, tot, offset, sg));
             } catch (Throwable e) {
                 runOnUiThread(() -> say(getString(R.string.online_failed_start)));
             }
         }).start();
     }
 
-    private void addItems(JSONArray items, int tot, int offset) {
+    private void addItems(JSONArray items, int tot, int offset, JSONArray suggested) {
         if (offset != shown) return; // a newer search replaced this one
         total = tot;
         if (offset == 0 && query.isEmpty() && category.isEmpty() && channelIdx == 0 && sortIdx == 0) {
-            // "Suggested" comes first, then "All add-ons".
-            try {
-                JSONObject sg = new JSONObject(store().callAttr("suggested").toString());
-                JSONArray si = sg.optJSONArray("items");
-                if (si != null && si.length() > 0) {
-                    Ui.heading(this, list, getString(R.string.online_suggested), 20);
-                    for (int i = 0; i < si.length(); i++) {
-                        JSONObject o = si.optJSONObject(i);
-                        if (o != null) addItem(o);
-                    }
+            // "Suggested" comes first, then "All add-ons". The list arrived with the page, off the
+            // screen thread; nothing here calls into Python.
+            if (suggested != null && suggested.length() > 0) {
+                Ui.heading(this, list, getString(R.string.online_suggested), 20);
+                for (int i = 0; i < suggested.length(); i++) {
+                    JSONObject o = suggested.optJSONObject(i);
+                    if (o != null) addItem(o);
                 }
-            } catch (Throwable ignored) { }
+            }
             Ui.heading(this, list, getString(R.string.online_all), 20);
         }
         if (items != null) {

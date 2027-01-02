@@ -22,6 +22,7 @@ The manifest is merged with what the host already has, so the patches for older 
 available to someone who is a build behind. See docs/patch-updates.md.
 """
 import argparse
+import datetime
 import json
 import os
 import re
@@ -149,6 +150,70 @@ def _existingManifest(releases, newer, token):
     return {"format": 1, "patches": []}
 
 
+INDEX = "index.json"
+
+
+def _versionOfTag(tag):
+    return tag[1:] if str(tag).startswith("v") else str(tag)
+
+
+def _channelOfVersion(version):
+    """The channel a version name belongs to, the same rule tools/check_version.py applies: a dash
+    starts the prerelease part, and its first word names the channel."""
+    dash = version.find("-")
+    if dash < 0:
+        return "stable"
+    word = version[dash + 1:].split(".")[0].lower()
+    if word in ("dev", "nightly"):
+        return "dev"
+    if word == "beta":
+        return "beta"
+    return "rc"
+
+
+def buildIndex(releases, channel, url_base):
+    """The index the app reads before it asks GitHub anything.
+
+    src/main/python/nvidiator/updateClient.py documents the shape and reads it: every build on this
+    channel, newest first, with the APKs it published and the host path each one will live at. It
+    exists because the check used to fall straight through to GitHub's unauthenticated API, sixty
+    requests an hour per address, and answered "GitHub refused the update check for now" at busy
+    moments. A reader with no writer is why that happened.
+    """
+    builds = []
+    for rel in releases:
+        if rel.get("draft"):
+            continue
+        version = _versionOfTag(rel.get("tag_name"))
+        if _channelOfVersion(version) != channel:
+            continue
+        apks = {}
+        for asset in rel.get("assets") or []:
+            name = str(asset.get("name") or "")
+            if not name.endswith(".apk") or "-DEBUG-SIGNED" in name:
+                continue
+            abi = _abiOf(name)
+            if abi not in ABIS:
+                continue
+            entry = {"url": "%s/%s" % (url_base.rstrip("/"), name),
+                     "size": int(asset.get("size") or 0)}
+            digest = str(asset.get("digest") or "")
+            if digest.startswith("sha256:"):
+                entry["sha256"] = digest[len("sha256:"):]
+            apks[abi] = entry
+        if not apks:
+            continue
+        builds.append({
+            "version": version,
+            "channel": channel,
+            "prerelease": bool(rel.get("prerelease")),
+            "published": str(rel.get("published_at") or rel.get("created_at") or ""),
+            "apks": apks,
+        })
+    updated = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat()
+    return {"schema": 1, "updated": updated, "builds": builds}
+
+
 def publish(repo, gh_token, workdir, url_base, channel, pairs=1):
     """One channel at a time. The patches and the manifest are attached to the release itself, with
     the workflow's own token; the url inside each entry is the host's path, because that is what the
@@ -214,8 +279,19 @@ def publish(repo, gh_token, workdir, url_base, channel, pairs=1):
         json.dump(manifest, f, indent=1, sort_keys=True)
         f.write("\n")
     _uploadAsset(chosen[0][0], manifestAssetName(channel), manifest_path, gh_token)
+
+    # The index the app reads first. Written on every publish, from the releases themselves, so it
+    # cannot describe a build that is not there and cannot go stale: the newest release carries it
+    # and the bot copies it to the host beside the manifest.
+    index = buildIndex(releases, channel, url_base)
+    index_path = os.path.join(workdir, INDEX)
+    with open(index_path, "w", encoding="utf-8") as f:
+        json.dump(index, f, indent=1, sort_keys=True)
+        f.write("\n")
+    _uploadAsset(chosen[0][0], INDEX, index_path, gh_token)
     return {"published": published, "manifestEntries": len(entries),
-            "manifest": manifest, "manifestBytes": os.path.getsize(manifest_path)}
+            "manifest": manifest, "manifestBytes": os.path.getsize(manifest_path),
+            "indexBuilds": len(index["builds"]), "indexBytes": os.path.getsize(index_path)}
 
 
 def main(argv=None):

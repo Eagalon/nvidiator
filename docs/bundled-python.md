@@ -7,9 +7,12 @@ answer when the package could simply be there.
 
 The list is the `pip { ... }` block in `build.gradle`. Three things keep it honest:
 
-- **It is pinned.** Every line names an exact version. Without that, the same commit produces
-  different APKs on different days: `python-bidi` published a release the day after this list was
-  first added, and the next build of the same commit shipped it.
+- **It is pinned.** Every line names an exact version, and `constraints.txt` pins the packages those
+  lines pull in and the Chaquopy native wheels, which no line names. Without that, the same commit
+  produces different APKs on different days: `python-bidi` published a release the day after this
+  list was first added and the next build of the same commit shipped it, and build 6 shipped two
+  APKs from one tree twenty minutes apart because `Pillow` was the one line with no version on it -
+  11.0.0 in one, 13.1.0 in the other, 8 MB apart.
 - **`addonAnalysis.PIP_MODULES` names the same packages**, by import name, and
   `tests/test_bundled_modules.py` fails if the two lists drift apart in either direction. That list
   is what tells the app an add-on's import is supported rather than missing.

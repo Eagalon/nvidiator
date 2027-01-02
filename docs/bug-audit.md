@@ -24,7 +24,11 @@ That matters in three cases. A phone whose TTS engine is slow to start (cold aft
 
 **Who pays.** A person. This is the reader disappearing.
 
-### 2. The update check reads a release index that nothing writes yet (28 December, half fixed)
+Only entry 1 is still open.
+
+## Fixed, and what fixed it
+
+### 2. The update check read a release index that nothing wrote (28 December; fixed in build 7, `tools/publish_patches.py`)
 
 **What it is.** `8b2c67c` made the check read the app's own host first (`<host>/index.json`, `updateClient.py` 293, `checkFromHost` at 410) and fall back to GitHub only when the host cannot answer. The index is the file that can say "there is a newer build for you" with no GitHub at all, can describe a build on a channel this install is not on, and can say whether a build was published as a pre-release. Nothing in the tree writes it: the only two references to `index.json` are the client that reads it and the constant that names it. So today every check that gets past the core still ends at GitHub's unauthenticated API, which is the 60-requests-an-hour-per-address limit that produced the "GitHub refused the update check for now" the owner saw on build 11.
 
@@ -36,7 +40,7 @@ That matters in three cases. A phone whose TTS engine is slow to start (cold aft
 
 **Who pays.** A person, indirectly: it is the difference between an update check that can be refused and one that cannot.
 
-### 3. About and the update screen call a build "stable" from its version alone (28 December, open)
+### 3. About and the update screen called a build "stable" from its version alone (28 December; fixed in build 7)
 
 **What it is.** `Updater.channel()` (`Updater.java` 109-120) reads `BuildConfig.VERSION_NAME` and returns `stable` when there is no dash in it. `AboutActivity` line 49 and `UpdateActivity` line 46 print that. A build whose version carries no marker but which was published as a pre-release therefore describes itself as stable, and the note under it explains a rule the build is not following. This is the half of the owner's third report that is not about GitHub refusing: "it says stable channel, but it is not".
 
@@ -48,7 +52,7 @@ That matters in three cases. A phone whose TTS engine is slow to start (cold aft
 
 **Who pays.** A person, because it is a claim about the build they are holding.
 
-### 4. Copy last phrase says the clipboard is empty when it is the speech history that is (28 December, open, small)
+### 4. Copy last phrase said the clipboard was empty when it was the speech history (28 December; fixed in build 7)
 
 **What it is.** `copyLastPhrase` (`NvidiatorService.java` 2374-2383) walks the speech history; when nothing has been said it speaks "There is no text on the clipboard". The clipboard is not involved, and the sentence is often untrue: there may be plenty on the clipboard. The app already has the right words for this case (`history_empty`, "Nothing has been said yet"), used by the speech-history command at 2359.
 
@@ -60,7 +64,7 @@ That matters in three cases. A phone whose TTS engine is slow to start (cold aft
 
 **Who pays.** A person, mildly. It is the app telling someone something untrue about their own phone.
 
-### 5. The add-on store calls into Python on the screen thread (28 December, open, nobody feels it yet)
+### 5. The add-on store called into Python on the screen thread (28 December; fixed in build 7)
 
 **What it is.** `OnlineAddonsActivity` 386 calls `store().callAttr("suggested")` inside the block that runs on the UI thread, while the rest of that screen takes care to do its Python work on a worker. The call walks the whole catalogue and asks `addonSupport.status` about each suggested entry.
 
@@ -73,8 +77,6 @@ That matters in three cases. A phone whose TTS engine is slow to start (cold aft
 **Who pays.** Only a code reader today; a person later.
 
 ---
-
-## Fixed, and what fixed it
 
 ### 6. Say all never stopped on a page that keeps loading more (25 December; fixed `a986c99`, `78fa3c8`)
 

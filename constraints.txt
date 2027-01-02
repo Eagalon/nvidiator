@@ -1,0 +1,63 @@
+# Every Python package the APK ships, at the version it shipped in build 6.
+#
+# The pip block names exact versions for the packages add-ons import. This file pins the rest:
+# the packages those pull in - certifi, attrs, cffi, idna and so on - and the Chaquopy
+# native wheels, none of which appear on an install line. build.gradle passes this to pip
+# as a constraint, so a commit resolves the same graph every time.
+#
+# Why it exists: build 6 shipped two different APKs from the same tree twenty minutes apart,
+# because Pillow was named without a version and the second build resolved 13.1.0 instead of
+# 11.0.0 - 8,236,468 bytes bigger. A constraint is the only way to hold a package that
+# nothing in the pip block names.
+#
+# Change a version here and in build.gradle together, and say in the commit why.
+
+Markdown==3.11.5
+Pillow==11.0.0
+PyYAML==6.0.3
+Pygments==2.21.1
+SpeechRecognition==3.11.0
+arabic-reshaper==3.1.0
+attrs==26.2.0
+beautifulsoup4==4.15.0
+certifi==2026.11.20
+cffi==1.17.1
+chaquopy-freetype==2.9.1
+chaquopy-libffi==3.3
+chaquopy-libjpeg==1.5.3
+chaquopy-libxml2==2.9.8
+chaquopy-libxslt==1.1.32
+chaquopy-libyaml==0.2.5
+chardet==7.8.0
+charset_normalizer==3.5.3
+click==8.5.1
+cryptography==42.0.8
+fonttools==4.69.1
+h2==4.4.1
+hpack==4.2.0
+html5lib==1.1
+hyperframe==6.2.1
+idna==3.22
+lxml==5.3.0
+mistune==3.4.0
+monotonic==1.6
+num2words==0.5.6
+numpy==2.6.0
+olefile==0.47
+outcome==1.3.0.post0
+psutil==7.1.3
+pycparser==3.13
+pyopenssl==25.1.0
+pypdf==7.4.2
+pysocks==1.7.1
+python-bidi==0.4.2
+requests==2.34.2
+simplejson==4.3.0
+six==1.17.0
+sniffio==1.3.1
+sortedcontainers==2.4.0
+soupsieve==4.1.6
+trio==0.35.0
+typing_extensions==4.16.0
+urllib3==2.8.1
+webencodings==0.6.1

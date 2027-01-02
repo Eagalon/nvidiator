@@ -14,6 +14,47 @@ Write the entry in the commit that sets the version, before the tag.
 
 
 
+## [0.2.2-dev.1+build.7] - 2027-01-02, 0.2.2 dev.1 build 7
+
+### Fixed
+
+- **The update check has an index to read, so it stops being refused.** The app asks the update host
+  for a small index before it asks GitHub anything, and nothing ever wrote that index, so every check
+  ended at GitHub's public API - sixty requests an hour for the whole address - and answered "GitHub
+  refused the update check for now" at busy moments. The publish job now writes the index from the
+  releases themselves and attaches it, so a check reads it and never needs GitHub at all.
+
+- **About and the update screen say the channel the build was published on.** They worked it out
+  from the version string, so a dev build published as a pre-release announced "Update channel:
+  stable" and then explained a rule the build was not following. The release job now records the
+  channel and the pre-release flag in the APK it builds, and the screens read that.
+
+- **Copy last phrase says nothing has been said yet, instead of blaming the clipboard.** With an
+  empty speech history it said "There is no text on the clipboard", which sends a person to check a
+  clipboard that was never involved.
+
+- **The add-on store no longer stops the phone talking while it loads.** One call into Python, for
+  the "suggested" list, ran on the screen thread while everything else on that screen ran on a
+  worker. A Python call there is a frozen reader until it returns.
+
+### Changed
+
+- **One commit now gives one APK.** Every package line in the Python bundle names an exact version,
+  and a new constraints file pins the packages those pull in, so the same commit cannot resolve a
+  different release on a different day. Build 6 showed why: two builds of one tree twenty minutes
+  apart shipped Pillow 11.0.0 and Pillow 13.1.0, and the second was 8 MB bigger.
+
+### Important
+
+- **This is a dev build.** It is signed with the dev channel's key and carries a higher version
+  number, so it replaces build 6 on a phone that already has it.
+
+- **What was not verified on a device.** The emulator's speech-net and reader-guard checks still fail
+  on this image for the device-admin reason, so those two were not exercised by this build's run
+  either. The update index is written by the publish job, but the app only reaches it once the index
+  is copied to the update host beside the manifest; until that copy exists the check falls back to
+  GitHub exactly as before.
+
 ## [0.2.2-dev.1+build.6] - 2027-01-02, 0.2.2 dev.1 build 6
 
 ### Changed

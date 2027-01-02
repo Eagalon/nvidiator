@@ -27,14 +27,21 @@ android {
         applicationId = "com.irondonkey.nvidiator"
         minSdk = 24
         targetSdk = 36
-        versionCode = 91
+        versionCode = 92
         // The number a user reads is R.string.app_version_label ("0.2.1 build 2 pre-release");
         // versionName cannot carry a space. Change the two together: the workflow checks that
         // the label still starts with this number.
         // "+build.2" is semver build metadata: it identifies the build without changing version
         // precedence, so 0.2.1+build.2 still orders as 0.2.1. The number the check compares is
         // everything before the first "+" or "-".
-        versionName = "0.2.2-dev.1+build.6"
+        versionName = "0.2.2-dev.1+build.7"
+        // The channel this APK was published on, and whether it went out as a pre-release, put in
+        // by the release job from the same step that decides both. About and the update screen read
+        // these rather than working the channel out from the version string: a version string says
+        // which line a build is on, not what was published, and About has to be right with no
+        // network. A build made by hand carries neither and falls back to the version.
+        buildConfigField "String", "PUBLISHED_CHANNEL", "\"${project.findProperty('publishedChannel') ?: ''}\""
+        buildConfigField "boolean", "PUBLISHED_PRERELEASE", "${project.findProperty('publishedPrerelease') == 'true'}"
         ndk {
             // Python 3.11 is the last Python Chaquopy builds for 32-bit phones.
             // Python 3.13 (PEP 701 f-strings, newer bundled libraries) dropped 32-bit ABIs.
@@ -149,29 +156,34 @@ chaquopy {
         // PIP_MODULES in nvidiator/addonAnalysis.py).
         pip {
             options "--find-links", "${projectDir}/wheels"
-            install "requests"
-            install "six"
-            install "typing_extensions"
-            install "numpy"
-            install "lxml"
-            install "pypdf"
-            install "psutil"
-            install "simplejson"
-            install "PyYAML"
+            // And a constraint for everything no line here names: the packages these pull in
+            // and the Chaquopy native wheels. Without it a commit still resolves a different
+            // graph on a different day - build 6 shipped Pillow 11.0.0 and Pillow 13.1.0 from the
+            // same tree, 8 MB apart, because Pillow was the one line with no version on it.
+            options "--constraint", "${projectDir}/constraints.txt"
+            install "requests==2.34.2"
+            install "six==1.17.0"
+            install "typing_extensions==4.16.0"
+            install "numpy==2.6.0"
+            install "lxml==5.3.0"
+            install "pypdf==7.4.2"
+            install "psutil==7.1.3"
+            install "simplejson==4.3.0"
+            install "PyYAML==6.0.3"
             // Task 10: more modules add-ons import (import names differ for some:
             // Pillow->PIL, beautifulsoup4->bs4, pyopenssl->OpenSSL, Pygments->pygments).
-            install "Pillow"
-            install "Markdown"
-            install "beautifulsoup4"
-            install "html5lib"
-            install "olefile"
-            install "click"
-            install "Pygments"
-            install "cryptography"
-            install "pyopenssl"
-            install "h2"
-            install "hpack"
-            install "trio"
+            install "Pillow==11.0.0"
+            install "Markdown==3.11.5"
+            install "beautifulsoup4==4.15.0"
+            install "html5lib==1.1"
+            install "olefile==0.47"
+            install "click==8.5.1"
+            install "Pygments==2.21.1"
+            install "cryptography==42.0.8"
+            install "pyopenssl==25.1.0"
+            install "h2==4.4.1"
+            install "hpack==4.2.0"
+            install "trio==0.35.0"
             // Found by scanning the add-on store: imports these add-ons make that the app
             // did not ship. Each is pinned to an exact version, because a pip line without one
             // makes the APK's contents depend on the day it was built: the same commit produced

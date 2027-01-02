@@ -48,6 +48,12 @@ Keep your regular screen reader installed. Test Nvidiator alongside it. Report w
 
 <!-- CHANGELOG:START - generated from CHANGELOG.md by tools/changelog.py --write; do not edit by hand -->
 
+### 0.2.2 dev.1 build 7 - 2 January 2027
+- **The update check has an index to read, so it stops being refused.** The app asks the update host for a small index before it asks GitHub anything, and nothing ever wrote that index, so every check ended at GitHub's public API - sixty requests an hour for the whole address - and answered "GitHub refused the update check for now" at busy moments.
+- **About and the update screen say the channel the build was published on.** They worked it out from the version string, so a dev build published as a pre-release announced "Update channel: stable" and then explained a rule the build was not following.
+- **Copy last phrase says nothing has been said yet, instead of blaming the clipboard.** With an empty speech history it said "There is no text on the clipboard", which sends a person to check a clipboard that was never involved.
+- 4 more changes are in CHANGELOG.md.
+
 ### 0.2.2 dev.1 build 6 - 2 January 2027
 - **The download is 36 MB smaller than build 5's again.** Build 5 began shipping the SpeechRecognition package so that add-ons importing it would load, and that package turned out to carry 43 MB of things an Android phone can never use: 38 MB of PocketSphinx models, whose decoder has no Android build in the Python package index this app builds from, and four flac binaries built for desktop Linux, macOS and Windows.
 - **This is a dev build.** It is signed with the dev channel's key and carries a higher version number, so it replaces build 5 on a phone that already has it.
@@ -58,12 +64,6 @@ Keep your regular screen reader installed. Test Nvidiator alongside it. Report w
 - **Two messages that stayed in English now follow the phone's language.** The add-on removal error and the default report subject were built from literals rather than string resources, so a translated app still said them in English.
 - **The translator's list keeps paragraph breaks.** Six of the app's strings are several paragraphs long, and the TSV flattened each onto one line; they now carry their breaks, so a translator sees the paragraphs the screen shows.
 - 2 more changes are in CHANGELOG.md.
-
-### 0.2.2 dev.1 build 4 - 31 December 2026
-- **The app tells you when the platform takes the reader away.** Twice in one week the reader went silent with the app still running: Android cleared its accessibility service and nothing said so, which leaves a person with no speech, nothing to read, and no way to know why.
-- **Updates install again.** An update downloaded, was checked and was handed to Android's installer, and the installer answered "There was a problem parsing the package" about a file that was exactly the published APK.
-- **An announcement says the day the release was actually published.** The release notes carried a date worked out from when they were written rather than from when the build went out.
-- 1 more change is in CHANGELOG.md.
 
 The full list, with the date of each build and what was not verified in it, is in [CHANGELOG.md](CHANGELOG.md).
 <!-- CHANGELOG:END -->

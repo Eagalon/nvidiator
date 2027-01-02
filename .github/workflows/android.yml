@@ -125,10 +125,21 @@ jobs:
       # setting anywhere that could disagree.
       - name: Work out which channel this build is on
         id: channel
+        env:
+          INPUT_PRERELEASE: ${{ inputs.prerelease }}
         run: |
           VERSION=$(grep -oP 'versionName\s*=\s*"\K[^"]+' build.gradle)
           CHANNEL=$(python3 tools/check_version.py --version "$VERSION")
           echo "channel=$CHANNEL" >> "$GITHUB_OUTPUT"
+          # The pre-release flag the publish job will use, worked out the same way here, because the
+          # APK has to carry the channel it was published on and the APK is built in this job.
+          if [ "$CHANNEL" = "stable" ]; then DERIVED=false; else DERIVED=true; fi
+          case "$INPUT_PRERELEASE" in
+            true) PRERELEASE=true ;;
+            false) PRERELEASE=false ;;
+            *) PRERELEASE=$DERIVED ;;
+          esac
+          echo "prerelease=$PRERELEASE" >> "$GITHUB_OUTPUT"
           {
             echo "### Channel: $CHANNEL"
             echo ""
@@ -345,7 +356,7 @@ jobs:
       # rather than being run and ignored.
       - name: Python tests
         run: |
-          for t in test_about test_addon_api_version test_addon_catalogue_snapshot test_addon_library test_addons test_analysis test_braille_louis test_bridge test_bundled_modules \
+          for t in test_about test_addon_api_version test_addon_catalogue_snapshot test_addon_library test_addons test_analysis test_braille_louis test_bridge test_bundled_modules test_build7_fixes test_publish_index \
                    test_changelog test_console test_displaystring test_emulator_gate test_espeak_files test_exit_codes \
                    test_announcement test_apk_certificate test_fork_pull_requests test_gestures test_patch \
                    test_health test_inbox_gate test_keystores test_menu test_notifications test_own_strings test_package_name \
@@ -428,7 +439,7 @@ jobs:
 
       - name: Build a signed release
         if: env.signed == 'true'
-        run: ./gradlew --no-daemon assembleRelease -PrequireEspeak -PrequireBraille ${{ steps.ingest.outputs.flags }}
+        run: ./gradlew --no-daemon assembleRelease -PrequireEspeak -PrequireBraille ${{ steps.ingest.outputs.flags }} -PpublishedChannel=${{ steps.channel.outputs.channel }} -PpublishedPrerelease=${{ steps.channel.outputs.prerelease }}
 
       # The emulator job drives the About and update screens through DebugTrampoline, which exists
       # only in a debug build. A signed run used to build the release variant alone, which left the
@@ -436,13 +447,13 @@ jobs:
       # is the only one published.
       - name: Build the debug variant as well, for the emulator
         if: env.signed == 'true'
-        run: ./gradlew --no-daemon assembleDebug -PrequireEspeak -PrequireBraille ${{ steps.ingest.outputs.flags }}
+        run: ./gradlew --no-daemon assembleDebug -PrequireEspeak -PrequireBraille ${{ steps.ingest.outputs.flags }} -PpublishedChannel=${{ steps.channel.outputs.channel }} -PpublishedPrerelease=${{ steps.channel.outputs.prerelease }}
 
       - name: Build a debug-signed APK (no keystore in this repository)
         if: env.signed != 'true'
         run: |
           echo "::notice::No ANDROID_KEYSTORE_BASE64 secret, so this APK is debug-signed and must not be published as a release."
-          ./gradlew --no-daemon assembleDebug -PrequireEspeak -PrequireBraille ${{ steps.ingest.outputs.flags }}
+          ./gradlew --no-daemon assembleDebug -PrequireEspeak -PrequireBraille ${{ steps.ingest.outputs.flags }} -PpublishedChannel=${{ steps.channel.outputs.channel }} -PpublishedPrerelease=${{ steps.channel.outputs.prerelease }}
 
       # The report screen must stay unstartable from outside in release. The merged manifests
       # are printed for both variants rather than asserted, so the rule is visible in the log.

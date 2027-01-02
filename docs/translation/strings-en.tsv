@@ -3,7 +3,7 @@
 # name<TAB>english. \n marks a line break in the app: keep it, and keep %1$s and friends.
 # When you write the XML, escape an apostrophe as \' and an ampersand as &amp;.
 app_name	Nvidiator
-app_version_label	0.2.2 dev.1 build 6
+app_version_label	0.2.2 dev.1 build 7
 service_label	Nvidiator (Android port)
 service_summary	Unofficial screen reader with NVDA's sounds, wording and Python console
 service_description	Nvidiator is an unofficial screen reader that brings NVDA's sounds, wording, translations and Python console to Android. It is not made or endorsed by NV Access.\n\nBefore you turn it on: the accessibility shortcut (hold both volume keys) still works while Nvidiator is on, so you can always turn TalkBack back on. If no speech starts within 15 seconds, Nvidiator turns itself off.\n\nNvidiator can read everything on the screen and perform actions for you, like any screen reader.
@@ -593,7 +593,7 @@ report_failed_message	The report could not be filed. Try again in a minute.
 update_title	Check for updates
 update_installed	Installed: Nvidiator %1$s
 update_channel_line	Update channel: %1$s
-update_channel_note	The channel comes from the version that is installed, not from a setting, and each channel has its own signing key and its own update path. A stable build is only offered stable builds, a release candidate is also offered stable ones, a beta is offered betas, release candidates and stable, and a dev build sees every channel.
+update_channel_note	The channel is the one this build was published on, recorded when it was built, and each channel has its own signing key and its own update path. A stable build is only offered stable builds, a release candidate is also offered stable ones, a beta is offered betas, release candidates and stable, and a dev build sees every channel.
 update_channel_stable	stable
 update_channel_beta	beta
 update_channel_dev	dev

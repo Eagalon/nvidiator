@@ -103,12 +103,19 @@ final class Updater {
     }
 
     /**
-     * The channel this install follows, worked out from its own version: nothing to choose, and no
-     * setting that could disagree. A version with no prerelease part is stable; -dev.N, -beta.N and
-     * -rc.N are the other three. Each channel has its own signing key and its own update path, so
+     * The channel this install follows: what the release job recorded when it built this APK, and
+     * for a build made by hand, worked out from its own version. Nothing to choose, and no setting
+     * that could disagree. A version with no prerelease part is stable; -dev.N, -beta.N and -rc.N
+     * are the other three. Each channel has its own signing key and its own update path, so
      * this is the only thing that decides which releases and which patches this install can see.
      */
     static String channel() {
+        // What the release job recorded when it built this APK, which is the truth About has to
+        // show with no network: a build on the dev line published as a pre-release is dev, and the
+        // version string alone cannot say whether it was published at all.
+        if (BuildConfig.PUBLISHED_CHANNEL != null && !BuildConfig.PUBLISHED_CHANNEL.isEmpty()) {
+            return BuildConfig.PUBLISHED_CHANNEL;
+        }
         String v = BuildConfig.VERSION_NAME;
         int dash = v.indexOf('-');
         if (dash < 0) return "stable";

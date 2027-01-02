@@ -2425,7 +2425,9 @@ public class NvidiatorService extends AccessibilityService {
             String s = hist.get(i);
             if (s != null && !s.trim().isEmpty()) { last = s; break; }
         }
-        if (last.isEmpty()) { speak(m("clipboardEmpty", "There is no text on the clipboard"), true); return; }
+        // Nothing has been said yet is not the same as an empty clipboard: saying the clipboard is
+        // empty sends a person to check a clipboard that was never involved.
+        if (last.isEmpty()) { speak(getString(R.string.history_empty), true); return; }
         pyCopyToClip(last);
         main.post(() -> Sounds.play("clipboardPush"));
         speak(getString(R.string.copied_last), true);

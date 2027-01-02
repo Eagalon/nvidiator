@@ -756,6 +756,12 @@ jobs:
     needs: build
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    # A ceiling, not a target: the checks take about six minutes. On 1 January 2027 one run sat for
+    # thirty-nine minutes after its last output and only ended when somebody cancelled it, because a
+    # step with no timeout waits as long as the device is silent. Twenty-five minutes is generous
+    # for a run that boots an emulator, installs one APK and drives a few screens, and short enough
+    # that a wedged device is a red run rather than an afternoon.
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
 
@@ -773,6 +779,9 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - uses: reactivecircus/android-emulator-runner@v2
+        # The step gets its own ceiling as well as the job: the action runs the script below as one
+        # long command, so a single blocked call inside it would otherwise hold the whole job open.
+        timeout-minutes: 20
         env:
           # Empty on a push, "true" only when a person ticked it on a dispatch.
           FILE_REPORT: ${{ inputs.file_report }}

@@ -11,7 +11,15 @@
 # emulator. The screen is driven by an intent that only a debug build honours.
 set -e
 
-adb wait-for-device
+# Every adb call is bounded. A device that stops answering used to cost a whole job: on 1 January
+# 2027, run 53095004706 printed its last line at 05:38:03 and then sat until it was cancelled at
+# 06:17:51, thirty-nine minutes later, because one adb call never returned and nothing in these
+# checks had a timeout. ADB_TIMEOUT is seconds per call; the places that legitimately wait for a
+# device to appear use their own, longer bound.
+ADB_TIMEOUT=${ADB_TIMEOUT:-60}
+adb() { command timeout "$ADB_TIMEOUT" adb "$@"; }
+
+timeout 300 adb wait-for-device
 
 i=0
 while [ "$i" -lt 60 ]; do

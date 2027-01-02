@@ -17,7 +17,15 @@
 # pass without ever creating the case it exists to test.
 set -e
 
-adb wait-for-device
+# Every adb call is bounded. A device that stops answering used to cost a whole job: on 1 January
+# 2027, run 53095004706 printed its last line at 05:38:03 and then sat until it was cancelled at
+# 06:17:51, thirty-nine minutes later, because one adb call never returned and nothing in these
+# checks had a timeout. ADB_TIMEOUT is seconds per call; the places that legitimately wait for a
+# device to appear use their own, longer bound.
+ADB_TIMEOUT=${ADB_TIMEOUT:-60}
+adb() { command timeout "$ADB_TIMEOUT" adb "$@"; }
+
+timeout 300 adb wait-for-device
 PKG=com.irondonkey.nvidiator.sidebyside
 DOOR=com.irondonkey.nvidiator.DebugTrampoline
 DOORLOG=NvidiatorTrampoline
@@ -216,28 +224,66 @@ head -1 /tmp/settings-a11y.txt
 sed -n 's/.*desc="\([^"]*\)".*/  desc: \1/p' /tmp/settings-a11y.txt | grep -v 'desc: $' | head -10
 
 # The language spinner, by its description, and where to tap it.
-python3 - <<'PY'
+#
+# Since v0.2 the settings screen is a list of categories, so the spinner is behind "General" and
+# not on the screen the app opens. This check used to look only at that first screen and report
+# "no node describes itself as the language spinner" (run 53095004706, 1 January 2027), which read
+# as an accessibility defect in the app and was a stale check: the spinner does carry a
+# description, it was simply one level in. So the check looks, and if what is in front of it is
+# the category list it opens General and looks again.
+#
+# Exit 0 means the spinner's position is in /tmp/spin-xy.txt, 2 means the category list is up and
+# General's position is in /tmp/cat-xy.txt, 1 means neither was there.
+find_spinner() {
+python3 - <<'FINDSPINNER'
 import re, sys
 lines = open("/tmp/settings-a11y.txt", encoding="utf-8").read().splitlines()
-sp = None
+
+def at(line):
+    m = re.search(r"at=(\d+),(\d+)", line)
+    return (m.group(1), m.group(2)) if m else None
+
 for line in lines:
     m = re.search(r'desc="([^"]*)"', line)
     if m and "language" in m.group(1).lower():
-        sp = line
-        break
-if sp is None:
-    print("::error::no node describes itself as the language spinner")
-    print("  the tree held %d lines; here they are, so the next run knows which window it read:" % len(lines))
-    for line in lines[:40]:
-        print("    %s" % line)
-    sys.exit(1)
-xy = re.search(r"at=(\d+),(\d+)", sp)
-if not xy:
-    print("::error::the language spinner has no position in the tree: %s" % sp)
-    sys.exit(1)
-open("/tmp/spin-xy.txt", "w").write("%s %s\n" % (xy.group(1), xy.group(2)))
-print("The language spinner is at %s,%s: %s" % (xy.group(1), xy.group(2), sp.strip()))
-PY
+        p = at(line)
+        if p is None:
+            print("::error::the language spinner has no position in the tree: %s" % line)
+            sys.exit(1)
+        open("/tmp/spin-xy.txt", "w").write("%s %s\n" % p)
+        print("The language spinner is at %s,%s: %s" % (p[0], p[1], line.strip()))
+        sys.exit(0)
+
+# Not on this screen. If this is the category list, General is the door to the panel it is on.
+for line in lines:
+    m = re.search(r'text="([^"]*)"', line)
+    if m and m.group(1).strip().lower() == "general":
+        p = at(line)
+        if p is not None:
+            open("/tmp/cat-xy.txt", "w").write("%s %s\n" % p)
+            print("This is the category list; General is at %s,%s" % p)
+            sys.exit(2)
+
+print("::error::no node describes itself as the language spinner, and no General category to open either")
+print("  the tree held %d lines; here they are, so the next run knows which window it read:" % len(lines))
+for line in lines[:40]:
+    print("    %s" % line)
+sys.exit(1)
+FINDSPINNER
+}
+
+found=0
+find_spinner || found=$?
+if [ "$found" -eq 2 ]; then
+	adb shell input tap $(cat /tmp/cat-xy.txt)
+	sleep 3
+	a11y_dump /tmp/settings-a11y.txt || exit 1
+	find_spinner || found=$?
+fi
+if [ "$found" -ne 0 ]; then
+	echo "::error::the language spinner could not be reached: the General category was opened and the panel it built has no node describing itself as the language spinner"
+	exit 1
+fi
 
 adb shell input tap $(cat /tmp/spin-xy.txt)
 sleep 2

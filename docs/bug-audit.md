@@ -26,6 +26,24 @@ That matters in three cases. A phone whose TTS engine is slow to start (cold aft
 
 Only entry 1 is still open.
 
+### 10. A downloaded APK is never checked against the digest the index carries (2 January, open, small)
+
+**What it is.** The release index carries a `sha256` for every APK it offers, and nothing in the app
+reads it. `updateClient.download` checks that the address is https and that the file is under the
+size cap, and the handoff to Android's installer takes the file as it arrived. So a wrong or
+substituted APK would be installed if it came over https from the address the index named, and the
+digest that could have caught it is decoration.
+
+**How it is known.** `updateClient.py`: `sha256` appears in the documented index shape and in
+`pickFromIndex`'s entry, and in the download path it does not appear at all. Read on dev at `abf4ab3`.
+
+**What a fix takes.** Hash the file as it downloads and compare it with the entry's digest before
+the installer handoff, and refuse with the reason if they differ. Small and provable, and it needs a
+test with a wrong digest. Not in build 7 because build 7 was about the packaging and the four
+defects above; it is queued for the next build.
+
+---
+
 ## Fixed, and what fixed it
 
 ### 2. The update check read a release index that nothing wrote (28 December; fixed in build 7, `tools/publish_patches.py`)

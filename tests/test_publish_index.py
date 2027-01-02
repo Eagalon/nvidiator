@@ -56,7 +56,7 @@ releases = [
 	]),
 ]
 
-index = publish_patches.buildIndex(releases, "dev", "https://ttbot.example/nvidiator-updates")
+index = publish_patches.buildIndex(releases, "dev", "Eagalon/nvidiator")
 
 check("the schema number the reader expects", index.get("schema"), 1)
 check("only builds on this channel", [b["version"] for b in index["builds"]],
@@ -65,8 +65,8 @@ check("newest first", index["builds"][0]["version"], "0.2.2-dev.1+build.7")
 check("pre-release is carried, because About needs it", index["builds"][0]["prerelease"], True)
 check("only the two shipped ABIs", sorted(index["builds"][0]["apks"]), ["arm64-v8a", "universal"])
 check("no debug-signed APK is offered", [k for k, v in index["builds"][0]["apks"].items() if "-DEBUG-SIGNED" in v["url"]], [])
-check("the url is the host's path", index["builds"][0]["apks"]["arm64-v8a"]["url"],
-	"https://ttbot.example/nvidiator-updates/nvidiator-NVDA-sidebyside-arm64-v8a-release.apk")
+check("the url is the release's own download path", index["builds"][0]["apks"]["arm64-v8a"]["url"],
+	"https://github.com/Eagalon/nvidiator/releases/download/v0.2.2-dev.1+build.7/nvidiator-NVDA-sidebyside-arm64-v8a-release.apk")
 check("the size is carried", index["builds"][0]["apks"]["arm64-v8a"]["size"], 90000000)
 check("the digest is carried without its prefix", index["builds"][0]["apks"]["arm64-v8a"]["sha256"], "a" * 64)
 
@@ -75,8 +75,8 @@ check("the digest is carried without its prefix", index["builds"][0]["apks"]["ar
 builds = index["builds"]
 newer = updateClient.pickFromIndex(builds, "0.2.2-dev.1+build.5", "arm64-v8a")
 check("a phone on build 5 is offered build 7", (newer or {}).get("version"), "0.2.2-dev.1+build.7")
-check("and the url it is given is the host's", (newer or {}).get("url"),
-	"https://ttbot.example/nvidiator-updates/nvidiator-NVDA-sidebyside-arm64-v8a-release.apk")
+check("and the url it is given is the release's", (newer or {}).get("url"),
+	"https://github.com/Eagalon/nvidiator/releases/download/v0.2.2-dev.1+build.7/nvidiator-NVDA-sidebyside-arm64-v8a-release.apk")
 check("a phone on build 5 is told nothing about a build it is not on",
 	updateClient.installedEntry(builds, "0.2.2-dev.1+build.5"), None)
 newer = updateClient.pickFromIndex(builds, "0.2.2-dev.1+build.7", "arm64-v8a")
@@ -88,7 +88,7 @@ check("a universal phone takes the universal APK",
 	(updateClient.pickFromIndex(builds, "0.2.2-dev.1+build.5", "universal") or {}).get("version"), "0.2.2-dev.1+build.7")
 
 # A release with no APK is not a build anyone can install.
-empty = publish_patches.buildIndex([release("v0.2.2-dev.1+build.8", True, [])], "dev", "https://x")
+empty = publish_patches.buildIndex([release("v0.2.2-dev.1+build.8", True, [])], "dev", "Eagalon/nvidiator")
 check("a release with no APK is left out", empty["builds"], [])
 
 print("%d failed" % fails)

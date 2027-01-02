@@ -130,7 +130,17 @@ and GitHub's release list gives per release rather than per build.
 
 `channel` is the build's own channel; when it is missing the app reads it from the version marker,
 which is the same rule as everywhere else. `prerelease` is carried and reported, and it never gates
-receipt. `apks` is keyed by ABI, with `universal` as the fallback for a phone whose own ABI is not
+receipt. The `url` of each APK is the release's own download path,
+`https://github.com/<repo>/releases/download/<tag>/<asset>`, not a copy on the host: the APKs are
+tens of MB and the host is small, and a release download is not the rate-limited `api.github.com`
+the check used to fall back to.
+
+**The `sha256` is a record, not a check.** It is written from the release asset's digest and carried
+in the file, and nothing in the app verifies a downloaded APK against it: the download path checks
+that the address is https and the size is under the cap, and then hands the file to the installer.
+Until the app verifies it, the digest is there for a person or a script reading the index, and it
+proves nothing on its own. Verifying the APK against it before the handoff is queued as an app
+change for the next build, and this paragraph goes when it lands. `apks` is keyed by ABI, with `universal` as the fallback for a phone whose own ABI is not
 listed; an entry with no APK for this phone is skipped rather than offered.
 
 The order a check follows, and what each step means:

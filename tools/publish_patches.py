@@ -171,7 +171,18 @@ def _channelOfVersion(version):
     return "rc"
 
 
-def buildIndex(releases, channel, url_base):
+def assetUrl(repo, tag, name):
+    """Where a person's phone downloads this asset from: the release's own download path.
+
+    Not the mirror. The mirror serves the manifest and the index, which are small; the APKs are
+    122 MB and the patches are tens of MB, and copying those through it per build is a lot of
+    traffic for something GitHub already serves. It also keeps the check out of api.github.com,
+    which is where the sixty-requests-an-hour limit lives: a release download is a different host
+    and is not rate limited the same way."""
+    return "https://github.com/%s/releases/download/%s/%s" % (repo, tag, name)
+
+
+def buildIndex(releases, channel, repo):
     """The index the app reads before it asks GitHub anything.
 
     src/main/python/nvidiator/updateClient.py documents the shape and reads it: every build on this
@@ -195,7 +206,7 @@ def buildIndex(releases, channel, url_base):
             abi = _abiOf(name)
             if abi not in ABIS:
                 continue
-            entry = {"url": "%s/%s" % (url_base.rstrip("/"), name),
+            entry = {"url": assetUrl(repo, str(rel.get("tag_name") or ""), name),
                      "size": int(asset.get("size") or 0)}
             digest = str(asset.get("digest") or "")
             if digest.startswith("sha256:"):
@@ -283,7 +294,7 @@ def publish(repo, gh_token, workdir, url_base, channel, pairs=1):
     # The index the app reads first. Written on every publish, from the releases themselves, so it
     # cannot describe a build that is not there and cannot go stale: the newest release carries it
     # and the bot copies it to the host beside the manifest.
-    index = buildIndex(releases, channel, url_base)
+    index = buildIndex(releases, channel, repo)
     index_path = os.path.join(workdir, INDEX)
     with open(index_path, "w", encoding="utf-8") as f:
         json.dump(index, f, indent=1, sort_keys=True)

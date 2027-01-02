@@ -137,15 +137,41 @@ adb shell am start -W -n "$PKG/$DOOR" --es target settings --es openAddonPanel "
 # platform hands a screen reader, so the check turns one on the way a person would.
 reader_on || exit 1
 
+# The add-on's settings open on its own donation prompt the first time, and that prompt is the
+# window the tree reports, so a check that only looks for the panel waits behind it until something
+# else stops the run. The owner decided on 26 December that the prompt stays, so the check does what
+# a person does: tick "do not show this again", close it, and read the panel it was covering. This
+# was already done on dev and was missing here, which is why this check sat for twenty minutes on
+# main's base (runs 53255242469 and 53258223604, 2 January 2027).
+dismiss_donation() {
+	tick=$(sed -n 's/.*text="do not show this again".*at=\([0-9]*\),\([0-9]*\).*/\1 \2/p' /tmp/addon-panel.txt | head -1)
+	close_xy=$(sed -n 's/.*text="close".*at=\([0-9]*\),\([0-9]*\).*/\1 \2/p' /tmp/addon-panel.txt | head -1)
+	echo "The add-on's donation prompt is in front of its settings. Ticking it off and closing it the way a person would."
+	if [ -n "$tick" ]; then adb shell input tap $tick; sleep 1; else echo "  no 'do not show this again' box was in the tree"; fi
+	if [ -n "$close_xy" ]; then adb shell input tap $close_xy; sleep 2; else echo "  no close button was in the tree"; fi
+}
+
+# Bounded the way the adb calls are: a wait with no ceiling is a run that sits until the job dies,
+# and says nothing about what it was waiting for when it does. The deadline is stated in the error.
+PANEL_WAIT=${PANEL_WAIT:-300}
+panel_started=$(date +%s)
 found=""
 i=0
 silent=0
 while [ "$i" -lt 90 ]; do
+	if [ $(($(date +%s) - panel_started)) -ge "$PANEL_WAIT" ]; then
+		echo "Waited ${PANEL_WAIT}s for the add-on's settings panel and stopped there."
+		break
+	fi
 	if a11y_dump /tmp/addon-panel.txt 6; then
 		silent=0
 		if grep -qi "$LABEL" /tmp/addon-panel.txt; then
 			found="yes"
 			break
+		fi
+		if grep -qi 'support navSounds development' /tmp/addon-panel.txt; then
+			dismiss_donation
+			continue
 		fi
 	else
 		# Three dumps in a row that produced nothing mean the door or the service is gone, and
@@ -160,7 +186,8 @@ while [ "$i" -lt 90 ]; do
 	sleep 1
 done
 if [ -z "$found" ]; then
-	echo "::error::the add-on's settings panel never appeared (no node naming '$LABEL'). Nothing was tested."
+	echo "::error::the add-on's settings panel never appeared within ${PANEL_WAIT}s (no node naming '$LABEL'). Nothing was tested."
+	echo "  the last tree line it read: $(grep -v '^[[:space:]]*$' /tmp/addon-panel.txt 2>/dev/null | tail -1)"
 	a11y_dump /tmp/addon-panel.txt || true
 	python3 - <<'PY'
 import re

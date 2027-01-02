@@ -101,5 +101,24 @@ if os.path.exists(WHEEL):
 	check("the pin is the wheel that is in the tree",
 		sorted(set(re.findall(r'install\s+"SpeechRecognition==([^"]+)"', gradle))), ["3.11.0.post1"])
 
+# The constraints file must agree with every pinned install line. Build 7's first build died on
+# "The user requested SpeechRecognition==3.11.0.post1 / The user requested (constraint)
+# speechrecognition==3.11.0", because the constraint was copied from a resolved list taken before the
+# local wheel existed. Nothing but this check stands between the two files disagreeing.
+CONSTRAINTS = os.path.join(ROOT, "constraints.txt")
+pinned = dict(re.findall(r'install\s+"([^"=]+)==([^"]+)"', gradle))
+constraints = {}
+if os.path.exists(CONSTRAINTS):
+	for line in open(CONSTRAINTS, encoding="utf-8"):
+		line = line.strip()
+		if not line or line.startswith("#"):
+			continue
+		name, _, ver = line.partition("==")
+		constraints[name.lower()] = ver
+check("the constraints file is there", os.path.exists(CONSTRAINTS), True)
+check("every pinned install line agrees with the constraints file",
+	sorted("%s %s!=%s" % (n, v, constraints.get(n.lower())) for n, v in pinned.items()
+		if constraints.get(n.lower()) != v), [])
+
 print("%d failed" % fails)
 sys.exit(1 if fails else 0)

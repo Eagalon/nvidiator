@@ -141,8 +141,26 @@ a11y_dump() {
 			adb logcat -d -s NvidiatorA11y | sed 's/^.*NvidiatorA11y: //' | tr -d '\r' > "$a11y_file"
 		fi
 	fi
+	# The service can be bound again and still answer "not connected" for a while: after a core-mode
+	# restart the app destroys the old service and the new one has to come up before its bridge can
+	# read anything. On 2 January 2027 the settings check gave up at that point and the very next
+	# dump, seconds later, read 18 nodes (run 53267161371). So the app's own answer is asked again,
+	# patiently, before it is taken as the answer.
 	if grep -q 'accessibility service is not connected' "$a11y_file"; then
-		echo "::error::the app's accessibility service is not connected, so there is no tree to read - twice, three seconds apart, and again after the harness put the service back. That is the app's own answer, not a slow screen."
+		a11y_i=0
+		while [ "$a11y_i" -lt 12 ] && grep -q 'accessibility service is not connected' "$a11y_file"; do
+			sleep 5
+			adb shell am broadcast -a com.irondonkey.nvidiator.DUMP -p "$PKG" >/dev/null 2>&1
+			sleep 2
+			adb logcat -d -s NvidiatorA11y | sed 's/^.*NvidiatorA11y: //' | tr -d '\r' > "$a11y_file"
+			a11y_i=$((a11y_i + 1))
+		done
+		if ! grep -q 'accessibility service is not connected' "$a11y_file"; then
+			echo "The reader came back after the wait, so the tree was read: $(grep -c '^A11Y' "$a11y_file") lines."
+		fi
+	fi
+	if grep -q 'accessibility service is not connected' "$a11y_file"; then
+		echo "::error::the app's accessibility service is not connected, so there is no tree to read - twice, three seconds apart, again after the harness put the service back, and through a further 60 seconds of asking. That is the app's own answer, not a slow screen."
 		echo "  the app's process: $(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')"
 		echo "  the service the platform is asked for: $(adb shell settings get secure enabled_accessibility_services 2>/dev/null | tr -d '\r')"
 		echo "  what the platform says about the service itself:"

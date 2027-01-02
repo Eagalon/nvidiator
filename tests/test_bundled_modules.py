@@ -90,6 +90,14 @@ if os.path.exists(WHEEL):
 	check("it carries the module an add-on imports", "speech_recognition/__init__.py" in names, True)
 	check("and no PocketSphinx models", [n for n in names if "pocketsphinx-data" in n], [])
 	check("and no flac binaries", [os.path.basename(n) for n in names if os.path.basename(n).startswith("flac-")], [])
+	# Chaquopy reads each RECORD row back as path, hash, size, and dies on an empty size with
+	# "ValueError: invalid literal for int() with base 10: ''". pip accepts "path,," happily, so
+	# only this check stands between a wheel that installs here and one that packages there.
+	with zipfile.ZipFile(WHEEL) as zf:
+		record = zf.read("speechrecognition-3.11.0.post1.dist-info/RECORD").decode("utf-8").splitlines()
+	rows = [r for r in record if not r.endswith("/RECORD,,")]
+	check("every RECORD row carries a hash and a size",
+		[r for r in rows if len(r.split(",")) < 3 or not r.split(",")[1].startswith("sha256=") or not r.split(",")[2].isdigit()], [])
 	check("the pin is the wheel that is in the tree",
 		sorted(set(re.findall(r'install\s+"SpeechRecognition==([^"]+)"', gradle))), ["3.11.0.post1"])
 

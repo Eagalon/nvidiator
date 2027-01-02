@@ -28,6 +28,7 @@ build.gradle is what points pip here.
 Run:  python3 tools/build_speechrecognition_wheel.py --sdist /path/to/speechrecognition-3.11.0.tar.gz
 """
 import argparse
+import base64
 import hashlib
 import os
 import sys
@@ -128,15 +129,28 @@ def main():
 	written = []
 	def add(zf, name, payload):
 		zf.writestr(name, payload)
-		written.append(name)
+		written.append((name, payload))
+
+	def record_line(name, payload):
+		"""One RECORD row: path, sha256=<base64url without padding>, size in bytes.
+
+		The hashes and sizes are not optional here. A row of "path,," is legal for pip, but
+		Chaquopy reads the size back out of it and dies with
+		"ValueError: invalid literal for int() with base 10: ''" before it packages anything.
+		"""
+		if isinstance(payload, str):
+			payload = payload.encode("utf-8")
+		digest = hashlib.sha256(payload).digest()
+		encoded = base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
+		return "%s,sha256=%s,%d\n" % (name, encoded, len(payload))
 
 	with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
 		for rel in sorted(entries):
 			add(zf, rel, entries[rel])
 		add(zf, DIST_INFO + "/METADATA", metadata)
 		add(zf, DIST_INFO + "/WHEEL", wheel)
-		record = "".join("%s,,\n" % n for n in written)
-		record += DIST_INFO + "/RECORD,,\n"
+		record = "".join(record_line(n, b) for n, b in written)
+		record += "%s/RECORD,,\n" % DIST_INFO
 		zf.writestr(DIST_INFO + "/RECORD", record)
 
 	total = sum(os.path.getsize(os.path.join(args.out, WHEEL_NAME)) for _ in [0])

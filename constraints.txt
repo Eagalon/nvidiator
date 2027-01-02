@@ -14,7 +14,7 @@
 # Change a version here and in build.gradle together, and say in the commit why.
 
 Markdown==3.11.5
-Pillow==11.0.0
+Pillow==13.1.0
 PyYAML==6.0.3
 Pygments==2.21.1
 SpeechRecognition==3.11.0.post1

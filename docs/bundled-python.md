@@ -47,6 +47,24 @@ Two of the pins are older than the newest release, and both for a reason the bui
   the APK nobody had chosen it. The pins say which versions ship, and this says why they are the
   ones that can.
 
+## Which add-ons need a package, and what the catalogue cannot say
+
+The APK carries the add-on store's catalogue, and it cannot answer this question. Each of its 893
+entries carries the id, name, publisher, version, channel, download address, checksum, minimum NVDA
+version and when it was last tested - and nothing about what the add-on imports. The analysis that
+does know is `nvidiator/addonAnalysis.py`, and it runs on the package, not on the catalogue: the
+store calls it when an add-on is downloaded. `addonSupport.py` records only the verdict, so a package
+bundled for add-ons leaves no per-add-on record behind it.
+
+That is why `Pillow` is here, and it was settled the expensive way on 2 January 2027: every package
+in the live catalogue was downloaded once and searched for `import PIL` or `from PIL`. 821 of the
+893 were read (55 were over 30 MB and skipped, 17 failed to download) and 21 of them import PIL -
+`docImages`, `AIAssistant`, `nvdaClipboard`, `touchwiz-access`, `AIContentDescriber`, `CaptionLocal`,
+`visionAccess`, `YoutubePlus`, `emailComposer`, `vm_auto_maition`, `ricerca_testuale_accesso_digitale`,
+`hardSubReader` and others. Some carry their own copy inside the add-on and some use the app's, so
+the number is an upper bound on who needs it and not zero either way. Dropping it would turn those
+add-ons off, so it stays, pinned to the current release rather than to whatever a build resolved.
+
 ## One of them is built here, not taken from the index
 
 `SpeechRecognition` is installed as `3.11.0.post1`, and that version exists only in this

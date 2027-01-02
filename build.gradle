@@ -172,7 +172,13 @@ chaquopy {
             install "PyYAML==6.0.3"
             // Task 10: more modules add-ons import (import names differ for some:
             // Pillow->PIL, beautifulsoup4->bs4, pyopenssl->OpenSSL, Pygments->pygments).
-            install "Pillow==11.0.0"
+            // Current, not the 11.0.0 builds 4 and 5 happened to resolve: 11.0.0 predates the
+            // fixes in 11.2.1 (an undefined shift reading compressed DDS images) and 11.3.0
+            // (CVE-2025-48379, a heap buffer overflow writing large DDS images). Nothing in the
+            // app imports PIL, so this is not an exploit path today, but pinning an old library
+            // for bytes buys nothing. It stays because add-ons may import it; see
+            // docs/bundled-python.md for why that cannot be settled from the APK.
+            install "Pillow==13.1.0"
             install "Markdown==3.11.5"
             install "beautifulsoup4==4.15.0"
             install "html5lib==1.1"

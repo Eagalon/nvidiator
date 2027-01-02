@@ -145,6 +145,16 @@ if [ "$before" != "$WANT" ]; then
 fi
 echo "Saved language before opening Settings: $before"
 
+# The accessibility service is the one thing that can start the core before the door speaks: the
+# platform starts it, not the intent, and it calls NvdaPy.ensure the moment it is bound. On
+# 2 January 2027 that beat the door by 87 milliseconds - "core: ensure: entered" at .809, the
+# door's "the core will not start in this process" at .896, Python.start finishing at 14.856 - so
+# the screen built with 63 languages and the check's whole premise was gone. A core-less start
+# therefore has to have no service to race it, and the service is put back the moment the screen
+# has been read.
+reader_saved=$(adb shell settings get secure enabled_accessibility_services 2>/dev/null | tr -d '\r')
+adb shell settings delete secure enabled_accessibility_services >/dev/null 2>&1
+sleep 1
 adb shell am force-stop "$PKG"
 adb logcat -c
 echo "Opening Settings with no core, which is what an empty language list looks like."
@@ -165,6 +175,14 @@ if [ -z "$built" ]; then
 	exit 1
 fi
 echo "Settings built: $built"
+
+# The reader goes back before anything else reads the screen: the checks after this one expect the
+# device the way this one found it.
+if [ -n "$reader_saved" ] && [ "$reader_saved" != "null" ]; then
+	adb shell settings put secure enabled_accessibility_services "$reader_saved" >/dev/null 2>&1
+	adb shell settings put secure accessibility_enabled 1 >/dev/null 2>&1
+	echo "The reader setting is back: $reader_saved"
+fi
 
 case "$built" in
 	*fromCore=0*) echo "The language list came back empty from the core, which is the case this check needs." ;;

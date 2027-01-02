@@ -99,9 +99,8 @@ public class ReportActivity extends Activity {
         autosend = BuildConfig.DEBUG && getIntent().getBooleanExtra("autosend", false);
         autotrim = BuildConfig.DEBUG && getIntent().getBooleanExtra("autotrim", false);
         if (autosend || autotrim) {
-            subject.setText(value(getIntent().getStringExtra("subject"), "Emulator install check"));
-            body.setText(value(getIntent().getStringExtra("body"),
-                    "This report was filed by an installed debug build to prove the path works."));
+            subject.setText(value(getIntent().getStringExtra("subject"), getString(R.string.report_debug_subject)));
+            body.setText(value(getIntent().getStringExtra("body"), getString(R.string.report_debug_body)));
         }
         if (autotrim) {
             // The editor is the thing under test, so the door opens it rather than sending.
@@ -370,7 +369,7 @@ public class ReportActivity extends Activity {
                 String error = uploadError(answer);
                 String sent = sentDigest(answer);
                 if (error.isEmpty() && !sent.isEmpty() && !sent.equals(digest)) {
-                    error = "the text changed on the way out";
+                    error = getString(R.string.report_upload_mismatch);
                     Log.i(TAG, "UPLOAD-MISMATCH " + it.name + " java=" + digest + " python=" + sent);
                 }
                 Log.i(TAG, "UPLOAD-PROOF " + it.name + " bytes=" + utf8Length(text)

@@ -1,21 +1,23 @@
-# The app's own strings, as English. Generated from src/main/res/values/strings.xml.
-# name	english
+# The app's own strings, as English, for a translator.
+# Generated from src/main/res/values/strings.xml by tools/make_translator_list.py.
+# name<TAB>english. \n marks a line break in the app: keep it, and keep %1$s and friends.
+# When you write the XML, escape an apostrophe as \' and an ampersand as &amp;.
 app_name	Nvidiator
 app_version_label	0.2.2 dev.1 build 2
 service_label	Nvidiator (Android port)
 service_summary	Unofficial screen reader with NVDA's sounds, wording and Python console
-service_description	Nvidiator is an unofficial screen reader that brings NVDA's sounds, wording, translations and Python console to Android. It is not made or endorsed by NV Access. Before you turn it on: the accessibility shortcut (hold both volume keys) still works while Nvidiator is on, so you can always turn TalkBack back on. If no speech starts within 15 seconds, Nvidiator turns itself off. Nvidiator can read everything on the screen and perform actions for you, like any screen reader.
+service_description	Nvidiator is an unofficial screen reader that brings NVDA's sounds, wording, translations and Python console to Android. It is not made or endorsed by NV Access.\n\nBefore you turn it on: the accessibility shortcut (hold both volume keys) still works while Nvidiator is on, so you can always turn TalkBack back on. If no speech starts within 15 seconds, Nvidiator turns itself off.\n\nNvidiator can read everything on the screen and perform actions for you, like any screen reader.
 settings_label	Nvidiator Settings
 main_intro	An unofficial port of NVDA's sound and soul to Android: NVDA's sounds and beeps, NVDA's wording in NVDA's own translations, NVDA's gestures and keyboard commands, and NVDA's Python console. Not made or endorsed by NV Access.
 status_on	Nvidiator is on.
 status_off	Nvidiator is off. Turn it on in Accessibility settings, under Installed apps or Downloaded apps.
 safety_heading	Before you turn it on
-safety_text	This app is kind of stable and ready for daily use. A few apps may still not read well. • Your way back: hold both volume keys for 3 seconds to use the accessibility shortcut. Nvidiator never takes over the volume keys, so the shortcut always works. Set the shortcut to TalkBack first, in Accessibility settings. • If no speech starts within 15 seconds of turning Nvidiator on, it plays Nvidiator's error sound and turns itself off. • To exit, open the Nvidiator menu (swipe down then right, or tap with three fingers) and choose Exit, or press Nvidiator+Q twice on a keyboard. • Turn TalkBack off when Nvidiator is on. Two screen readers at once fight over every touch.
+safety_text	This app is kind of stable and ready for daily use. A few apps may still not read well.\n\n• Your way back: hold both volume keys for 3 seconds to use the accessibility shortcut. Nvidiator never takes over the volume keys, so the shortcut always works. Set the shortcut to TalkBack first, in Accessibility settings.\n• If no speech starts within 15 seconds of turning Nvidiator on, it plays Nvidiator's error sound and turns itself off.\n• To exit, open the Nvidiator menu (swipe down then right, or tap with three fingers) and choose Exit, or press Nvidiator+Q twice on a keyboard.\n• Turn TalkBack off when Nvidiator is on. Two screen readers at once fight over every touch.
 open_a11y_settings	Open Accessibility settings
 switch_from_talkback	Switch from TalkBack to Nvidiator
 switching	Switching to Nvidiator…
 talkback_heading	Switching with TalkBack
-talkback_switch_setup	To switch between TalkBack and Nvidiator in one step, give Nvidiator this permission once from a computer: adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS Without it, Exit turns Nvidiator off and you turn TalkBack on with the accessibility shortcut (hold both volume keys).
+talkback_switch_setup	To switch between TalkBack and Nvidiator in one step, give Nvidiator this permission once from a computer:\nadb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS\nWithout it, Exit turns Nvidiator off and you turn TalkBack on with the accessibility shortcut (hold both volume keys).
 talkback_switch_ready	The switching permission is granted. In the Nvidiator menu, Exit then Exit to TalkBack turns Nvidiator off and TalkBack on in one step.
 start_hint	Nvidiator is on. For the Nvidiator menu, swipe down then right, or tap with three fingers. To get back to TalkBack, choose Exit in that menu, or hold both volume keys.
 talkback_also_on	TalkBack is also on. Turn one of them off.
@@ -106,7 +108,7 @@ console_previous	Previous command
 console_clear_output	Clear output
 console_loading	Starting Nvidiator's Python…
 console_failed	Python could not start:
-about_text	Nvidiator %1$s An unofficial port of NVDA's sound and soul to Android. NVDA (NonVisual Desktop Access) is made by NV Access Limited and contributors. This app uses NVDA's Python modules, sounds, wording and translations under the GNU General Public License version 2. It is not affiliated with or endorsed by NV Access. NVDA's Python runs on Android through Chaquopy. Source: https://github.com/Eagalon/nvidiator
+about_text	Nvidiator %1$s\nAn unofficial port of NVDA's sound and soul to Android.\n\nNVDA (NonVisual Desktop Access) is made by NV Access Limited and contributors. This app uses NVDA's Python modules, sounds, wording and translations under the GNU General Public License version 2. It is not affiliated with or endorsed by NV Access.\n\nNVDA's Python runs on Android through Chaquopy.\nSource: https://github.com/Eagalon/nvidiator
 about_python_ok	Nvidiator's Python modules are running, in language %1$s.
 about_python_not_started	Nvidiator's Python modules have not started yet.
 about_channel_switch	Each channel has its own signing key, so a build from another channel cannot install over this one. Moving to another channel means uninstalling Nvidiator and installing that build fresh.
@@ -356,7 +358,7 @@ accessContacts	Contacts
 accessCalendar	Calendar
 accessMicrophone	Microphone
 accessNotifications	Notifications
-addon_permissions_warning	This add-on asks for phone permissions: %s Grant them later in Settings > Add-on permissions.
+addon_permissions_warning	\n\nThis add-on asks for phone permissions:\n%s\nGrant them later in Settings > Add-on permissions.
 install_addon_label	Install Nvidiator-add-on-KEEP
 addon_install_new	Install the add-on %1$s, version %2$s?
 addon_install_update	%1$s is already installed (version %3$s). Update it to version %2$s?
@@ -371,7 +373,7 @@ addon_open_done	Add-on installed. It starts after the add-ons reload.
 addon_open_failed	Could not read that add-on package.
 addon_open_invalid	That file is not a valid Nvidiator-add-on-KEEP.
 changelog_title	Nvidiator %1$s - what is new
-changelog_text	What is new in Nvidiator 0.2.1 pre-release: - Roles and states are now spoken with NVDA's translated labels, instead of names like "checkbox" and "editabletext". - A speech engine that stops working after it has started is restarted, and if it does not come back Nvidiator says so using eSpeak instead of going silent. - Add-ons in the NVDA folder on the SD card ask for confirmation before they install, the same as add-ons opened from a file. - Add-on scripts no longer run on the main thread, so a script that loops cannot freeze the reader. 7.4: - Removed the spoken All files access prompt at startup. Nothing is spoken and no settings screen opens when the screen reader starts. All files access is now an optional button in Settings, Add-ons, and is only needed for the NVDA folder in the file manager. - At startup, Nvidiator says \"Welcome to Nvidiator\", like NVDA's welcome. - The interface now says Nvidiator instead of NVDA: the Nvidiator menu, Exit Nvidiator, Nvidiator Settings, the welcome and exit dialogs, spoken messages and the translations. Add-ons, gestures and the NVDA add-on format work as before. - Fixed Weather Plus failing to load: the Windows message sound constants it uses are now available, and a sound that cannot play no longer stops an add-on. - New in Help, as in NVDA: What's new and Welcome dialog. - The permissions screen note and the NVDA folder messages are now in English. 7.3: - The NVDA menu matches NVDA on Windows: Preferences, Tools and Help in NVDA's order, then the items add-ons add, with submenus kept. - Add-on settings show only as categories in Settings. New Tools, View log. - Removed the Wine DLL synthesizer and Windows Games Runner.
+changelog_text	What is new in Nvidiator 0.2.1 pre-release:\n- Roles and states are now spoken with NVDA's translated labels, instead of names like "checkbox" and "editabletext".\n- A speech engine that stops working after it has started is restarted, and if it does not come back Nvidiator says so using eSpeak instead of going silent.\n- Add-ons in the NVDA folder on the SD card ask for confirmation before they install, the same as add-ons opened from a file.\n- Add-on scripts no longer run on the main thread, so a script that loops cannot freeze the reader.\n\n7.4:\n- Removed the spoken All files access prompt at startup. Nothing is spoken and no settings screen opens when the screen reader starts. All files access is now an optional button in Settings, Add-ons, and is only needed for the NVDA folder in the file manager.\n- At startup, Nvidiator says "Welcome to Nvidiator", like NVDA's welcome.\n- The interface now says Nvidiator instead of NVDA: the Nvidiator menu, Exit Nvidiator, Nvidiator Settings, the welcome and exit dialogs, spoken messages and the translations. Add-ons, gestures and the NVDA add-on format work as before.\n- Fixed Weather Plus failing to load: the Windows message sound constants it uses are now available, and a sound that cannot play no longer stops an add-on.\n- New in Help, as in NVDA: What's new and Welcome dialog.\n- The permissions screen note and the NVDA folder messages are now in English.\n\n7.3:\n- The NVDA menu matches NVDA on Windows: Preferences, Tools and Help in NVDA's order, then the items add-ons add, with submenus kept.\n- Add-on settings show only as categories in Settings. New Tools, View log.\n- Removed the Wine DLL synthesizer and Windows Games Runner.
 wx_dialog_announce	%1$s, dialog
 stream_on	Accessibility volume on. Nvidiator speaks on its own volume.
 stream_off	Media volume. Nvidiator follows the music volume.
@@ -638,3 +640,20 @@ dict_added	Added.
 dict_add_failed	Could not add the word.
 dict_row_fmt	%1$s is said as %2$s
 online_android_note	Note: Even if an add-on is listed as Works on Android, some features may still behave differently or not work on every phone.
+addon_removed_fmt	%1$s was removed.
+addon_remove_failed_fmt	Could not remove %1$s. %2$s
+addonstore_library_row_fmt	%1$s, version %2$s
+addonstore_library_row_installed_fmt	%1$s, version %2$s, already installed
+addonstore_library_failed	The add-on library could not be opened.
+addonstore_install_some_failed_fmt	%1$d add-on(s) could not be installed. %2$d installed.
+addon_help_title_fmt	%1$s Help
+online_item_heading_fmt	%1$s %2$s
+addons_item_heading_fmt	%1$s %2$s
+report_debug_subject	Emulator install check
+report_debug_body	This report was filed by an installed debug build to prove the path works.
+report_upload_mismatch	the text changed on the way out
+ticket_answer_unreadable	The tracker's answer could not be read. Try again in a minute.
+wx_results_fmt	%1$d results. %2$s
+wx_select_date	Select date
+wx_date_fmt	%1$s: %2$s
+wx_items_fmt	%1$d items

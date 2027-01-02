@@ -655,7 +655,7 @@ public class WxFormActivity extends Activity {
                 btn.setAllCaps(false);
                 btn.setMinHeight(Ui.dp(this, 48));
                 btn.setEnabled(enabled);
-                String disp = (label.isEmpty() ? "Select date" : label) + ": " + initDate;
+                String disp = getString(R.string.wx_date_fmt, label.isEmpty() ? getString(R.string.wx_select_date) : label, initDate);
                 btn.setText(disp);
                 btn.setContentDescription(disp);
                 btn.setOnClickListener(vBtn -> {
@@ -674,7 +674,7 @@ public class WxFormActivity extends Activity {
                     new android.app.DatePickerDialog(WxFormActivity.this, (dpView, year, month, dayOfMonth) -> {
                         String iso = String.format(java.util.Locale.US, "%04d-%02d-%02d", year, month + 1, dayOfMonth);
                         dateValues.put(i, iso);
-                        String nd = (label.isEmpty() ? "Select date" : label) + ": " + iso;
+                        String nd = getString(R.string.wx_date_fmt, label.isEmpty() ? getString(R.string.wx_select_date) : label, iso);
                         btn.setText(nd);
                         btn.setContentDescription(nd);
                         sendValue(i, iso);
@@ -1197,7 +1197,7 @@ public class WxFormActivity extends Activity {
                 }
                 lv.requestFocus();
                 CharSequence d = lv.getContentDescription();
-                said = (d != null ? d + ", " : "") + lv.getCount() + " items";
+                said = (d != null ? d + ", " : "") + getString(R.string.wx_items_fmt, lv.getCount());
                 if (sel >= 0) said += ". " + lv.getItemAtPosition(sel);
                 lv.sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_VIEW_FOCUSED);
             } else {
@@ -1423,7 +1423,7 @@ public class WxFormActivity extends Activity {
                                 first.sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_VIEW_FOCUSED);
                             }
                             NvidiatorService svc = NvidiatorService.get();
-                            if (svc != null) svc.speak(count + " results. " + firstRow, false);
+                            if (svc != null) svc.speak(getString(R.string.wx_results_fmt, count, firstRow), false);
                         });
                     }
                 }

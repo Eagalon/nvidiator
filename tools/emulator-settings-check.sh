@@ -244,8 +244,11 @@ def at(line):
     return (m.group(1), m.group(2)) if m else None
 
 for line in lines:
-    m = re.search(r'desc="([^"]*)"', line)
-    if m and "language" in m.group(1).lower():
+    # The name is in the description on every build seen so far, and in the text on none; both are
+    # read so a future node that puts it in text still matches.
+    m = re.search(r'desc="([^"]*)"', line) or re.search(r'text="([^"]*)"', line)
+    if m and "language" in m.group(1).lower() and ("requires restart" in m.group(1).lower()
+                                                   or "spinner" in line.lower()):
         p = at(line)
         if p is None:
             print("::error::the language spinner has no position in the tree: %s" % line)
@@ -272,12 +275,17 @@ sys.exit(1)
 FINDSPINNER
 }
 
+# found is reset before the second look. It was not, so a spinner that was found on the panel the
+# General category opened still carried the earlier "2" from the category list and the check
+# reported that it could not reach a spinner it had just printed the position of (runs 53255242469
+# and 53258223604, 2 January 2027).
 found=0
 find_spinner || found=$?
 if [ "$found" -eq 2 ]; then
 	adb shell input tap $(cat /tmp/cat-xy.txt)
 	sleep 3
 	a11y_dump /tmp/settings-a11y.txt || exit 1
+	found=0
 	find_spinner || found=$?
 fi
 if [ "$found" -ne 0 ]; then

@@ -48,6 +48,12 @@ Keep your regular screen reader installed. Test Nvidiator alongside it. Report w
 
 <!-- CHANGELOG:START - generated from CHANGELOG.md by tools/changelog.py --write; do not edit by hand -->
 
+### 0.2.2 dev.1 build 5 - 2 January 2027
+- **The ten Python packages the app bundles are pinned, so a build carries the versions that were tested.** Add-ons from the store import these, and a package the app does not ship turns an add-on off as a missing dependency.
+- **Two messages that stayed in English now follow the phone's language.** The add-on removal error and the default report subject were built from literals rather than string resources, so a translated app still said them in English.
+- **The translator's list keeps paragraph breaks.** Six of the app's strings are several paragraphs long, and the TSV flattened each onto one line; they now carry their breaks, so a translator sees the paragraphs the screen shows.
+- 2 more changes are in CHANGELOG.md.
+
 ### 0.2.2 dev.1 build 4 - 31 December 2026
 - **The app tells you when the platform takes the reader away.** Twice in one week the reader went silent with the app still running: Android cleared its accessibility service and nothing said so, which leaves a person with no speech, nothing to read, and no way to know why.
 - **Updates install again.** An update downloaded, was checked and was handed to Android's installer, and the installer answered "There was a problem parsing the package" about a file that was exactly the published APK.
@@ -59,12 +65,6 @@ Keep your regular screen reader installed. Test Nvidiator alongside it. Report w
 - **Two switches for that.** Wrapping can be turned off, and the list position can be shown in the status bar.
 - **The app carries two add-ons instead of twenty-four.** Every one of the other 22 is in the NV Access add-on store and can be installed from there, so carrying a copy of each only made the download bigger: the arm64 APK is 33.2 MB smaller.
 - 8 more changes are in CHANGELOG.md.
-
-### 0.2.2 dev.1 build 2 - 27 December 2026
-- **The app speaks Arabic.** Every one of its own words is translated, in full, and the phone's language setting picks it up like any other.
-- **Say all stops on a page that keeps loading more, and says why.** On a feed that loads another screenful every time it scrolls, say all used to read on with no stopping point and nothing to say it would ever stop.
-- **The update patches and the channel's manifest are attached to the release by the workflow itself.** Publishing a build used to need a second token for the patch host; the workflow now attaches them with the token it already has, so there is one less thing to keep and one less way for a release to half-succeed.
-- 2 more changes are in CHANGELOG.md.
 
 The full list, with the date of each build and what was not verified in it, is in [CHANGELOG.md](CHANGELOG.md).
 <!-- CHANGELOG:END -->

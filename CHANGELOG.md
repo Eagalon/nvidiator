@@ -14,6 +14,47 @@ Write the entry in the commit that sets the version, before the tag.
 
 
 
+## [0.2.2-dev.1+build.5] - 2027-01-02, 0.2.2 dev.1 build 5
+
+### Changed
+
+- **The ten Python packages the app bundles are pinned, so a build carries the versions that were
+  tested.** Add-ons from the store import these, and a package the app does not ship turns an add-on
+  off as a missing dependency. Unpinned, the same commit built a different APK on different days:
+  python-bidi published a release the day after the list was first added, and the next build of the
+  same commit shipped it. Three of the ten are not the newest release, and the reason is the same
+  for all three - Chaquopy's index has no Android build of what a newer one needs. python-bidi is
+  0.4.2, the last pure-Python release, because from 0.5.0 it is a compiled Rust extension.
+  num2words 0.5.6 and SpeechRecognition 3.11.0 are what an unpinned build quietly backtracked to,
+  because every newer release of each wants docopt, standard-aifc or audioop-lts and the index
+  carries none of them, so the APK had been shipping a 2023 release of SpeechRecognition that
+  nobody chose. pluggy is gone: 3.11.0 does not need it. What each package is for is in
+  docs/bundled-python.md, and their licences are in LICENSING.md.
+
+### Fixed
+
+- **Two messages that stayed in English now follow the phone's language.** The add-on removal error
+  and the default report subject were built from literals rather than string resources, so a
+  translated app still said them in English. The scan that looks for untranslated literals now
+  catches the shape they were written in, and eight more of the same kind came out with them.
+
+- **The translator's list keeps paragraph breaks.** Six of the app's strings are several paragraphs
+  long, and the TSV flattened each onto one line; they now carry their breaks, so a translator sees
+  the paragraphs the screen shows. The count of translatable strings in docs/translation/README.md
+  was typed by hand and wrong - 653 where the tree has 679 - and is now generated from the list.
+
+### Important
+
+- **This is a dev build.** It is signed with the dev channel's key and carries a higher version
+  number, so it replaces build 4 on a phone that already has it.
+
+- **What was not verified on a device.** The emulator's speech-net and reader-guard checks fail on
+  this image because device admin will not let the accessibility service start, so those two were
+  not exercised by this build's run. The other eight passed: install, editor, settings, add-on,
+  launch, about, update and crash.
+
+The package list is muttakimmemon-hash's work, and the translatable strings are sightless-coders'.
+
 ## [0.2.2-dev.1+build.4] - 2026-12-31, 0.2.2 dev.1 build 4
 
 ### Added

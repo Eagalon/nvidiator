@@ -34,7 +34,7 @@ Android picks the closest match for the device language and falls back to `value
 per string, so a partial translation is safe: untranslated names stay English and nothing breaks.
 
 Arabic is the worked example in this repository: `src/main/res/values-ar/strings.xml` carries 615 of
-the app's 655 strings. That is the shape a translation takes here, and partial coverage is normal.
+the app's 679 strings. That is the shape a translation takes here, and partial coverage is normal.
 
 `docs/translation/strings-en.tsv` is the list to translate: one row per string, name then English.
 `tools/make_translator_list.py` writes it from `strings.xml`, and a test regenerates the same rows
@@ -42,7 +42,7 @@ and compares them with the file, so it cannot go stale in either the names or th
 
 ## What is needed now
 
-**Hindi (hi).** NVDA's own wording already arrives in Hindi. The app's own 655 strings do not.
+**Hindi (hi).** NVDA's own wording already arrives in Hindi. The app's own 679 strings do not.
 They need a translator working from `strings-en.tsv`; the result is `values-hi/strings.xml`.
 
 **Bengali (bn).** NVDA ships Bengali character and symbol dictionaries but no message catalogue, so

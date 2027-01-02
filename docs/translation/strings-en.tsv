@@ -3,11 +3,12 @@
 # name<TAB>english. \n marks a line break in the app: keep it, and keep %1$s and friends.
 # When you write the XML, escape an apostrophe as \' and an ampersand as &amp;.
 app_name	Nvidiator
-app_version_label	0.2.2 dev.1 build 2
+app_version_label	0.2.2 dev.1 build 4
 service_label	Nvidiator (Android port)
 service_summary	Unofficial screen reader with NVDA's sounds, wording and Python console
 service_description	Nvidiator is an unofficial screen reader that brings NVDA's sounds, wording, translations and Python console to Android. It is not made or endorsed by NV Access.\n\nBefore you turn it on: the accessibility shortcut (hold both volume keys) still works while Nvidiator is on, so you can always turn TalkBack back on. If no speech starts within 15 seconds, Nvidiator turns itself off.\n\nNvidiator can read everything on the screen and perform actions for you, like any screen reader.
 settings_label	Nvidiator Settings
+old_app_notice	An older Nvidiator is still installed: %1$s. It has the same name as this app, and only this app updates itself. This app replaces it, so the older one can be removed.
 main_intro	An unofficial port of NVDA's sound and soul to Android: NVDA's sounds and beeps, NVDA's wording in NVDA's own translations, NVDA's gestures and keyboard commands, and NVDA's Python console. Not made or endorsed by NV Access.
 status_on	Nvidiator is on.
 status_off	Nvidiator is off. Turn it on in Accessibility settings, under Installed apps or Downloaded apps.
@@ -220,6 +221,7 @@ online_none	No add-ons found
 online_channel	%1$s channel
 online_downloading	Downloading %1$s
 online_old_copy	No internet. Showing the list saved earlier.
+online_bundled_copy	No internet. Showing the add-on list that came with this build, which may be out of date.
 online_failed_start	Could not load the add-on list.
 online_failed_download	The download failed.
 online_download_site	Download from official site
@@ -275,6 +277,21 @@ wx_yes	Yes
 wx_no	No
 hint_overlay_needed	The screen would not open over the other app. Allow Display over other apps for Nvidiator, then try again.
 notif_channel	Nvidiator
+notif_channel_updates	Nvidiator updates
+notif_channel_updates_note	A newer build of Nvidiator is available. Tapping the notice opens the update screen.
+notif_channel_reader	Reader switched off
+notif_channel_reader_note	Tells you when the reader has been switched off, and how to turn it back on.
+reader_gone_title	Nvidiator is switched off
+reader_gone_text	Your screen reader was switched off. If that was not you, open Accessibility and turn Nvidiator back on.
+reader_gone_action	Open Accessibility settings
+reader_gone_spoken	Nvidiator is switched off. If that was not you, open Accessibility settings and turn it back on. There is a notification that takes you there.
+reader_guard_label	Tell me when the reader is switched off
+update_notice_title	Nvidiator %1$s is available
+update_notice_text	On the %1$s channel. Tap to see what is new and install it.
+update_notice_downloaded	Downloaded. Tap to install it.
+update_notice_stopped	The download stopped before it finished.
+update_notice_retry	Try again
+update_notice_test_done	Downloaded and checked, not installed (a test build).
 notif_title	Nvidiator screen reader
 notif_text	Tap to open the Nvidiator menu
 perm_title	Permissions for add-ons
@@ -323,6 +340,12 @@ ovl_battery	Battery
 ovl_exit	Exit Nvidiator
 ovl_close	Close menu
 screenshot_unavailable	This Android version does not let the screen reader take screenshots. Screen text is available instead.
+boundary_top	Top of screen
+boundary_end_list	End of list
+boundary_top_list	Top of list
+list_position_label	List position
+list_position_note	Inside a list, say where the item is, for example "12 of 40", when the app knows how many there are.
+boundary_end	End of screen
 nav_wrap_label	Navigation wrapping
 nav_wrap_note	At the end of a list or page, move to the first item again (and before the first, to the last). Hinglish: list ke end par wapas pehle item par.
 stream_label	Use the accessibility volume
@@ -586,6 +609,7 @@ update_install	Download and install
 update_skip	Skip this version
 update_skipped	Skipped %1$s. It will not be offered again; a later version will.
 update_downloading	Downloading the update...
+update_downloading_background	Downloading the update in the background. You can leave this screen; a notification will tell you when it is ready, or if it stopped.
 update_downloaded	Downloaded. Android's installer is opening.
 update_download_failed	The update could not be downloaded. Try again later.
 update_install_permission_title	Allow Nvidiator to install apps

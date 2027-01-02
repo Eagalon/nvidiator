@@ -24,7 +24,7 @@ Write the entry in the commit that sets the version, before the tag.
   has no Android build in the Python package index this app builds from, and four flac binaries
   built for desktop Linux, macOS and Windows. The app now ships its own build of the package with
   those cut out, so the module and the engines that do work on a phone stay, and the rest goes. The
-  arm64 download was 122 MB in build 5 and is 89 MB now.
+  arm64 download was 122 MB in build 5 and is 98 MB now.
 
 ### Important
 

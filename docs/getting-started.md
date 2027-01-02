@@ -21,7 +21,7 @@ how you use the phone and how you get your old reader back.
   so the app does not offer them.
 - **A 64-bit phone.** The APK is built for arm64 phones; a phone that is 32-bit only cannot run it.
 - **It is a big app.** NVDA's Python core and the eSpeak voice are inside the APK: the arm64 build
-  is about 86 MB, and the universal one about 91 MB. The first start takes a while.
+  is about 89 MB, and the universal one about 95 MB. The first start takes a while.
 - **It is debug-signed.** If you have an older build signed with a different key, Android will
   refuse to install over it. Uninstalling the old build first works, but its settings go with it.
 - **The published APK is the side-by-side build.** Its package name is different from the original

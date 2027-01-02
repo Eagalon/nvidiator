@@ -369,7 +369,7 @@ public class ReportActivity extends Activity {
                 String error = uploadError(answer);
                 String sent = sentDigest(answer);
                 if (error.isEmpty() && !sent.isEmpty() && !sent.equals(digest)) {
-                    error = getString(R.string.report_upload_mismatch);
+                    error = ctx.getString(R.string.report_upload_mismatch);
                     Log.i(TAG, "UPLOAD-MISMATCH " + it.name + " java=" + digest + " python=" + sent);
                 }
                 Log.i(TAG, "UPLOAD-PROOF " + it.name + " bytes=" + utf8Length(text)

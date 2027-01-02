@@ -158,6 +158,7 @@ panel_started=$(date +%s)
 found=""
 i=0
 silent=0
+recovered=0
 while [ "$i" -lt 90 ]; do
 	if [ $(($(date +%s) - panel_started)) -ge "$PANEL_WAIT" ]; then
 		echo "Waited ${PANEL_WAIT}s for the add-on's settings panel and stopped there."
@@ -171,6 +172,21 @@ while [ "$i" -lt 90 ]; do
 		fi
 		if grep -qi 'support navSounds development' /tmp/addon-panel.txt; then
 			dismiss_donation
+			continue
+		fi
+		# This image drops the accessibility service every few runs - the settings check says the
+		# same thing in its own words - and a panel cannot be read with no reader on. Putting it
+		# back is what a person would do, and it is bounded so a reader that will not stay is still
+		# a failure that says so rather than a wait.
+		if grep -q "accessibility service is not connected" /tmp/addon-panel.txt; then
+			recovered=$((recovered + 1))
+			if [ "$recovered" -gt 3 ]; then
+				echo "::error::the reader was gone three times while the add-on's panel was being read, so no tree could be read. Nothing here is a result about the add-on."
+				break
+			fi
+			echo "The reader was gone when the panel was read; putting it back the way this check set it up (attempt $recovered of 3)."
+			reader_on || true
+			sleep 2
 			continue
 		fi
 	else

@@ -35,6 +35,13 @@ read_pref() {
 }
 
 echo "Clearing the launch-check stamp and opening the app with no core."
+# Same race as the settings check: the accessibility service is started by the platform and calls
+# NvdaPy.ensure before the door can say noCore, so the app then has a core, runs the check for real
+# and answers "none" where this check needs "notReady" (run 53269988301, 2 January 2027). The
+# service is taken out for the core-less start and put back afterwards.
+launch_reader_saved=$(adb shell settings get secure enabled_accessibility_services 2>/dev/null | tr -d '\r')
+adb shell settings delete secure enabled_accessibility_services >/dev/null 2>&1
+sleep 1
 adb shell am force-stop "$PKG"
 adb shell am start -W -n "$PKG/$DOOR" --es target setpref --es key "$STAMP" --es value 0 >/dev/null
 adb shell am start -W -n "$PKG/$DOOR" --es target setpref --es key "$TRY" --es value 0 >/dev/null
@@ -63,6 +70,13 @@ if [ -z "$asked" ]; then
 	exit 1
 fi
 echo "The app asked: $asked"
+
+# The reader goes back as soon as the answer is in, so the checks after this one find the device as
+# this one did.
+if [ -n "$launch_reader_saved" ] && [ "$launch_reader_saved" != "null" ]; then
+	adb shell settings put secure enabled_accessibility_services "$launch_reader_saved" >/dev/null 2>&1
+	adb shell settings put secure accessibility_enabled 1 >/dev/null 2>&1
+fi
 
 case "$asked" in
 	*state=notReady*) echo "The check could not run, which is the case this check needs." ;;

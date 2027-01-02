@@ -170,6 +170,11 @@ case "$built" in
 	*fromCore=0*) echo "The language list came back empty from the core, which is the case this check needs." ;;
 	*)
 		echo "::error::the language list was not empty, so the case the finding is about was never created. The check proves nothing this run."
+		# Which of the two it was: the door never set its flag, or the service started the core in
+		# the same process before the door could. Both look identical from the outside, and this is
+		# the line that tells them apart.
+		echo "  the door and the core, from the log:"
+		adb logcat -d 2>/dev/null | grep -E "TRAMPOLINE|CORE-OFF|core: ensure|Python.start" | tail -12 | sed 's/^/    /' || true
 		exit 1
 		;;
 esac

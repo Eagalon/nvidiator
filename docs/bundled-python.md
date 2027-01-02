@@ -44,6 +44,29 @@ Two of the pins are older than the newest release, and both for a reason the bui
   the APK nobody had chosen it. The pins say which versions ship, and this says why they are the
   ones that can.
 
+## One of them is built here, not taken from the index
+
+`SpeechRecognition` is installed as `3.11.0.post1`, and that version exists only in this
+repository: `tools/build_speechrecognition_wheel.py` turns the 3.11.0 sdist into
+`wheels/speechrecognition-3.11.0.post1-py3-none-any.whl` with the parts an Android phone can never
+use cut out.
+
+- `pocketsphinx-data/` is 38 MB of acoustic and language models for the PocketSphinx decoder.
+  `recognize_sphinx` needs the `pocketsphinx` module, and Chaquopy's index for this Python version
+  carries no `pocketsphinx`, `vosk` or `whisper` at all, so nothing in the APK could ever load
+  those models.
+- `flac-linux-x86`, `flac-linux-x86_64`, `flac-mac` and `flac-win32.exe` are the FLAC converter the
+  library falls back to when the phone has no `flac` command. On a phone `platform.machine()` is
+  `aarch64`, which matches none of its branches, so it raises "FLAC conversion utility not
+  available"; on the x86_64 emulator it picks a glibc binary that cannot exec on Android.
+
+What stays is the module and its recognizers, which is what an add-on importing it uses: the
+methods that send WAV to a service with the add-on's own key. The post-release number is not
+decoration - it is how pip is told to take this file rather than the identical 3.11.0 from the
+index, with no tie to break. Rebuild it with the sdist and the command in the script's docstring;
+`tests/test_bundled_modules.py` checks the wheel is there, matches the pin, and carries neither the
+models nor the binaries.
+
 ## Two of them reach the network, and one carries audio
 
 `pysocks` and `SpeechRecognition` are not like the others, and an add-on that imports them should be

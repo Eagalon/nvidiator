@@ -14,6 +14,29 @@ Write the entry in the commit that sets the version, before the tag.
 
 
 
+## [0.2.2-dev.1+build.6] - 2027-01-02, 0.2.2 dev.1 build 6
+
+### Changed
+
+- **The download is 36 MB smaller than build 5's again.** Build 5 began shipping the
+  SpeechRecognition package so that add-ons importing it would load, and that package turned out to
+  carry 43 MB of things an Android phone can never use: 38 MB of PocketSphinx models, whose decoder
+  has no Android build in the Python package index this app builds from, and four flac binaries
+  built for desktop Linux, macOS and Windows. The app now ships its own build of the package with
+  those cut out, so the module and the engines that do work on a phone stay, and the rest goes. The
+  arm64 download was 122 MB in build 5 and is now the size the page gives.
+
+### Important
+
+- **This is a dev build.** It is signed with the dev channel's key and carries a higher version
+  number, so it replaces build 5 on a phone that already has it.
+
+- **What was not verified on a device.** The emulator's speech-net and reader-guard checks still
+  fail on this image for the device-admin reason, so those two were not exercised by this build's
+  run either. Nothing in the app uses speech recognition: the package is there for add-ons, and an
+  add-on that asks for the offline PocketSphinx engine still cannot have it - it fails on the
+  missing decoder, as it did before, rather than loading a model nothing could read.
+
 ## [0.2.2-dev.1+build.5] - 2027-01-02, 0.2.2 dev.1 build 5
 
 ### Changed

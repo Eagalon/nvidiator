@@ -48,6 +48,11 @@ Keep your regular screen reader installed. Test Nvidiator alongside it. Report w
 
 <!-- CHANGELOG:START - generated from CHANGELOG.md by tools/changelog.py --write; do not edit by hand -->
 
+### 0.2.2 dev.1 build 6 - 2 January 2027
+- **The download is 36 MB smaller than build 5's again.** Build 5 began shipping the SpeechRecognition package so that add-ons importing it would load, and that package turned out to carry 43 MB of things an Android phone can never use: 38 MB of PocketSphinx models, whose decoder has no Android build in the Python package index this app builds from, and four flac binaries built for desktop Linux, macOS and Windows.
+- **This is a dev build.** It is signed with the dev channel's key and carries a higher version number, so it replaces build 5 on a phone that already has it.
+- **What was not verified on a device.** The emulator's speech-net and reader-guard checks still fail on this image for the device-admin reason, so those two were not exercised by this build's run either.
+
 ### 0.2.2 dev.1 build 5 - 2 January 2027
 - **The ten Python packages the app bundles are pinned, so a build carries the versions that were tested.** Add-ons from the store import these, and a package the app does not ship turns an add-on off as a missing dependency.
 - **Two messages that stayed in English now follow the phone's language.** The add-on removal error and the default report subject were built from literals rather than string resources, so a translated app still said them in English.
@@ -59,12 +64,6 @@ Keep your regular screen reader installed. Test Nvidiator alongside it. Report w
 - **Updates install again.** An update downloaded, was checked and was handed to Android's installer, and the installer answered "There was a problem parsing the package" about a file that was exactly the published APK.
 - **An announcement says the day the release was actually published.** The release notes carried a date worked out from when they were written rather than from when the build went out.
 - 1 more change is in CHANGELOG.md.
-
-### 0.2.2 dev.1 build 3 - 28 December 2026
-- **A screen says where it ends, and a list can wrap.** Moving off the last item used to happen in silence.
-- **Two switches for that.** Wrapping can be turned off, and the list position can be shown in the status bar.
-- **The app carries two add-ons instead of twenty-four.** Every one of the other 22 is in the NV Access add-on store and can be installed from there, so carrying a copy of each only made the download bigger: the arm64 APK is 33.2 MB smaller.
-- 8 more changes are in CHANGELOG.md.
 
 The full list, with the date of each build and what was not verified in it, is in [CHANGELOG.md](CHANGELOG.md).
 <!-- CHANGELOG:END -->

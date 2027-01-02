@@ -16,6 +16,7 @@ PIP_MODULES did not name them.
 import os
 import re
 import sys
+import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..")
@@ -77,6 +78,20 @@ FOUND = ["chardet", "fonttools", "num2words", "arabic-reshaper", "python-bidi", 
 	"pysocks", "monotonic", "mistune", "SpeechRecognition"]
 check("the scanned packages are installed", sorted(set(FOUND) - installed), [])
 check("the scanned packages are allowed", sorted({IMPORT_NAME.get(p, p) for p in FOUND} - declared), [])
+
+# The SpeechRecognition wheel is this repository's own build, with the parts Android cannot use cut
+# out (tools/build_speechrecognition_wheel.py says which and why). Checked here because the pin alone
+# would not notice the wheel being replaced, or rebuilt with the models back inside it.
+WHEEL = os.path.join(ROOT, "wheels", "speechrecognition-3.11.0.post1-py3-none-any.whl")
+check("the local SpeechRecognition wheel is in the tree", os.path.exists(WHEEL), True)
+if os.path.exists(WHEEL):
+	with zipfile.ZipFile(WHEEL) as zf:
+		names = zf.namelist()
+	check("it carries the module an add-on imports", "speech_recognition/__init__.py" in names, True)
+	check("and no PocketSphinx models", [n for n in names if "pocketsphinx-data" in n], [])
+	check("and no flac binaries", [os.path.basename(n) for n in names if os.path.basename(n).startswith("flac-")], [])
+	check("the pin is the wheel that is in the tree",
+		sorted(set(re.findall(r'install\s+"SpeechRecognition==([^"]+)"', gradle))), ["3.11.0.post1"])
 
 print("%d failed" % fails)
 sys.exit(1 if fails else 0)
